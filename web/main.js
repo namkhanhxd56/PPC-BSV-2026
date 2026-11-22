@@ -112,22 +112,12 @@ function thongBao(t, loi) {
     v.addEventListener('drop', (e) => { e.preventDefault(); v.classList.remove('keo'); taiLen(e.dataTransfer.files, o); });
   }
   noiVung('tai-vung', 'tai-file', { acc: 'tai-acc', ngay: 'tai-ngay', ds: 'tai-ds' });
-  noiVung('tc-vung', 'tc-file', { acc: 'tc-acc', ds: 'tc-ds', nam: 2025 });
-  const xoa = document.getElementById('tc-xoa');
-  if (xoa) xoa.addEventListener('click', async () => {
-    const acc = document.getElementById('tc-acc').value;
-    if (!xoa.dataset.chac) { xoa.dataset.chac = '1'; xoa.textContent = `Bấm lần nữa để xoá số 2025 của ${acc || 'mọi acc'}`; setTimeout(() => { delete xoa.dataset.chac; xoa.textContent = 'Xoá số 2025 để nạp lại'; }, 4000); return; }
-    delete xoa.dataset.chac; xoa.disabled = true;
-    try { const r = await API.post('/api/xoa-nam', { nam: 2025, acc }); thongBao(`Đã xoá ${r.so_dong} dòng số 2025${acc ? ' của ' + acc : ''}.`); await API.napLai(); }
-    catch (e) { thongBao('Không xoá được: ' + e.message, true); }
-    xoa.disabled = false; xoa.textContent = 'Xoá số 2025 để nạp lại';
-  });
   dash.draw('tc-tom-tat', (tb) => {
     const d = dash.data('pham_vi');
     tb.replaceChildren();
     if (d.status !== 'ok') return;
     const R = (d.data.sellerboard || []).filter((r) => r.nam === '2025');
-    if (!R.length) { const tr = document.createElement('tr'); const c = document.createElement('td'); c.colSpan = 7; c.textContent = 'Chưa có số 2025 — tab Dự báo cần bộ này để có đường năm trước và tập mẫu khớp.'; tr.append(c); tb.append(tr); return; }
+    if (!R.length) { const tr = document.createElement('tr'); const c = document.createElement('td'); c.colSpan = 7; c.textContent = 'Chưa có số 2025 trên kho — tab Dự báo cần bộ này để có đường năm trước và tập mẫu khớp.'; tr.append(c); tb.append(tr); return; }
     for (const r of R) {
       const tr = document.createElement('tr');
       for (const t of [r.acc, r.tu, r.den, r.n, NB.fN(r.so_asin), NB.fN(r.units), NB.fUSD(r.sales)]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }

@@ -27,7 +27,6 @@ Chỉ dùng thư viện chuẩn Python 3.10+, không cần `pip install`. Giao d
 | Ads "Advertised product" | cột `Advertised ASIN` | cột Date; không có thì chọn ở ô Ngày | đoán theo ASIN |
 | Ads console, trang Products | cột `Products` = `ASIN-SKU` + `Impressions` + `Spend(USD)` | **phải chọn ở ô Ngày** (file không ghi ngày) | đoán theo ASIN |
 
-Mục **Số liệu tham chiếu 2025** (cùng tab) là vùng tải riêng cho bộ Sellerboard mùa 2025: chỉ nhận file Sellerboard có mọi ngày thuộc 2025, có nút xoá số 2025 (theo acc hoặc tất cả) để nạp lại bộ đã lọc, và bảng tóm tắt số ngày / số mẫu / đơn / doanh thu.
 
 Nạp lại cùng acc + ngày thì số cũ bị thay, không cộng dồn. Sellerboard cộng mọi marketplace theo ASIN.
 
@@ -47,7 +46,7 @@ Mở http://127.0.0.1:8796. Ở máy (bind 127.0.0.1) không cần đăng nhập
    - `SHEET_PPC_ID` — ID sheet PPC-10K3D BSV-BOH (Sheet1 = danh sách mẫu, tab Ranking = rank). Sheet phải để "ai có link đều xem được".
    - (tuỳ chọn) `BRO_AUTH_URL`, `BRO_AUTH_API_KEY` — bật đăng nhập bro-auth. **Mặc định không đặt: tool chạy công khai**, ai có link đều xem, tải file, ghi đi hàng và đổi mục tiêu được.
    - (tuỳ chọn) `SHEET_PPC_GID_MAU` (mặc định 0), `SHEET_PPC_GID_RANK` (mặc định 2076978018).
-4. Lần đầu: tab Dữ liệu → "Nhập lại từ Sheet1", rồi kéo thả toàn bộ file Sellerboard 2025 (01/11–31/12) và 2026.
+4. Lần đầu: tab Dữ liệu → "Nhập lại từ Sheet1", rồi kéo thả file Sellerboard 2026. Ô tải chỉ nhận số năm 2026 (biến `NAM_NAY`). Bộ 2025 không tải trên giao diện: nạp một lần bằng `POST /api/tai-len` kèm header `X-Nam: 2025`.
 
 Khi bật bro-auth, quyền: `sale.view` xem; `sale.upload` tải file + nhập danh sách; `sale.edit` đi hàng + mục tiêu. VIEWER chỉ xem.
 

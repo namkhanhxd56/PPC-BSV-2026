@@ -31,6 +31,7 @@ SHEET_ID = os.environ.get("SHEET_PPC_ID", "").strip()
 GID_MAU = os.environ.get("SHEET_PPC_GID_MAU", "0")
 GID_RANK = os.environ.get("SHEET_PPC_GID_RANK", "2076978018")
 ACCS = ["630PM", "Shinavie", "Shinewis"]
+NAM_NAY = int(os.environ.get("NAM_NAY", "2026"))
 TU_LOC = "ornament"
 
 _khoa = threading.Lock()
@@ -296,11 +297,12 @@ def doan_acc(asins: set[str]) -> str | None:
 # ------------------------------------------------------------------ ghi
 
 def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, nguoi: str = "", nam: int | None = None) -> dict:
-    """`nam` = chỉ nhận file có MỌI ngày thuộc năm đó (mục "Số liệu tham chiếu 2025")."""
+    """`nam` = chỉ nhận file có MỌI ngày thuộc năm đó. Ô tải trên giao diện luôn gửi năm nay (2026),
+    nên không nạp nhầm số năm trước; bộ 2025 chỉ nạp qua X-Nam: 2025 (không có trên giao diện)."""
     loai = nhan_dang(data)
     if not loai:
         raise LoiNhap("không nhận ra loại file (cần Sellerboard 'Dashboard by product' hoặc Ads 'Advertised product')")
-    if nam and loai != "sellerboard":
+    if nam and nam != NAM_NAY and loai != "sellerboard":
         raise LoiNhap(f"mục tham chiếu {nam} chỉ nhận file Sellerboard 'Dashboard by product'")
     if loai == "sellerboard":
         g = doc_sellerboard(data, ten_file, ngay or None)
@@ -313,7 +315,7 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
     ngays = sorted({d for d, _ in g})
     if nam and any(d[:4] != str(nam) for d in ngays):
         sai = [d for d in ngays if d[:4] != str(nam)]
-        raise LoiNhap(f"file có ngày ngoài năm {nam} ({sai[0]}{'…' if len(sai) > 1 else ''}) — số năm nay tải ở mục Tải file phía trên")
+        raise LoiNhap(f"file có ngày ngoài năm {nam} ({sai[0]}{'…' if len(sai) > 1 else ''}) — chỉ nhận số năm {nam}; bộ 2025 đã nạp sẵn, không tải lại ở đây")
     with _khoa, ket_noi() as c:
         if loai == "sellerboard":
             c.executemany("DELETE FROM sb WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
@@ -426,22 +428,6 @@ def them_di_hang(d: dict, nguoi: str) -> int:
         cur = c.execute("INSERT INTO di_hang (acc, asin, ngay, so_luong, ghi_chu, nguoi, luc) VALUES (?,?,?,?,?,?,?)",
                         (acc, asin, ngay, sl, str(d.get("ghi_chu") or "")[:300], nguoi, dt.datetime.now().isoformat(timespec="seconds")))
         return cur.lastrowid
-
-
-def xoa_nam(nam: int, acc: str | None = None) -> int:
-    """Xoá toàn bộ số Sellerboard của một năm (tuỳ chọn 1 acc) — để nạp lại bộ tham chiếu từ đầu."""
-    if not (2000 <= int(nam) <= 2100):
-        raise LoiNhap("năm không hợp lệ")
-    with _khoa, ket_noi() as c:
-        q, a = "DELETE FROM sb WHERE substr(ngay,1,4)=?", [str(int(nam))]
-        if acc:
-            if acc not in ACCS:
-                raise LoiNhap("acc không hợp lệ")
-            q += " AND acc=?"; a.append(acc)
-        n = c.execute(q, a).rowcount
-        c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
-                  (dt.datetime.now().isoformat(timespec="seconds"), "", f"(xoá số {nam})", "xoa", acc or "tất cả", "", "", n, ""))
-    return n
 
 
 def xoa_di_hang(i: int) -> None:
