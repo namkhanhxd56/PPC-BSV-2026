@@ -110,6 +110,8 @@ class H(BaseHTTPRequestHandler):
                 ngay = unquote(self.headers.get("X-Ngay") or "").strip() or None
                 nam = unquote(self.headers.get("X-Nam") or "").strip()
                 return self._gui(200, _json(kho.nhap_file(data, ten, acc, ngay, self._nguoi(), int(nam) if nam else kho.NAM_NAY)))
+            if p == "/api/mau/anh":
+                return self._gui(200, _json(kho.cap_nhat_anh()))
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
             d = json.loads(self._body() or b"{}")
@@ -143,6 +145,14 @@ class H(BaseHTTPRequestHandler):
 
 def main():
     kho.khoi_tao()
+    if kho.SHEET_ID and kho.thieu_anh():
+        import threading
+        def _anh():
+            try:
+                print("  ảnh mẫu: tự điền ảnh còn thiếu từ Sheet1 —", kho.cap_nhat_anh())
+            except Exception as e:
+                print("  ảnh mẫu: lỗi —", e)
+        threading.Thread(target=_anh, daemon=True).start()
     host = os.environ.get("HOST", "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     auth.init(host)
     print(f"Sale Ornament 2026: http://{host}:{PORT}  kho={kho.DB_PATH}")

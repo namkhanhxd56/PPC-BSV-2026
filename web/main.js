@@ -31,8 +31,13 @@ window.API = (() => {
   return { napLai, napRank, post };
 })();
 
+/* Thông báo nổi ở góc dưới (không chiếm chỗ trong trang → không làm trang nhảy), tự ẩn. */
+let _hetTB = 0;
 function thongBao(t, loi) {
-  for (const el of document.querySelectorAll('#thong-bao')) { el.textContent = t; el.classList.toggle('loi', !!loi); el.hidden = !t; }
+  for (const el of document.querySelectorAll('#thong-bao')) {
+    el.textContent = t; el.classList.toggle('loi', !!loi); el.hidden = !t;
+    clearTimeout(_hetTB); if (t) _hetTB = setTimeout(() => { el.hidden = true; }, loi ? 9000 : 4000);
+  }
 }
 
 /* ---------- Tab ---------- */
@@ -129,7 +134,11 @@ function thongBao(t, loi) {
   const nut = document.getElementById('nhap-mau');
   if (nut) nut.addEventListener('click', async () => {
     nut.disabled = true;
-    try { const r = await API.post('/api/mau/nhap-sheet', {}); thongBao(`Đã nhập ${r.so_mau} mẫu từ Sheet1.`); await API.napLai(); }
+    try {
+      const r = await API.post('/api/mau/nhap-sheet', {});
+      thongBao(`Đã nhập: ${r.so_mau} mẫu, ${r.co_anh ?? 0} mẫu có ảnh` + (r.bo_qua_da_xoa ? `, bỏ qua ${r.bo_qua_da_xoa} mẫu đã xoá` : '') + (r.co_anh ? '.' : ' — không đọc được ảnh từ Sheet1 (sheet phải để "ai có link đều xem").'), !r.co_anh);
+      await API.napLai();
+    }
     catch (e) { thongBao('Không nhập được danh sách: ' + e.message, true); }
     nut.disabled = false;
   });

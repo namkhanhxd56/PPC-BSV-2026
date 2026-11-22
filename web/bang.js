@@ -29,36 +29,44 @@
     ['danh_gia', 'Đánh giá', 'tay', true], ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
 
-  /* ---------- lọc ---------- */
-  function khopLoc(v, q, kieu) {
-    q = q.trim();
+  /* ---------- lọc kiểu Excel ----------
+     S.loc[f] = { vals: Set nhãn được giữ | null, dk: điều kiện số ">10", "10-20"… | '' } */
+  const LA_SO = (k) => ['usd', 'n', 'n1', 'p', 'p2'].includes(k);
+  const nhan = (r, f) => {
+    if (f === 'nhom') return r.nhom ?? 'Chưa đủ số';
+    const v = r[f];
+    return v == null || String(v).trim() === '' ? '(Trống)' : String(v).trim();
+  };
+  function dungDk(v, q, kieu) {
+    q = (q || '').trim();
     if (!q) return true;
     if (q === '-' || q.toLowerCase() === 'trống') return v == null || v === '';
-    const so = ['usd', 'n', 'n1', 'p', 'p2'].includes(kieu);
-    if (so) {
-      if (v == null) return false;
-      const x = kieu === 'p' || kieu === 'p2' ? v * 100 : v;
-      const m = q.replace(',', '.').match(/^(>=|<=|>|<|=)?\s*(-?\d+(?:\.\d+)?)\s*(?:-\s*(-?\d+(?:\.\d+)?))?\s*%?$/);
-      if (!m) return String(x).includes(q);
-      const a = Number(m[2]);
-      if (m[3] != null) return x >= a && x <= Number(m[3]);
-      return { '>': x > a, '<': x < a, '>=': x >= a, '<=': x <= a, '=': x === a }[m[1] || '='] ?? x === a;
-    }
-    const s = String(v ?? '').toLowerCase();
-    return q.toLowerCase().split(',').map((t) => t.trim()).filter(Boolean).some((t) => (t.startsWith('!') ? !s.includes(t.slice(1)) : s.includes(t)));
+    if (v == null) return false;
+    const x = kieu === 'p' || kieu === 'p2' ? v * 100 : v;
+    const m = q.replace(',', '.').match(/^(>=|<=|>|<|=)?\s*(-?\d+(?:\.\d+)?)\s*(?:-\s*(-?\d+(?:\.\d+)?))?\s*%?$/);
+    if (!m) return true;
+    const a = Number(m[2]);
+    if (m[3] != null) return x >= a && x <= Number(m[3]);
+    return { '>': x > a, '<': x < a, '>=': x >= a, '<=': x <= a, '=': Math.abs(x - a) < 1e-9 }[m[1] || '='];
   }
+  function qua(r, boQua) {
+    if (S.nhom && (r.nhom ?? 'Chưa đủ số') !== S.nhom) return false;
+    if (S.tim && ![r.ma, r.asin, r.niche, r.sku, r.rank_kw, r.danh_gia, r.ghi_chu_tay].some((x) => (x || '').toLowerCase().includes(S.tim))) return false;
+    for (const [f, l] of Object.entries(S.loc)) {
+      if (f === boQua) continue;
+      const c = COT.find((x) => x[0] === f);
+      if (!c) continue;
+      if (l.vals && !l.vals.has(nhan(r, f))) return false;
+      if (l.dk && !dungDk(r[f], l.dk, c[2])) return false;
+    }
+    return true;
+  }
+  const dangLoc = (f) => !!(S.loc[f] && (S.loc[f].vals || S.loc[f].dk));
+
   function dong() {
     const d = dash.data('dg_bang');
     if (d.status !== 'ok') return null;
-    const R = d.data.filter((r) => {
-      if (S.nhom && (r.nhom ?? 'Chưa đủ số') !== S.nhom) return false;
-      if (S.tim && ![r.ma, r.asin, r.niche, r.sku, r.rank_kw, r.danh_gia, r.ghi_chu_tay].some((x) => (x || '').toLowerCase().includes(S.tim))) return false;
-      for (const [f, q] of Object.entries(S.loc)) {
-        const c = COT.find((x) => x[0] === f);
-        if (c && !khopLoc(r[f], q, c[2])) return false;
-      }
-      return true;
-    });
+    const R = d.data.filter((r) => qua(r));
     const f = S.sap.f;
     return R.sort((a, b) => {
       const x = a[f], y = b[f];
@@ -70,23 +78,26 @@
   }
   window.BANG = { dong, S };
 
-  /* ---------- tiêu đề + hàng lọc ---------- */
+  /* ---------- tiêu đề (một hàng, nút ▾ lọc kiểu Excel) ---------- */
+  const veLai = () => { dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); };
   dash.draw('dg-bang-head', (thead) => {
     const ngay = cacNgay();
-    const h1 = el('tr'), h2 = el('tr', 'nb-loc');
+    const mo = (f) => (f === 'NGAY_DON' ? S.moDon : S.moAds);
+    const coNgay = (S.moDon || S.moAds) && ngay.length;
+    const h1 = el('tr'), h2 = coNgay ? el('tr', 'nb-dong-ngay') : null;
     for (const [f, t, kieu, loc] of COT) {
+      const xuong = h2 ? 2 : 1;
       if (kieu === 'nhom-ngay') {
-        const mo = f === 'NGAY_DON' ? S.moDon : S.moAds;
-        const nut = el('button', 'nb-sap', (mo ? '▾ ' : '▸ ') + t);
-        nut.type = 'button'; nut.title = mo ? 'Thu gọn các cột ngày' : 'Sổ ra từng ngày trong khoảng đang chọn';
+        const nut = el('button', 'nb-sap', (mo(f) ? '▾ ' : '▸ ') + t);
+        nut.type = 'button'; nut.title = mo(f) ? 'Thu gọn các cột ngày' : 'Sổ ra từng ngày trong khoảng đang chọn';
         nut.addEventListener('click', () => { if (f === 'NGAY_DON') S.moDon = !S.moDon; else S.moAds = !S.moAds; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
-        if (mo) {
-          const th = el('th', 'nb-ngay-dau'); th.colSpan = ngay.length; th.append(nut); h1.append(th);
-          for (const d of ngay) h2.append(el('th', 'nb-ngay', dmy(d)));
-        } else { const th = el('th'); th.append(nut); h1.append(th); h2.append(el('th')); }
+        const th = el('th', 'nb-ngay-dau'); th.append(nut);
+        if (mo(f)) { th.colSpan = ngay.length; for (const d of ngay) h2.append(el('th', 'nb-ngay', dmy(d))); } else th.rowSpan = xuong;
+        h1.append(th);
         continue;
       }
       const th = el('th', 'c-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay'].includes(kieu) ? ' trai' : ''));
+      th.rowSpan = xuong;
       if (kieu === 'chon') {
         const cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', 'Chọn tất cả mẫu đang hiện');
         const R = dong() || [];
@@ -94,10 +105,17 @@
         cb.addEventListener('change', () => { for (const r of dong() || []) cb.checked ? S.chon.add(key(r)) : S.chon.delete(key(r)); dash.draw('dg-bang'); dash.draw('dg-chon'); });
         th.append(cb);
       } else if (t) {
+        const o = el('span', 'nb-th');
         const b = el('button', 'nb-sap', t + (S.sap.f === f ? (S.sap.chieu < 0 ? ' ↓' : ' ↑') : ''));
-        b.type = 'button';
-        b.addEventListener('click', () => { S.sap = { f, chieu: S.sap.f === f ? -S.sap.chieu : -1 }; dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('di-luoi'); });
-        th.append(b);
+        b.type = 'button'; b.title = 'Sắp xếp';
+        b.addEventListener('click', () => { S.sap = { f, chieu: S.sap.f === f ? -S.sap.chieu : -1 }; veLai(); });
+        o.append(b);
+        if (loc) {
+          const fb = el('button', 'nb-loc-nut' + (dangLoc(f) ? ' bat' : ''), dangLoc(f) ? '▼' : '▾');
+          fb.type = 'button'; fb.title = dangLoc(f) ? 'Đang lọc — bấm để sửa' : 'Lọc'; fb.setAttribute('aria-label', 'Lọc cột ' + t);
+          fb.addEventListener('click', (e) => { e.stopPropagation(); moLoc(fb, f, t, kieu); });
+          o.append(fb);
+        }
         if (f === 'rank_moi') {
           const sync = el('button', 'nb-sync', '⟳'); sync.type = 'button'; sync.title = 'Đồng bộ rank từ tab Ranking của sheet PPC'; sync.setAttribute('aria-label', sync.title);
           sync.addEventListener('click', async (e) => {
@@ -105,22 +123,83 @@
             await API.napRank(true);
             const r = dash.data('rank'); thongBao(r.data?.loi ? 'Không đọc được tab Ranking: ' + r.data.loi : `Đã đồng bộ rank (${r.data?.cot_ngay?.length || 0} ngày check, mới nhất ${dmy(r.data?.cot_ngay?.at(-1))}).`, !!r.data?.loi);
           });
-          th.append(sync);
+          o.append(sync);
         }
+        th.append(o);
       }
       h1.append(th);
-      const t2 = el('th', 'c-' + f);
-      if (loc) {
-        const i = el('input'); i.type = 'search'; i.value = S.loc[f] || '';
-        i.placeholder = ['usd', 'n', 'n1', 'p', 'p2'].includes(kieu) ? 'vd >10' : 'lọc…';
-        i.setAttribute('aria-label', 'Lọc cột ' + t);
-        i.addEventListener('input', () => { if (i.value.trim()) S.loc[f] = i.value; else delete S.loc[f]; dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
-        t2.append(i);
-      }
-      h2.append(t2);
     }
-    thead.replaceChildren(h1, h2);
+    thead.replaceChildren(...(h2 ? [h1, h2] : [h1]));
   });
+
+  /* Hộp lọc: tìm, chọn tất cả, danh sách giá trị có số dòng, điều kiện số, sắp xếp */
+  let pop = null;
+  const dongPop = () => { pop?.remove(); pop = null; };
+  document.addEventListener('mousedown', (e) => { if (pop && !pop.contains(e.target) && !e.target.closest('.nb-loc-nut')) dongPop(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dongPop(); });
+  function moLoc(nut, f, t, kieu) {
+    if (pop?.dataset.f === f) { dongPop(); return; }
+    dongPop();
+    const d = dash.data('dg_bang');
+    if (d.status !== 'ok') return;
+    const dem = new Map();
+    for (const r of d.data) if (qua(r, f)) { const k = nhan(r, f); dem.set(k, (dem.get(k) ?? 0) + 1); }
+    const so = LA_SO(kieu);
+    let ds = [...dem.entries()];
+    ds.sort((a, b) => (so ? Number(a[0]) - Number(b[0]) : a[0].localeCompare(b[0], 'vi')));
+    const cu = S.loc[f] || {};
+    const giu = new Set(cu.vals ?? ds.map((x) => x[0]));
+    pop = el('div', 'loc-pop'); pop.dataset.f = f; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Lọc ' + t);
+    const r0 = nut.getBoundingClientRect();
+    pop.style.top = r0.bottom + window.scrollY + 4 + 'px';
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - 300, r0.left + window.scrollX - 120)) + 'px';
+    const hang = el('div', 'loc-sap');
+    const s1 = el('button', 'nb-btn-sm', so ? 'Nhỏ → lớn' : 'A → Z'), s2 = el('button', 'nb-btn-sm', so ? 'Lớn → nhỏ' : 'Z → A');
+    s1.type = s2.type = 'button';
+    s1.addEventListener('click', () => { S.sap = { f, chieu: 1 }; dongPop(); veLai(); });
+    s2.addEventListener('click', () => { S.sap = { f, chieu: -1 }; dongPop(); veLai(); });
+    hang.append(s1, s2); pop.append(hang);
+    let dk = null;
+    if (so) {
+      const lb = el('label', 'loc-dk', 'Điều kiện ');
+      dk = el('input'); dk.type = 'text'; dk.value = cu.dk || ''; dk.placeholder = kieu.startsWith('p') ? '>30  (theo %)' : '>10, <5, 10-20';
+      lb.append(dk); pop.append(lb);
+    }
+    const tim = el('input', 'loc-tim'); tim.type = 'search'; tim.placeholder = 'Tìm giá trị…'; pop.append(tim);
+    const tatCa = el('label', 'loc-muc tat-ca'); const cbAll = el('input'); cbAll.type = 'checkbox'; tatCa.append(cbAll, el('span', null, '(Chọn tất cả)')); pop.append(tatCa);
+    const list = el('div', 'loc-list'); pop.append(list);
+    const fmt = (k) => (so && k !== '(Trống)' ? (kieu === 'usd' ? NB.fUSD(Number(k)) : kieu.startsWith('p') ? NB.fP(Number(k)) : k) : k);
+    const cbs = [];
+    const ve = () => {
+      const q = tim.value.trim().toLowerCase();
+      list.replaceChildren();
+      cbs.length = 0;
+      for (const [k, n] of ds) {
+        if (q && !String(fmt(k)).toLowerCase().includes(q)) continue;
+        const lb = el('label', 'loc-muc'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = giu.has(k);
+        cb.addEventListener('change', () => { cb.checked ? giu.add(k) : giu.delete(k); cbAll.checked = cbs.every((x) => x.checked); });
+        cbs.push(cb);
+        lb.append(cb, el('span', null, fmt(k)), el('small', null, String(n))); list.append(lb);
+      }
+      cbAll.checked = cbs.length > 0 && cbs.every((x) => x.checked);
+    };
+    cbAll.addEventListener('change', () => { for (const cb of cbs) cb.checked = cbAll.checked; const q = tim.value.trim().toLowerCase(); for (const [k] of ds) if (!q || String(fmt(k)).toLowerCase().includes(q)) cbAll.checked ? giu.add(k) : giu.delete(k); });
+    tim.addEventListener('input', ve);
+    ve();
+    const nut2 = el('div', 'loc-nut');
+    const ok = el('button', 'nb-btn', 'Lọc'), xoa = el('button', 'nb-btn-sm', 'Bỏ lọc cột này');
+    ok.type = xoa.type = 'button';
+    ok.addEventListener('click', () => {
+      const tatCaGiu = ds.every(([k]) => giu.has(k));
+      const l = { vals: tatCaGiu ? null : new Set(giu), dk: dk ? dk.value.trim() : '' };
+      if (l.vals || l.dk) S.loc[f] = l; else delete S.loc[f];
+      dongPop(); veLai();
+    });
+    xoa.addEventListener('click', () => { delete S.loc[f]; dongPop(); veLai(); });
+    nut2.append(xoa, ok); pop.append(nut2);
+    document.body.append(pop);
+    (dk || tim).focus();
+  }
 
   /* ---------- thân bảng ---------- */
   async function luuTay(r, truong, v, o) {
@@ -160,7 +239,11 @@
         if (kieu === 'nhom-ngay') {
           const src = f === 'NGAY_DON' ? r.theo_ngay : r.ads_theo_ngay;
           const mo = f === 'NGAY_DON' ? S.moDon : S.moAds;
-          if (mo) for (const d of ngay) { const x = src[d]; td(x == null ? '' : f === 'NGAY_DON' ? NB.fN(x) : d3.format(',.2f')(x), 'nb-ngay' + (x ? '' : ' rong')); }
+          if (mo) for (const d of ngay) {
+            const x = src[d];
+            const c = td(x == null ? '' : f === 'NGAY_DON' ? NB.fN(x) : d3.format(',.2f')(x), 'nb-ngay' + (x ? '' : ' rong'));
+            if (f === 'NGAY_DON' && x > 0) { const m = Math.min(x, 5) / 5; c.style.background = `color-mix(in srgb, var(--color-ok) ${Math.round(14 + m * 62)}%, var(--color-bg))`; if (m >= 0.8) c.classList.add('dam'); }
+          }
           else td(null).append(spark(src, ngay, f === 'NGAY_ADS'));
           continue;
         }
@@ -189,7 +272,7 @@
           if (lan.length) c.title = lan.map(([l, n]) => `Lần ${l}: ${NB.fN(n)}`).join('\n');
           continue;
         }
-        if (kieu === 's') { td(v || '—', 'trai'); continue; }
+        if (kieu === 's') { td(v || '—', 'trai c-' + f); continue; }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
         if ((f === 'tacos' && v != null && v > tacosMax) || (f === 'loi_nhuan' && v < 0)) c.className = 'nb-bad';
@@ -198,7 +281,25 @@
     }
     tb.append(frag);
     if (window.AUTHUI) AUTHUI.apply(tb);
+    coDinh(tb.closest('table'));
   });
+  /* Cố định 3 cột đầu (chọn, ảnh, mã) + hàng tiêu đề: đo độ rộng thật rồi đặt left/top,
+     để tiêu đề và thân bảng luôn thẳng hàng khi cuộn ngang và dọc. */
+  function coDinh(table) {
+    if (!table) return;
+    const h1 = table.tHead?.rows[0];
+    if (!h1) return;
+    let left = 0;
+    for (const f of ['chon', 'anh', 'ma']) {
+      const th = h1.querySelector('th.c-' + f);
+      if (!th) break;
+      for (const c of table.querySelectorAll('th.c-' + f + ', td.c-' + f)) { c.style.left = left + 'px'; c.classList.add('co-dinh'); }
+      left += th.getBoundingClientRect().width;
+    }
+    const h2 = table.tHead.rows[1];
+    if (h2) { const top = h1.getBoundingClientRect().height; for (const th of h2.cells) th.style.top = top + 'px'; }
+  }
+  window.addEventListener('resize', () => coDinh(document.querySelector('.nb-bang-chinh')));
   function spark(o, days, tien) {
     const vals = days.map((d) => o[d] ?? 0);
     const w = Math.max(48, vals.length * 6), h = 22, mx = Math.max(tien ? 0.01 : 1, ...vals);
@@ -210,8 +311,8 @@
   }
   dash.draw('dg-bang-note', (p) => {
     const R = dong();
-    const n = Object.keys(S.loc).length;
-    p.textContent = R ? `${NB.fN(R.length)} mẫu${n ? ` (đang lọc ${n} cột)` : ''}. Lọc số: ">10", "<5", "10-20" (cột % gõ theo %, ví dụ ">30"); lọc chữ: gõ một phần, nhiều giá trị cách nhau dấu phẩy, "!" để loại, "-" để tìm ô trống. Bấm tiêu đề để sắp xếp.` : '';
+    const n = Object.keys(S.loc).filter(dangLoc).length;
+    p.textContent = R ? `${NB.fN(R.length)} mẫu${n ? ` (đang lọc ${n} cột — nút ▼ đậm)` : ''}. Bấm ▾ cạnh tiêu đề để lọc như Excel (tích giá trị, cột số có ô điều kiện ">10", "10-20"); bấm tên cột để sắp xếp.` : '';
   });
 
   /* ---------- thanh chọn + xoá ---------- */
@@ -233,7 +334,7 @@
   });
   for (const i of document.querySelectorAll('#dg-tim')) i.addEventListener('input', () => { S.tim = i.value.trim().toLowerCase(); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
   for (const i of document.querySelectorAll('#dg-nhom')) i.addEventListener('change', () => { S.nhom = i.value; dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
-  for (const b of document.querySelectorAll('#dg-xoa-loc')) b.addEventListener('click', () => { S.loc = {}; S.tim = ''; S.nhom = ''; for (const i of document.querySelectorAll('#dg-tim, #dg-nhom')) i.value = ''; dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
+  for (const b of document.querySelectorAll('#dg-xoa-loc')) b.addEventListener('click', () => { S.loc = {}; S.tim = ''; S.nhom = ''; for (const i of document.querySelectorAll('#dg-tim, #dg-nhom')) i.value = ''; veLai(); });
 })();
 
 /* =================== Bảng đi hàng kiểu sheet =================== */
@@ -271,9 +372,25 @@ window.LUOI = (() => {
         if (it.so_luong === null) { if (i >= 0) src.splice(i, 1); }
         else if (i >= 0) src[i].so_luong = it.so_luong; else src.push({ acc: it.acc, asin: it.asin, lan: it.lan, so_luong: it.so_luong });
       }
-      dash.setSources({ di_sl: src });
+      /* Không tính lại cả trang: sửa thẳng các dòng đang có rồi vẽ lại 2 bảng, giữ nguyên chỗ cuộn. */
+      const R = dash.data('dg_bang').data || [];
+      for (const it of items) {
+        const o = R.find((x) => x.acc === it.acc && x.asin === it.asin);
+        if (!o) continue;
+        o.di_lan = { ...(o.di_lan || {}) };
+        if (it.so_luong === null) delete o.di_lan[it.lan]; else o.di_lan[it.lan] = it.so_luong;
+        o.di_hang = Object.values(o.di_lan).reduce((t, x) => t + Number(x), 0);
+      }
+      giuCuon(() => { dash.draw('dg-bang'); dash.draw('di-luoi'); });
       thongBao(`Đã lưu ${items.length} ô đi hàng.`);
     } catch (e) { thongBao('Không lưu được ô đi hàng: ' + e.message, true); dash.redraw(); }
+  }
+  function giuCuon(fn) {
+    const wraps = [...document.querySelectorAll('#tab-danh-gia .nb-table-wrap')].map((w) => [w, w.scrollTop, w.scrollLeft]);
+    const y = window.scrollY, x = window.scrollX;
+    fn();
+    for (const [w, t, l] of wraps) { w.scrollTop = t; w.scrollLeft = l; }
+    window.scrollTo(x, y);
   }
   const soHoa = (t) => { t = String(t ?? '').trim().replace(/[,\s]/g, ''); if (!t) return null; const n = Number(t); return Number.isFinite(n) ? Math.round(n) : undefined; };
   function datO(r, c, t, gom) {

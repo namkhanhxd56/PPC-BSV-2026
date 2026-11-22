@@ -414,6 +414,30 @@ def nhap_mau_tu_sheet() -> dict:
     return {"so_mau": tong, "tu_sheet": len(giu), "bo_qua_da_xoa": len(out) - len(giu), "co_anh": sum(1 for o in giu if o[7])}
 
 
+def cap_nhat_anh() -> dict:
+    """Chỉ điền cột ảnh cho mẫu đang thiếu (theo ASIN ở Sheet1). Chạy ngầm lúc khởi động."""
+    if not SHEET_ID:
+        return {"co_anh": 0, "loi": "chưa đặt SHEET_PPC_ID"}
+    rows = _tai_csv(GID_MAU)
+    anh = _anh_sheet1()
+    theo_asin = {}
+    for i, r in enumerate(rows[1:], start=2):
+        r = r + [""] * 20
+        if r[4].strip().startswith("B0") and anh.get(i):
+            theo_asin[(r[3].strip(), r[4].strip())] = anh[i]
+    with _khoa, ket_noi() as c:
+        n = 0
+        for (acc, asin), a in theo_asin.items():
+            n += c.execute("UPDATE mau SET anh=? WHERE acc=? AND asin=? AND COALESCE(anh,'')=''", (a, acc, asin)).rowcount
+        co = c.execute("SELECT COUNT(*) FROM mau WHERE COALESCE(anh,'')<>''").fetchone()[0]
+    return {"them_anh": n, "co_anh": co, "doc_duoc": len(theo_asin)}
+
+
+def thieu_anh() -> int:
+    with ket_noi() as c:
+        return c.execute("SELECT COUNT(*) FROM mau WHERE COALESCE(anh,'')=''").fetchone()[0]
+
+
 def xoa_mau(items: list) -> int:
     """Xoá mẫu khỏi danh sách quản lý (nhớ lại để lần nhập Sheet1 sau không thêm lại)."""
     ds = [(str(x.get("acc", "")), str(x.get("asin", ""))) for x in items or []]
