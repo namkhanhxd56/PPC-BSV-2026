@@ -169,37 +169,36 @@ dash.calc('dg_muc_tieu', {
 
 
 dash.calc('dg_trang1', {
-  title: 'Số mẫu ở trang 1 (rank tốt nhất ≤ 48)',
-  description: 'Theo tab Ranking: ngày check mới nhất so với ngày check liền trước; một mẫu tính là trang 1 khi có ít nhất 1 keyword ở Page 1.',
+  title: 'Số mẫu ở trang 1 (rank tốt nhất ≤ 48) — tổng 3 acc và từng acc',
+  description: 'Theo tab Ranking: ngày check mới nhất so với ngày check liền trước; một mẫu tính là trang 1 khi có ít nhất 1 keyword ở Page 1. Tăng/giảm chỉ tính trên mẫu được check cả hai ngày.',
   inputs: ['mau_quan_ly'],
   fn: (mau_quan_ly) => {
     const rk = dash.data('rank');
     if (rk.status !== 'ok' || !rk.data?.asin || !rk.data.cot_ngay?.length) return [];
-    const acc = dash.params().acc ?? '630PM';
-    const list = mau_quan_ly.filter((m) => acc === 'Tất cả' || m.acc === acc);
     const ngay = rk.data.cot_ngay;
-    /* ngày "hôm nay" = cột mới nhất có số của ít nhất 1 mẫu trong danh sách; "hôm qua" = cột có số liền trước */
-    const coSo = (i) => list.some((m) => rk.data.asin[m.asin]?.kw.some((k) => k.raw[i]));
+    const coSo = (m, i) => !!rk.data.asin[m.asin]?.kw.some((k) => k.raw[i]);
+    /* "hôm nay" = cột mới nhất có số của ít nhất 1 mẫu quản lý; "hôm qua" = cột có số liền trước (chung cho cả 3 acc) */
     const idx = [];
-    for (let i = ngay.length - 1; i >= 0 && idx.length < 2; i--) if (coSo(i)) idx.push(i);
+    for (let i = ngay.length - 1; i >= 0 && idx.length < 2; i--) if (mau_quan_ly.some((m) => coSo(m, i))) idx.push(i);
     if (!idx.length) return [];
-    const tot = (m, i) => { const b = rk.data.asin[m.asin]; if (!b) return null; let p = null; for (const k of b.kw) { const v = k.pos[i]; if (v != null && (p == null || v < p)) p = v; } return p; };
-    const tren = (i) => new Set(i == null ? [] : list.filter((m) => { const p = tot(m, i); return p != null && p <= 48; }).map((m) => m.acc + '|' + m.asin));
     const [i0, i1] = idx;
-    const nay = tren(i0), qua = tren(i1);
-    const ma = new Map(list.map((m) => [m.acc + '|' + m.asin, m.ma || m.asin]));
-    const checkNgay = (i) => new Set(i == null ? [] : list.filter((m) => rk.data.asin[m.asin]?.kw.some((k) => k.raw[i])).map((m) => m.acc + '|' + m.asin));
-    const c0 = checkNgay(i0), c1 = checkNgay(i1);
-    /* So sánh công bằng: chỉ trên mẫu được check CẢ HAI ngày; mẫu mới check hôm nay đếm riêng. */
-    const chung = new Set([...c0].filter((k) => c1.has(k)));
-    const nayC = [...nay].filter((k) => chung.has(k)), quaC = [...qua].filter((k) => chung.has(k));
-    const moi = [...c0].filter((k) => !c1.has(k));
-    return [{
-      ngay: ngay[i0], ngay_truoc: i1 != null ? ngay[i1] : null, so: nay.size, so_truoc: i1 != null ? qua.size : null,
-      chenh: i1 != null ? nayC.length - quaC.length : null, so_chung: chung.size, so_nay_chung: nayC.length, so_qua_chung: quaC.length,
-      duoc_check: c0.size, so_mau: list.length, moi_check: moi.length, moi_tr1: moi.filter((k) => nay.has(k)).length,
-      vao: nayC.filter((k) => !qua.has(k)).map((k) => ma.get(k)), ra: quaC.filter((k) => !nay.has(k)).map((k) => ma.get(k)),
-    }];
+    const tot = (m, i) => { const b = rk.data.asin[m.asin]; if (!b) return null; let p = null; for (const k of b.kw) { const v = k.pos[i]; if (v != null && (p == null || v < p)) p = v; } return p; };
+    const tr1 = (m, i) => { if (i == null) return false; const p = tot(m, i); return p != null && p <= 48; };
+    const tinh = (acc, list) => {
+      const c0 = list.filter((m) => coSo(m, i0)), chung = list.filter((m) => coSo(m, i0) && i1 != null && coSo(m, i1));
+      const moi = c0.filter((m) => i1 == null || !coSo(m, i1));
+      const nayC = chung.filter((m) => tr1(m, i0)), quaC = chung.filter((m) => tr1(m, i1));
+      return {
+        acc, ngay: ngay[i0], ngay_truoc: i1 != null ? ngay[i1] : null, so_mau: list.length, duoc_check: c0.length,
+        so: list.filter((m) => tr1(m, i0)).length, so_truoc: i1 != null ? list.filter((m) => tr1(m, i1)).length : null,
+        so_chung: chung.length, so_nay_chung: nayC.length, so_qua_chung: quaC.length, chenh: i1 != null ? nayC.length - quaC.length : null,
+        moi_check: moi.length, moi_tr1: moi.filter((m) => tr1(m, i0)).length,
+        vao: chung.filter((m) => tr1(m, i0) && !tr1(m, i1)).map((m) => m.ma || m.asin),
+        ra: chung.filter((m) => !tr1(m, i0) && tr1(m, i1)).map((m) => m.ma || m.asin),
+      };
+    };
+    const accs = ['630PM', 'Shinavie', 'Shinewis'];
+    return [tinh('Tổng 3 acc', mau_quan_ly), ...accs.map((a) => tinh(a, mau_quan_ly.filter((m) => m.acc === a)))];
   },
 });
 
@@ -224,6 +223,21 @@ dash.calc('dg_trang1', {
   const TR = () => { const d = dash.data('dg_trang1'); return d.status === 'ok' && d.data?.[0] ? d.data[0] : null; };
   put('tr1-so', TR, (r) => NB.fN(r.so));
   put('tr1-ngay', TR, (r) => dmy(r.ngay));
+  dash.draw('tr1-acc', (el) => {
+    const d = dash.data('dg_trang1');
+    el.replaceChildren();
+    if (d.status !== 'ok' || !d.data?.length) return;
+    for (const r of d.data.slice(1)) {
+      const li = document.createElement('li');
+      const b = document.createElement('b'); b.textContent = r.acc + ' ' + NB.fN(r.so);
+      const c = document.createElement('span');
+      c.className = 'tr1-chenh ' + (r.chenh > 0 ? 'tang' : r.chenh < 0 ? 'giam' : 'bang');
+      c.textContent = r.chenh == null ? '' : r.chenh > 0 ? ' ▲+' + r.chenh : r.chenh < 0 ? ' ▼' + r.chenh : ' =0';
+      li.append(b, c);
+      if (r.moi_check) { const m = document.createElement('small'); m.textContent = ` · ${r.moi_check} mới check`; li.append(m); }
+      el.append(li);
+    }
+  });
   put('tr1-check', TR, (r) => `${NB.fN(r.duoc_check)}/${NB.fN(r.so_mau)} mẫu có check` + (r.moi_check ? ` · ${NB.fN(r.moi_check)} mẫu mới check hôm nay (${NB.fN(r.moi_tr1)} ở trang 1)` : ''));
   dash.draw('tr1-chenh', (el) => {
     const r = TR();
