@@ -1,0 +1,66 @@
+/* Lớp "dash" tối giản: cùng hợp đồng với dashboard Claude (calc / draw / data / params),
+   để code dự báo chạy y nguyên trong tool.
+   - Nguồn (source) nạp từ /api/du-lieu và /api/rank.
+   - calc tính lười, nhớ kết quả tới khi dữ liệu hoặc bộ lọc đổi.
+   - draw chạy lại mọi phần tử data-draw đang hiện (không nằm trong [hidden]). */
+window.dash = (() => {
+  const calcs = {}, draws = new Map(), onDatas = [];
+  let sources = {}, cache = {}, status = 'loading';
+  const MAC_DINH = { acc: '630PM', do_do: 'sales', cua_so: 7, top_pct: 20, tang_nguong: 1, tacos_max: 30, margin_min: 0, units_min: 3, nhom: '', so_ngay_khop: 14, so_mau: 10, asin_xem: '' };
+  let params = { ...MAC_DINH };
+  try { Object.assign(params, JSON.parse(localStorage.getItem('sale-orn-params') || '{}')); } catch {}
+  params.asin_xem = '';
+  const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
+
+  function data(id) {
+    if (id in sources) return { status: 'ok', data: sources[id] };
+    const c = calcs[id];
+    if (!c) return { status: status === 'error' ? 'error' : 'loading', data: [] };
+    if (!(id in cache)) {
+      const ins = c.inputs.map((i) => data(i));
+      if (ins.some((x) => x.status === 'error')) return { status: 'error', data: [] };
+      if (ins.some((x) => x.status !== 'ok')) return { status: 'loading', data: [] };
+      try { cache[id] = c.fn(...ins.map((x) => x.data)); }
+      catch (e) { console.error('calc', id, e); cache[id] = undefined; return { status: 'error', data: [], message: String(e) }; }
+    }
+    return { status: 'ok', data: cache[id] };
+  }
+  let hen = 0;
+  function veLai() {
+    cancelAnimationFrame(hen);
+    hen = requestAnimationFrame(() => {
+      for (const f of onDatas) try { f(); } catch (e) { console.error(e); }
+      for (const name of draws.keys()) chay(name);
+    });
+  }
+  function chay(name) {
+    const fn = draws.get(name);
+    if (!fn) return;
+    for (const el of document.querySelectorAll(`[data-draw="${name}"]`)) {
+      if (el.closest('[hidden]')) continue;
+      try { fn(el); } catch (e) { console.error('draw', name, e); }
+    }
+  }
+  let rong = 0;
+  window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - rong) > 4) { rong = window.innerWidth; veLai(); } });
+  return {
+    colors,
+    calc(id, o) { calcs[id] = o; },
+    loader() {},
+    data,
+    draw(name, fn) { if (fn) draws.set(name, fn); else chay(name); },
+    onData(fn) { onDatas.push(fn); },
+    params: () => params,
+    setParams(o) {
+      for (const [k, v] of Object.entries(o)) { if (v === null || v === undefined) params[k] = MAC_DINH[k] ?? ''; else params[k] = v; }
+      try { const { asin_xem, ...luu } = params; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
+      cache = {}; veLai();
+    },
+    resetParams() { params = { ...MAC_DINH }; cache = {}; veLai(); },
+    setLink() {},
+    refresh() {},
+    setSources(o, st) { Object.assign(sources, o); if (st) status = st; cache = {}; veLai(); },
+    setStatus(st) { status = st; veLai(); },
+    redraw: veLai,
+  };
+})();

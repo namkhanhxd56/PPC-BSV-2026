@@ -1,0 +1,475 @@
+"""Kho dữ liệu (SQLite trên Volume) + đọc file Sellerboard / Advertised product + ranking từ sheet PPC.
+
+Bảng:
+  sb       — Sellerboard "Dashboard by product", 1 dòng = acc × ngày × ASIN (cộng mọi marketplace)
+  ads      — Amazon Ads "Advertised product", 1 dòng = acc × ngày × ASIN
+  tai_len  — nhật ký file đã tải lên
+  mau      — danh sách mẫu đang quản lý (nhập từ Sheet1, sửa trên tool)
+  di_hang  — các lần đi thêm hàng
+  cai_dat  — mục tiêu rev, ngưỡng phân loại…
+Nạp lại cùng acc + ngày thì GHI ĐÈ (xoá dòng cũ của acc + ngày đó rồi mới ghi), không cộng dồn.
+"""
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import io
+import json
+import os
+import re
+import sqlite3
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+import bang
+
+DATA_DIR = Path(os.path.expanduser(os.environ.get("DATA_DIR", "").strip() or (Path(__file__).parent / "data")))
+DB_PATH = DATA_DIR / "kho.db"
+SHEET_ID = os.environ.get("SHEET_PPC_ID", "").strip()
+GID_MAU = os.environ.get("SHEET_PPC_GID_MAU", "0")
+GID_RANK = os.environ.get("SHEET_PPC_GID_RANK", "2076978018")
+ACCS = ["630PM", "Shinavie", "Shinewis"]
+TU_LOC = "ornament"
+
+_khoa = threading.Lock()
+
+
+class LoiNhap(Exception):
+    pass
+
+
+# ------------------------------------------------------------------ SQLite
+
+def ket_noi() -> sqlite3.Connection:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    c = sqlite3.connect(DB_PATH, timeout=30)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+def khoi_tao() -> None:
+    with ket_noi() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS sb (
+          acc TEXT, ngay TEXT, asin TEXT, sku TEXT, ten TEXT,
+          sales REAL, sales_org REAL, sales_ppc REAL, units INTEGER, units_org INTEGER, units_ppc INTEGER,
+          ads REAL, ads_sp REAL, ads_sd REAL, ads_sb REAL, loi_nhuan REAL, sessions INTEGER, refunds REAL,
+          PRIMARY KEY (acc, ngay, asin));
+        CREATE TABLE IF NOT EXISTS ads (
+          acc TEXT, ngay TEXT, asin TEXT, impressions INTEGER, clicks INTEGER, spend REAL,
+          sales REAL, orders INTEGER, units INTEGER,
+          PRIMARY KEY (acc, ngay, asin));
+        CREATE TABLE IF NOT EXISTS tai_len (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT, nguoi TEXT, ten_file TEXT, loai TEXT,
+          acc TEXT, tu TEXT, den TEXT, so_dong INTEGER, ghi_chu TEXT);
+        CREATE TABLE IF NOT EXISTS mau (
+          acc TEXT, asin TEXT, ma TEXT, sku TEXT, niche TEXT, chay_ads TEXT, ghi_chu TEXT,
+          PRIMARY KEY (acc, asin));
+        CREATE TABLE IF NOT EXISTS di_hang (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, asin TEXT, ngay TEXT, so_luong INTEGER,
+          ghi_chu TEXT, nguoi TEXT, luc TEXT);
+        CREATE TABLE IF NOT EXISTS cai_dat (k TEXT PRIMARY KEY, v TEXT);
+        """)
+
+
+# ------------------------------------------------------------------ tiện ích
+
+def _norm(s) -> str:
+    return re.sub(r"\s+", " ", str(s or "")).strip().lower()
+
+
+def _so(v) -> float:
+    s = str(v if v is not None else "").strip().replace("$", "").replace(",", "").replace("%", "")
+    if s in ("", "-", "—", "N/A", "n/a"):
+        return 0.0
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def _cot(header: list[str], *ten: str):
+    h = [_norm(x) for x in header]
+    for t in ten:
+        t = _norm(t)
+        if t in h:
+            return h.index(t)
+    for t in ten:  # khớp mềm: tiêu đề bắt đầu bằng tên
+        t = _norm(t)
+        for i, x in enumerate(h):
+            if x.startswith(t):
+                return i
+    return None
+
+
+def _ngay_tu_ten(ten: str):
+    """product_DD_MM_YYYY-DD_MM_YYYY → (từ, đến) dạng date."""
+    m = re.search(r"(\d{2})_(\d{2})_(\d{4})-(\d{2})_(\d{2})_(\d{4})", ten)
+    if not m:
+        return None
+    g = list(map(int, m.groups()))
+    try:
+        return dt.date(g[2], g[1], g[0]), dt.date(g[5], g[4], g[3])
+    except ValueError:
+        return None
+
+
+def _doc_ngay(s: str, uu_tien_dmy: bool | None = None):
+    s = str(s or "").strip()
+    if not s:
+        return None
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        return dt.date(int(m[1]), int(m[2]), int(m[3]))
+    if re.fullmatch(r"\d{5}(\.0+)?", s):  # số ngày kiểu Excel
+        return dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s)))
+    m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{2,4})", s)
+    if m:
+        a, b, y = int(m[1]), int(m[2]), int(m[3])
+        y = y + 2000 if y < 100 else y
+        if a > 12:
+            return dt.date(y, b, a)
+        if b > 12:
+            return dt.date(y, a, b)
+        return dt.date(y, b, a) if uu_tien_dmy is not False else dt.date(y, a, b)
+    for f in ("%b %d, %Y", "%d %b %Y", "%B %d, %Y"):
+        try:
+            return dt.datetime.strptime(s, f).date()
+        except ValueError:
+            pass
+    return None
+
+
+def acc_tu_ten(ten: str) -> str | None:
+    t = ten.upper()
+    if t.startswith("SHINAVIE"):
+        return "Shinavie"
+    if t.startswith("SHINEWIS"):
+        return "Shinewis"
+    if t.startswith("630PM") or t.startswith("SUMMARY_DASHBOARD"):
+        return "630PM"
+    for a in ACCS:
+        if a.upper() in t:
+            return a
+    return None
+
+
+def _bang_chinh(data: bytes, can: str) -> tuple[list[str], list[list[str]]]:
+    """Tìm sheet + dòng tiêu đề có cột `can` (trong 15 dòng đầu)."""
+    for _ten, rows in bang.doc_bang(data):
+        for i, r in enumerate(rows[:15]):
+            if any(_norm(x) == _norm(can) for x in r):
+                return r, rows[i + 1:]
+    return [], []
+
+
+def nhan_dang(data: bytes) -> str:
+    for _ten, rows in bang.doc_bang(data):
+        for r in rows[:15]:
+            h = [_norm(x) for x in r]
+            if "salesorganic" in h and "asin" in h:
+                return "sellerboard"
+            if "advertised asin" in h:
+                return "ads"
+            if "products" in h and "impressions" in h and any(x.startswith("spend") for x in h):
+                return "ads"  # bản xuất trang Products của Ads console: cột Products = "ASIN-SKU"
+    return ""
+
+
+# ------------------------------------------------------------------ Sellerboard
+
+def doc_sellerboard(data: bytes, ten_file: str, ngay_chon: str | None = None):
+    header, rows = _bang_chinh(data, "SalesOrganic")
+    if not header:
+        raise LoiNhap("không thấy cột SalesOrganic — không phải file Sellerboard 'Dashboard by product'")
+    ci = {k: _cot(header, k) for k in [
+        "Date", "ASIN", "SKU", "Name", "SalesOrganic", "SalesPPC", "UnitsOrganic", "UnitsPPC", "Ads spend",
+        "SponsoredProducts", "SponsoredDisplay", "SponsoredBrands", "SponsoredBrandsVideo", "NetProfit",
+        "Sessions", "Refunds"]}
+    if ci["ASIN"] is None:
+        raise LoiNhap("thiếu cột ASIN")
+    khoang = _ngay_tu_ten(ten_file)
+    ngay_co_dinh = None
+    if ngay_chon:
+        ngay_co_dinh = dt.date.fromisoformat(ngay_chon)
+    elif khoang and khoang[0] == khoang[1]:
+        ngay_co_dinh = khoang[0]
+
+    def ngay_dong(r):
+        if ngay_co_dinh:
+            return ngay_co_dinh
+        if ci["Date"] is None:
+            raise LoiNhap("file nhiều ngày nhưng không có cột Date — chọn ngày khi tải lên")
+        raw = r[ci["Date"]] if ci["Date"] < len(r) else ""
+        for uu in (True, False):
+            d = _doc_ngay(raw, uu)
+            if d and (not khoang or khoang[0] <= d <= khoang[1]):
+                return d
+        return _doc_ngay(raw)
+
+    g = {}
+    get = lambda r, k: (r[ci[k]] if ci[k] is not None and ci[k] < len(r) else "")
+    for r in rows:
+        asin = str(get(r, "ASIN")).strip()
+        if not asin or not asin.upper().startswith("B0"):
+            continue
+        d = ngay_dong(r)
+        if not d:
+            continue
+        k = (d.isoformat(), asin)
+        o = g.setdefault(k, {"sku": "", "ten": "", "sales": 0, "sales_org": 0, "sales_ppc": 0, "units": 0, "units_org": 0,
+                             "units_ppc": 0, "ads": 0, "ads_sp": 0, "ads_sd": 0, "ads_sb": 0, "loi_nhuan": 0, "sessions": 0, "refunds": 0})
+        so = lambda kk: _so(get(r, kk))
+        o["sku"] = o["sku"] or str(get(r, "SKU")).strip()
+        o["ten"] = o["ten"] or str(get(r, "Name")).strip()[:200]
+        o["sales_org"] += so("SalesOrganic"); o["sales_ppc"] += so("SalesPPC")
+        o["units_org"] += so("UnitsOrganic"); o["units_ppc"] += so("UnitsPPC")
+        o["ads"] += -so("Ads spend"); o["ads_sp"] += -so("SponsoredProducts"); o["ads_sd"] += -so("SponsoredDisplay")
+        o["ads_sb"] += -(so("SponsoredBrands") + so("SponsoredBrandsVideo"))
+        o["loi_nhuan"] += so("NetProfit"); o["sessions"] += so("Sessions"); o["refunds"] += so("Refunds")
+    for o in g.values():
+        o["sales"] = o["sales_org"] + o["sales_ppc"]; o["units"] = o["units_org"] + o["units_ppc"]
+    if not g:
+        raise LoiNhap("không có dòng ASIN nào")
+    return g
+
+
+# ------------------------------------------------------------------ Advertised product
+
+def doc_ads(data: bytes, ten_file: str, ngay_chon: str | None = None):
+    header, rows = _bang_chinh(data, "Advertised ASIN")
+    if not header:
+        header, rows = _bang_chinh(data, "Products")
+    if not header:
+        raise LoiNhap("không thấy cột 'Advertised ASIN' hay 'Products' — không phải báo cáo sản phẩm của Ads")
+    ci = {
+        "ngay": _cot(header, "Date", "Start Date", "Day"),
+        "asin": _cot(header, "Advertised ASIN", "Products"),
+        "impr": _cot(header, "Impressions"),
+        "clicks": _cot(header, "Clicks"),
+        "spend": _cot(header, "Spend", "Spend(USD)", "Total cost", "Cost"),
+        "sales": _cot(header, "7 Day Total Sales", "7 Day Total Sales ($)", "Sales 7d", "Sales(USD)", "Sales", "14 Day Total Sales"),
+        "orders": _cot(header, "7 Day Total Orders (#)", "7 Day Total Orders", "Purchases 7d", "Purchases", "Orders"),
+        "units": _cot(header, "7 Day Total Units (#)", "7 Day Total Units", "Units sold 7d", "Units sold", "Units"),
+    }
+    if ngay_chon:
+        ngay_co_dinh = dt.date.fromisoformat(ngay_chon)
+    else:
+        ngay_co_dinh = None
+        khoang = _ngay_tu_ten(ten_file)
+        if khoang and khoang[0] == khoang[1]:
+            ngay_co_dinh = khoang[0]
+    if ci["ngay"] is None and not ngay_co_dinh:
+        raise LoiNhap("file không có cột ngày (bản xuất trang Products / báo cáo tổng) — chọn ngày của số liệu ở ô 'Ngày' rồi tải lại; nếu file gồm nhiều ngày thì xuất lại cho đúng 1 ngày")
+    get = lambda r, k: (r[ci[k]] if ci[k] is not None and ci[k] < len(r) else "")
+    g = {}
+    for r in rows:
+        asin = str(get(r, "asin")).strip().split("-")[0].strip().upper()
+        if not asin.startswith("B0"):
+            continue
+        d = ngay_co_dinh or _doc_ngay(get(r, "ngay"), False)
+        if not d:
+            continue
+        o = g.setdefault((d.isoformat(), asin), {"impressions": 0, "clicks": 0, "spend": 0, "sales": 0, "orders": 0, "units": 0})
+        o["impressions"] += _so(get(r, "impr")); o["clicks"] += _so(get(r, "clicks")); o["spend"] += _so(get(r, "spend"))
+        o["sales"] += _so(get(r, "sales")); o["orders"] += _so(get(r, "orders")); o["units"] += _so(get(r, "units"))
+    if not g:
+        raise LoiNhap("không có dòng Advertised ASIN nào")
+    return g
+
+
+def doan_acc(asins: set[str]) -> str | None:
+    """Đoán acc theo ASIN đã biết (mẫu quản lý + Sellerboard)."""
+    if not asins:
+        return None
+    with ket_noi() as c:
+        dem = {}
+        q = ",".join("?" * len(asins))
+        for r in c.execute(f"SELECT acc, COUNT(DISTINCT asin) n FROM (SELECT acc, asin FROM mau WHERE asin IN ({q}) "
+                           f"UNION SELECT acc, asin FROM sb WHERE asin IN ({q})) GROUP BY acc", [*asins, *asins]):
+            dem[r["acc"]] = r["n"]
+    return max(dem, key=dem.get) if dem else None
+
+
+# ------------------------------------------------------------------ ghi
+
+def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, nguoi: str = "") -> dict:
+    loai = nhan_dang(data)
+    if not loai:
+        raise LoiNhap("không nhận ra loại file (cần Sellerboard 'Dashboard by product' hoặc Ads 'Advertised product')")
+    if loai == "sellerboard":
+        g = doc_sellerboard(data, ten_file, ngay or None)
+        acc = acc or acc_tu_ten(ten_file) or doan_acc({a for _, a in g})
+    else:
+        g = doc_ads(data, ten_file, ngay or None)
+        acc = acc or doan_acc({a for _, a in g}) or acc_tu_ten(ten_file)
+    if acc not in ACCS:
+        raise LoiNhap("không xác định được acc — chọn acc khi tải lên")
+    ngays = sorted({d for d, _ in g})
+    with _khoa, ket_noi() as c:
+        if loai == "sellerboard":
+            c.executemany("DELETE FROM sb WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
+            c.executemany("INSERT INTO sb VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+                (acc, d, a, o["sku"], o["ten"], round(o["sales"], 2), round(o["sales_org"], 2), round(o["sales_ppc"], 2),
+                 int(o["units"]), int(o["units_org"]), int(o["units_ppc"]), round(o["ads"], 2), round(o["ads_sp"], 2),
+                 round(o["ads_sd"], 2), round(o["ads_sb"], 2), round(o["loi_nhuan"], 2), int(o["sessions"]), round(o["refunds"], 2))
+                for (d, a), o in g.items()])
+        else:
+            c.executemany("DELETE FROM ads WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
+            c.executemany("INSERT INTO ads VALUES (?,?,?,?,?,?,?,?,?)", [
+                (acc, d, a, int(o["impressions"]), int(o["clicks"]), round(o["spend"], 2), round(o["sales"], 2),
+                 int(o["orders"]), int(o["units"])) for (d, a), o in g.items()])
+        c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (dt.datetime.now().isoformat(timespec="seconds"), nguoi, ten_file, loai, acc, ngays[0], ngays[-1], len(g), ""))
+    return {"loai": "Sellerboard" if loai == "sellerboard" else "Advertised product", "acc": acc,
+            "tu": ngays[0], "den": ngays[-1], "so_ngay": len(ngays), "so_dong": len(g)}
+
+
+# ------------------------------------------------------------------ sheet PPC
+
+def _tai_csv(gid: str) -> list[list[str]]:
+    if not SHEET_ID:
+        raise LoiNhap("chưa đặt biến môi trường SHEET_PPC_ID (ID sheet PPC-10K3D BSV-BOH)")
+    url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&gid={gid}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    txt = urllib.request.urlopen(req, timeout=60).read().decode("utf-8")
+    return list(csv.reader(io.StringIO(txt)))
+
+
+def nhap_mau_tu_sheet() -> dict:
+    rows = _tai_csv(GID_MAU)[1:]
+    out = []
+    for r in rows:
+        r = r + [""] * 20
+        asin, acc = r[4].strip(), r[3].strip()
+        if asin.startswith("B0") and acc in ACCS:
+            out.append((acc, asin, r[1].strip(), r[5].strip(), r[10].strip(), r[15].strip(), r[2].strip()))
+    if not out:
+        raise LoiNhap("Sheet1 không có dòng nào có Acc + ASIN")
+    with _khoa, ket_noi() as c:
+        c.execute("DELETE FROM mau")
+        c.executemany("INSERT OR REPLACE INTO mau VALUES (?,?,?,?,?,?,?)", out)
+    return {"so_mau": len(out)}
+
+
+_rank_cache = {"luc": 0, "data": None, "loi": ""}
+
+
+def _pos(s: str):
+    m = re.match(r"\s*Page\s*(\d+)\s*No\s*(\d+)", s or "", re.I)
+    return (int(m[1]) - 1) * 48 + int(m[2]) if m else None
+
+
+def ranking(tai_lai: bool = False) -> dict:
+    """Đọc tab Ranking của sheet PPC (cache 10 phút).
+    Trả {cot_ngay: [...], asin: {ASIN: {acc, kw: [{keyword, sv, pos: [..theo ngày..]}]}}}."""
+    if not tai_lai and _rank_cache["data"] and time.time() - _rank_cache["luc"] < 600:
+        return _rank_cache["data"]
+    try:
+        R = _tai_csv(GID_RANK)
+    except Exception as e:  # sheet không mở được thì dùng bản cũ
+        _rank_cache["loi"] = str(e)
+        return _rank_cache["data"] or {"cot_ngay": [], "asin": {}, "loi": str(e)}
+    head = R[0] if R else []
+    cot = [i for i, x in enumerate(head) if re.fullmatch(r"\d{1,2}/\d{1,2}", x.strip())]
+    nam = int(os.environ.get("NAM_RANK", "2026"))
+    ngay = [f"{nam}-{int(head[i].split('/')[1]):02d}-{int(head[i].split('/')[0]):02d}" for i in cot]
+    out, cur = {}, None
+    for r in R[1:]:
+        r = r + [""] * (len(head) - len(r))
+        if r[0].strip() == "STT":
+            continue
+        if r[4].strip().startswith("B0"):
+            cur = out.setdefault(r[4].strip(), {"acc": r[2].strip(), "kw": []})
+        if cur is None or not r[5].strip():
+            continue
+        sv = _so(r[6]) if r[6].strip() else None
+        cur["kw"].append({"keyword": r[5].strip(), "sv": sv, "pos": [_pos(r[i]) for i in cot],
+                          "raw": [r[i].strip() for i in cot]})
+    data = {"cot_ngay": ngay, "asin": out, "luc": dt.datetime.now().isoformat(timespec="seconds")}
+    _rank_cache.update(luc=time.time(), data=data, loi="")
+    return data
+
+
+# ------------------------------------------------------------------ đọc cho giao diện
+
+def cai_dat() -> dict:
+    with ket_noi() as c:
+        return {r["k"]: json.loads(r["v"]) for r in c.execute("SELECT k, v FROM cai_dat")}
+
+
+def luu_cai_dat(d: dict) -> dict:
+    cho_phep = {"muc_tieu_rev", "muc_tieu_tu", "muc_tieu_den", "nguong"}
+    with _khoa, ket_noi() as c:
+        for k, v in d.items():
+            if k in cho_phep:
+                c.execute("INSERT OR REPLACE INTO cai_dat VALUES (?, ?)", (k, json.dumps(v, ensure_ascii=False)))
+    return cai_dat()
+
+
+def them_di_hang(d: dict, nguoi: str) -> int:
+    acc, asin = str(d.get("acc", "")).strip(), str(d.get("asin", "")).strip()
+    sl = int(float(d.get("so_luong") or 0))
+    ngay = str(d.get("ngay") or dt.date.today().isoformat())
+    dt.date.fromisoformat(ngay)
+    if acc not in ACCS or not asin.startswith("B0") or sl == 0:
+        raise LoiNhap("cần acc, ASIN và số lượng khác 0")
+    with _khoa, ket_noi() as c:
+        cur = c.execute("INSERT INTO di_hang (acc, asin, ngay, so_luong, ghi_chu, nguoi, luc) VALUES (?,?,?,?,?,?,?)",
+                        (acc, asin, ngay, sl, str(d.get("ghi_chu") or "")[:300], nguoi, dt.datetime.now().isoformat(timespec="seconds")))
+        return cur.lastrowid
+
+
+def xoa_di_hang(i: int) -> None:
+    with _khoa, ket_noi() as c:
+        c.execute("DELETE FROM di_hang WHERE id=?", (int(i),))
+
+
+def du_lieu() -> dict:
+    """Mọi thứ giao diện cần. Chỉ giữ mẫu có Name chứa 'ornament' hoặc nằm trong danh sách quản lý."""
+    with ket_noi() as c:
+        mau = [dict(r) for r in c.execute("SELECT * FROM mau ORDER BY acc, ma")]
+        ql = {(m["acc"], m["asin"]) for m in mau}
+        ten = {}
+        for r in c.execute("SELECT acc, asin, sku, ten, MAX(ngay) n FROM sb WHERE ten<>'' GROUP BY acc, asin"):
+            ten[(r["acc"], r["asin"])] = (r["sku"], r["ten"])
+        orn = {k for k, (_, t) in ten.items() if TU_LOC in t.lower()}
+        giu = orn | ql
+        asin_ngay = []
+        tong = {}
+        for r in c.execute("SELECT * FROM sb ORDER BY ngay"):
+            k = (r["acc"], r["asin"])
+            if k not in giu:
+                continue
+            nam = int(r["ngay"][:4])
+            d = dt.date.fromisoformat(r["ngay"])
+            khop = (d + dt.timedelta(days=364 * (2026 - nam))).isoformat()
+            if r["units"] or r["ads"] or r["sales"] or r["sessions"]:
+                asin_ngay.append([r["acc"], nam, khop, r["asin"], r["sales"], r["units"], r["ads"], r["loi_nhuan"],
+                                  r["sessions"], r["sales_ppc"]])
+            t = tong.setdefault((r["acc"], nam, r["ngay"], khop), [0.0] * 10)
+            for i, f in enumerate(["sales", "sales_org", "sales_ppc", "units", "ads", "ads_sp", "ads_sd", "ads_sb", "loi_nhuan", "sessions"]):
+                t[i] += r[f] or 0
+        ngay = [[a, n, d, k, *[round(x, 2) for x in v]] for (a, n, d, k), v in sorted(tong.items(), key=lambda x: (x[0][2], x[0][0]))]
+        ads = [[r["acc"], r["ngay"], r["asin"], r["impressions"], r["clicks"], r["spend"], r["sales"], r["orders"], r["units"]]
+               for r in c.execute("SELECT * FROM ads ORDER BY ngay") if (r["acc"], r["asin"]) in giu]
+        di = [dict(r) for r in c.execute("SELECT * FROM di_hang ORDER BY ngay DESC, id DESC")]
+        tl = [dict(r) for r in c.execute("SELECT * FROM tai_len ORDER BY id DESC LIMIT 60")]
+        phu = {}
+        for r in c.execute("SELECT acc, substr(ngay,1,4) nam, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n FROM sb GROUP BY acc, nam"):
+            phu.setdefault("sellerboard", []).append(dict(r))
+        for r in c.execute("SELECT acc, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n FROM ads GROUP BY acc"):
+            phu.setdefault("ads", []).append(dict(r))
+    san_pham = [[a, s, *ten.get((a, s), ("", ""))] for (a, s) in sorted(giu)]
+    return {
+        "cot": {
+            "ngay": ["acc", "nam", "ngay", "ngay_khop", "sales", "sales_org", "sales_ppc", "units", "ads", "ads_sp", "ads_sd", "ads_sb", "loi_nhuan", "sessions"],
+            "asin_ngay": ["acc", "nam", "ngay_khop", "asin", "sales", "units", "ads", "loi_nhuan", "sessions", "sales_ppc"],
+            "ads_ngay": ["acc", "ngay", "asin", "impressions", "clicks", "spend", "sales", "orders", "units"],
+            "san_pham": ["acc", "asin", "sku", "ten"],
+        },
+        "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
+        "mau_quan_ly": mau, "di_hang": di, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
+    }

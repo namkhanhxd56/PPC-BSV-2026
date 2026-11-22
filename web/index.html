@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPC BSV 2026</title>
+<style>
+:root {
+  --color-bg: #fbfbfa; --color-fg: #1d2125; --color-fg-muted: #5f6873; --color-panel: #f1f2f0; --color-border-line: #dcdfdc;
+  --color-ok: #2f855a; --color-warn: #b7791f; --color-bad: #c53030;
+  --c1: #2b6cb0; --c2: #d97706; --c3: #7c3aed; --c4: #0f766e; --c5: #be185d; --c6: #4a5568;
+  --cds-chart-1: #2b6cb0; --cds-chart-muted: #9aa3ad; --cds-chart-grid: #e6e8e5; --cds-chart-axis: #9aa3ad; --cds-chart-reference: #8a939c;
+  --cds-text-secondary: #5f6873; --cds-surface-popover: #ffffff; --cds-border: #d5d9d5; --cds-shadow-popover: 0 6px 20px rgba(20,30,40,.12);
+  --font-anthropic-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --font-anthropic-serif: "Source Serif 4", Georgia, serif;
+  --cds-font-size-caption: 12px; --cds-font-size-body: 14px; --cds-font-size-heading: 17px; --cds-font-size-title: 26px; --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 16px; --cds-gap-xl: 28px;
+  --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 16px; --cds-radius: 8px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --color-bg: #15181b; --color-fg: #e6e8ea; --color-fg-muted: #9aa4ae; --color-panel: #1e2226; --color-border-line: #30363c;
+  --color-ok: #48bb78; --color-warn: #ecc94b; --color-bad: #fc8181;
+  --c1: #63a4f0; --c2: #f6ad55; --c3: #b794f4; --c4: #4fd1c5; --c5: #f687b3; --c6: #a0aec0;
+  --cds-chart-1: #63a4f0; --cds-chart-muted: #6b7580; --cds-chart-grid: #262b30; --cds-chart-axis: #6b7580; --cds-chart-reference: #7b858f;
+  --cds-text-secondary: #9aa4ae; --cds-surface-popover: #23282d; --cds-border: #3a4148; --cds-shadow-popover: 0 6px 20px rgba(0,0,0,.4);
+  color-scheme: dark; } }
+[hidden] { display: none !important; }
+.nb-table td.trai, .nb-table th.trai { text-align: left; }
+html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); font: 14px/1.45 var(--font-anthropic-sans); }
+.top { position: sticky; top: 0; z-index: 20; background: var(--color-bg); border-bottom: 1px solid var(--color-border-line); }
+.top-in { max-width: 1400px; margin: 0 auto; padding: 10px max(16px, env(safe-area-inset-left)); display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.brand { font-weight: 700; letter-spacing: .02em; }
+.tabs { display: flex; gap: 4px; }
+.tabs button { font: inherit; border: 1px solid transparent; background: none; color: var(--color-fg-muted); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.tabs button.on { background: var(--color-panel); color: var(--color-fg); border-color: var(--color-border-line); font-weight: 600; }
+.tabs button:focus-visible, .nb-btn:focus-visible, .nb-btn-sm:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.hdr-goc { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+.whoami { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--color-fg-muted); }
+.whoami i { font-style: normal; border: 1px solid var(--color-border-line); border-radius: 999px; padding: 0 6px; }
+.whoami a { color: inherit; }
+main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-inset-left)) 60px; }
+#thong-bao { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--color-panel); border-left: 4px solid var(--color-ok); }
+#thong-bao.loi { border-left-color: var(--color-bad); }
+.dash-select { font: inherit; color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 5px 8px; }
+.dash-skeleton { background: linear-gradient(90deg, var(--color-panel), var(--color-border-line), var(--color-panel)); background-size: 200% 100%; border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) { .dash-skeleton { animation: sk 1.4s linear infinite; } @keyframes sk { to { background-position: -200% 0; } } }
+.nb-btn, .nb-btn-sm { font: inherit; cursor: pointer; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); }
+.nb-btn { padding: 6px 14px; font-weight: 600; background: var(--c1); color: #fff; border-color: var(--c1); align-self: end; }
+.nb-btn-sm { padding: 3px 9px; font-size: 12px; white-space: nowrap; }
+.nb-btn:disabled, .nb-btn-sm:disabled, [data-denied] { opacity: .45; cursor: not-allowed; }
+.nb-nhanh { display: flex; gap: 6px; align-self: end; flex-wrap: wrap; }
+.nb-field select, .nb-field input[type=date] { font: inherit; }
+.nb-field input[type=date], .nb-field input[type=search], .nb-field input:not([type]) { font: inherit; color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 5px 8px; }
+.nb-table-wrap.tall { max-height: 70vh; }
+.nb-table td small { display: block; color: var(--color-fg-muted); white-space: normal; max-width: 220px; }
+.nb-big.small { font-size: 1.25rem; }
+.mt-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cds-gap-md); }
+.mt-so { display: grid; gap: 2px; }
+.mt-thanh { position: relative; height: 12px; border-radius: 999px; background: var(--color-panel); border: 1px solid var(--color-border-line); overflow: hidden; }
+.mt-thanh span { position: absolute; left: 0; top: 0; bottom: 0; }
+.mt-bar-dk { background: var(--c1); opacity: .3; }
+.mt-bar-dat { background: var(--c1); }
+.tai-vung { display: grid; place-items: center; text-align: center; padding: 28px 16px; border: 2px dashed var(--color-border-line); border-radius: 12px; cursor: pointer; color: var(--color-fg-muted); }
+.tai-vung.keo { border-color: var(--c1); background: var(--color-panel); }
+.tai-vung input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tai-ds { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 12px; }
+.tai-ds li.ok { color: var(--color-ok); } .tai-ds li.loi { color: var(--color-bad); }
+
+.nb { display: grid; gap: var(--cds-gap-xl); font-variant-numeric: tabular-nums; }
+.nb h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+.nb h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+.nb-lead { margin: var(--cds-gap-sm) 0 0; max-width: 70ch; line-height: 1.55; }
+.nb-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: var(--cds-gap-xs) 0 0; max-width: 75ch; line-height: 1.5; }
+.nb-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; }
+.nb-field { display: grid; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.nb-field input { width: 6.5em; font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 5px 8px; }
+.nb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--cds-gap-md); }
+.nb-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-xs); align-content: start; min-width: 0; }
+.nb-card-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.nb-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 1.9rem; line-height: 1.15; }
+.nb-card-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.nb-section { display: grid; gap: var(--cds-gap-sm); min-width: 0; }
+.nb-chart { position: relative; min-height: 260px; min-width: 0; }
+.nb-chart.small { min-height: 180px; }
+.nb-chart.tall { min-height: 380px; }
+.nb-chart svg { display: block; overflow: visible; }
+.nb-axis text, .nb-chart text.nb-axis-t { fill: var(--cds-text-secondary); font-size: 11px; }
+.nb-grid line { stroke: var(--cds-chart-grid); }
+.nb-ref { stroke: var(--cds-chart-reference); stroke-dasharray: 3 3; }
+.nb-guide { stroke: var(--cds-chart-axis); }
+.nb-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; padding: 0; list-style: none; }
+.nb-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.nb-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.nb-sw.line { height: 2px; width: 14px; border-radius: 0; }
+.nb-sw.dash { height: 0; width: 14px; border-top: 2px dashed currentColor; background: none !important; border-radius: 0; }
+.nb-sw.band { opacity: .35; }
+.nb-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); display: grid; gap: 3px; min-width: 160px; max-width: 280px; }
+.nb-tip-row { display: flex; align-items: center; gap: 6px; }
+.nb-tip-row b { margin-left: auto; font-weight: var(--cds-font-weight-medium); padding-left: 10px; white-space: nowrap; }
+.nb-tip-row:first-child { color: var(--cds-text-secondary); }
+.nb-empty { color: var(--color-fg-muted); margin: 0; padding: var(--cds-pad-lg) 0; }
+.nb-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--cds-gap-md); }
+.nb-group { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); display: grid; gap: 4px; border-left-width: 4px; }
+.nb-group:hover { border-color: var(--cds-chart-axis); }
+.nb-group:focus-visible { outline: 2px solid var(--cds-chart-axis); outline-offset: 2px; }
+.nb-group.on { box-shadow: inset 0 0 0 1px var(--color-fg); }
+.nb-group[data-nhom="Ngôi sao"] { border-left-color: var(--cds-chart-1, #3b82f6); }
+.nb-group[data-nhom="Bò sữa"] { border-left-color: var(--color-ok); }
+.nb-group[data-nhom="Câu hỏi"] { border-left-color: var(--color-warn); }
+.nb-group[data-nhom="Con chó"] { border-left-color: var(--color-bad); }
+.nb-group-name { font-weight: var(--cds-font-weight-medium); }
+.nb-group-num { font-family: var(--font-anthropic-serif); font-size: 1.6rem; line-height: 1.1; }
+.nb-group-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.nb-table-wrap { overflow-x: auto; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); max-height: 560px; overflow-y: auto; }
+.nb-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+.nb-table th, .nb-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.nb-table th { position: sticky; top: 0; background: var(--color-panel); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+.nb-table th:nth-child(-n+3), .nb-table td:nth-child(-n+3) { text-align: left; }
+.nb-table td.nb-name { white-space: normal; min-width: 220px; max-width: 360px; }
+.nb-name small { display: block; color: var(--color-fg-muted); }
+.nb-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; border: 1px solid currentColor; }
+.nb-pill.sao { color: var(--cds-chart-1, #3b82f6); }
+.nb-pill.bo { color: var(--color-ok); }
+.nb-pill.hoi { color: var(--color-warn); }
+.nb-pill.cho { color: var(--color-bad); }
+.nb-pill.it { color: var(--color-fg-muted); }
+.nb-bad { color: var(--color-bad); }
+.nb-h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-sm) 0 0; }
+.nb-click { cursor: pointer; }
+.nb-search { width: 14em !important; }
+.nb-click:hover td { background: var(--color-panel); }
+.nb-sel td { background: var(--color-panel); font-weight: var(--cds-font-weight-medium); }
+.nb-legend-name { color: var(--color-fg); }
+.nb details { font-size: var(--cds-font-size-body); line-height: 1.55; }
+.nb details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.nb details li { margin-bottom: 6px; }
+@media print { .nb-table-wrap { max-height: none; overflow: visible; } }
+
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <span class="brand">PPC BSV 2026</span>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="danh-gia">Đánh giá</button>
+    <button type="button" role="tab" data-tab="du-bao">Dự báo</button>
+    <button type="button" role="tab" data-tab="du-lieu">Dữ liệu</button>
+  </nav>
+  <label class="nb-field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Acc
+    <select class="dash-select" id="f-acc-chung" aria-label="Acc">
+      <option value="630PM">630PM</option><option value="Shinavie">Shinavie</option><option value="Shinewis">Shinewis</option><option value="Tất cả">Cả 3 acc</option>
+    </select>
+  </label>
+  <div class="hdr-goc"></div>
+</div></div>
+<main>
+  <p id="thong-bao" hidden></p>
+  <section id="tab-danh-gia" hidden>
+<div class="nb" lang="vi">
+  <header>
+    <h1>Đánh giá mẫu quản lý</h1>
+    <p class="nb-sub">Số Sellerboard và Ads của các mẫu trong danh sách quản lý, theo khoảng ngày đang chọn. Rank đọc trực tiếp từ tab Ranking của sheet PPC.</p>
+  </header>
+  <div class="nb-controls" id="dg-loc">
+    <label class="nb-field" for="dg-tu">Từ ngày <input id="dg-tu" type="date" min="2026-01-01" max="2026-12-31"></label>
+    <label class="nb-field" for="dg-den">Đến ngày <input id="dg-den" type="date" min="2026-01-01" max="2026-12-31"></label>
+    <div class="nb-nhanh">
+      <button type="button" class="nb-btn-sm" data-nhanh="1">Ngày mới nhất</button>
+      <button type="button" class="nb-btn-sm" data-nhanh="7">7 ngày</button>
+      <button type="button" class="nb-btn-sm" data-nhanh="14">14 ngày</button>
+      <button type="button" class="nb-btn-sm" data-nhanh="mua">Cả mùa</button>
+    </div>
+  </div>
+
+  <section class="nb-section" id="muc-tieu">
+    <h2>Về đích 2026: rev cá nhân</h2>
+    <div class="mt-wrap">
+      <div class="mt-so">
+        <span class="nb-card-label">Mục tiêu (<span data-draw="mt-khoang">—</span>)</span>
+        <span class="nb-big" data-draw="mt-muc">—</span>
+      </div>
+      <div class="mt-so"><span class="nb-card-label">Đã đạt</span><span class="nb-big" data-draw="mt-dat">—</span><span class="nb-card-note" data-draw="mt-ty-le">—</span></div>
+      <div class="mt-so"><span class="nb-card-label">Dự kiến cuối mùa (theo khớp mẫu)</span><span class="nb-big" data-draw="mt-du-kien">—</span></div>
+      <div class="mt-so"><span class="nb-card-label">Cần mỗi ngày để đủ mục tiêu</span><span class="nb-big small" data-draw="mt-can">—</span></div>
+    </div>
+    <div class="mt-thanh" data-draw="mt-thanh" aria-label="Tiến độ mục tiêu"></div>
+    <p class="nb-sub">Rev = doanh thu Sellerboard của mọi mẫu trong danh sách quản lý (cả 3 acc). Đặt mục tiêu ở tab Dữ liệu.</p>
+  </section>
+
+  <div class="nb-kpis" id="dg-the">
+    <div class="nb-card"><span class="nb-card-label">Tổng sale · <span data-draw="dg-khoang">—</span></span><span class="nb-big" data-draw="dg-sales">—</span><span class="nb-card-note"><span data-draw="dg-sales-ngay">—</span> · <span data-draw="dg-units">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · Sale ads / tổng sale <span data-draw="dg-ads-pct">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">CTR (click ÷ hiển thị)</span><span class="nb-big" data-draw="dg-ctr">—</span><span class="nb-card-note">CR ads (đơn ÷ click) <span data-draw="dg-cr-ads">—</span> · CR (đơn ÷ session) <span data-draw="dg-cr">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Lãi (NetProfit)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có đơn: <span data-draw="dg-co-ban">—</span></span></div>
+  </div>
+
+  <section class="nb-section" id="dg-sale-ngay">
+    <h2>Sale và spend hằng ngày</h2>
+    <ul class="nb-legend"><li><span class="nb-sw" data-c="0"></span>Doanh thu</li><li><span class="nb-sw line" data-c="1"></span>Ads spend</li><li>Nền xám: khoảng đang đánh giá</li></ul>
+    <div class="nb-chart" data-draw="c-dg-ngay" id="bieu-do-dg-ngay"></div>
+    <details>
+      <summary>Bảng số từng ngày</summary>
+      <div class="nb-table-wrap">
+        <table class="nb-table"><thead><tr><th>Ngày</th><th>Doanh thu</th><th>Đơn</th><th>Ads spend</th><th>TACoS</th><th>Sale ads / tổng</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th><th>CR</th></tr></thead>
+        <tbody data-draw="dg-bang-ngay"></tbody></table>
+      </div>
+    </details>
+  </section>
+
+  <section class="nb-section" id="dg-tung-mau">
+    <h2>Từng mẫu</h2>
+    <div class="nb-controls">
+      <label class="nb-field" for="dg-tim">Tìm mã, ASIN, niche, keyword <input id="dg-tim" type="search" class="nb-search" placeholder="BSV076, B0H…, beer"></label>
+      <label class="nb-field">Nhóm
+        <select class="dash-select" id="dg-nhom" aria-label="Nhóm">
+          <option value="">Tất cả</option><option>Ngôi sao</option><option>Bò sữa</option><option>Câu hỏi</option><option>Con chó</option><option>Chưa đủ số</option><option>Chưa bán</option>
+        </select>
+      </label>
+    </div>
+    <div class="nb-table-wrap tall">
+      <table class="nb-table"><thead><tr id="dg-bang-head"></tr></thead><tbody data-draw="dg-bang"></tbody></table>
+    </div>
+    <p class="nb-sub" data-draw="dg-bang-note"></p>
+  </section>
+
+  <section class="nb-section" id="di-hang">
+    <h2>Đi thêm hàng</h2>
+    <p class="nb-sub" id="di-hang-mau">Bấm “+ Đi hàng” ở một dòng trên bảng, hoặc nhập ASIN ở đây.</p>
+    <form id="form-di-hang" class="nb-controls" data-cap="sale.edit" data-need="edit">
+      <label class="nb-field">Acc
+        <select class="dash-select" name="acc" aria-label="Acc"><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
+      </label>
+      <label class="nb-field">ASIN <input name="asin" required pattern="B0[A-Z0-9]{8}" class="nb-search" placeholder="B0…"></label>
+      <label class="nb-field">Ngày đi <input name="ngay" type="date" required></label>
+      <label class="nb-field">Số lượng <input name="so_luong" type="number" step="1" required></label>
+      <label class="nb-field">Ghi chú <input name="ghi_chu" class="nb-search" placeholder="Đợt 2, kho…"></label>
+      <button type="submit" class="nb-btn">Ghi đi hàng</button>
+    </form>
+    <div class="nb-table-wrap">
+      <table class="nb-table"><thead><tr><th>Ngày</th><th>Mã</th><th>ASIN</th><th>Acc</th><th>Số lượng</th><th>Ghi chú</th><th>Người ghi</th><th></th></tr></thead>
+      <tbody data-draw="dg-di-hang-log"></tbody></table>
+    </div>
+  </section>
+</div>
+  </section>
+  <section id="tab-du-bao" hidden>
+<div class="nb" lang="vi" id="khung-du-bao">
+  <header id="tieu-de">
+    <h1>Mùa Noel 2026 vs 2025</h1>
+    <p class="nb-sub">Chỉ tính các mẫu có tên (Name) chứa “Ornament”, cộng các mẫu trong danh sách quản lý (đều là ornament dù tên có thể thiếu chữ này). Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
+    <p class="nb-lead" data-read lang="vi">
+      <b data-draw="tk-acc">—</b> đã bán <b data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</b> <span data-draw="tk-do">—</span> từ 01/11 đến <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span><span data-draw="tk-chon"></span><span class="cau-co">, <b data-draw="tk-tang" data-source="tong_ket" data-field="tang" data-row="0">—</b> so với cùng kỳ 2025 (chỉ tính acc có số năm trước)</span><span class="cau-khong">; acc này chưa có số 2025 nên dự báo mượn hình dạng mùa của 630PM 2025</span>.
+      Dự báo cơ sở còn bán thêm <b data-draw="tk-con-lai" data-source="tong_ket" data-field="con_lai" data-row="0">—</b> đến <span data-draw="tk-het" data-source="tong_ket" data-field="het" data-row="0">—</span>, trong khoảng <span data-draw="tk-thap" data-source="tong_ket" data-field="con_lai_thap" data-row="0">—</span> – <span data-draw="tk-cao" data-source="tong_ket" data-field="con_lai_cao" data-row="0">—</span>.
+    </p>
+  </header>
+
+  <div class="nb-controls" id="bo-loc">
+    <label class="nb-field">Acc
+      <select class="dash-select" id="f-acc" aria-label="Acc">
+        <option value="630PM">630PM</option>
+        <option value="Shinavie">Shinavie</option>
+        <option value="Shinewis">Shinewis</option>
+        <option value="Tất cả">Cả 3 acc</option>
+      </select>
+    </label>
+    <label class="nb-field">Đo bằng
+      <select class="dash-select" id="f-do" aria-label="Đo bằng">
+        <option value="sales">Doanh thu ($)</option>
+        <option value="units">Số đơn (units)</option>
+      </select>
+    </label>
+    <label class="nb-field">Cửa sổ so sánh
+      <select class="dash-select" id="f-cua-so" aria-label="Cửa sổ so sánh">
+        <option value="7">7 ngày gần nhất</option>
+        <option value="14">14 ngày gần nhất</option>
+        <option value="21">21 ngày gần nhất</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="nb-kpis" id="the-so">
+    <div class="nb-card">
+      <span class="nb-card-label">Đã bán mùa này (01/11 → <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span>)</span>
+      <span class="nb-big" data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</span>
+      <span class="nb-card-note">Cùng kỳ 2025: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
+    </div>
+    <div class="nb-card">
+      <span class="nb-card-label">Ads spend mùa này</span>
+      <span class="nb-big" data-draw="tk-ads" data-source="tong_ket" data-field="ads" data-row="0">—</span>
+      <span class="nb-card-note">TACoS (ads ÷ doanh thu): <span data-draw="tk-tacos" data-source="tong_ket" data-field="tacos" data-row="0">—</span></span>
+    </div>
+    <div class="nb-card">
+      <span class="nb-card-label">Dự báo còn bán (đến <span data-draw="tk-het" data-source="tong_ket" data-field="het" data-row="0">—</span>)</span>
+      <span class="nb-big" data-draw="tk-con-lai" data-source="tong_ket" data-field="con_lai" data-row="0">—</span>
+      <span class="nb-card-note">Thấp <span data-draw="tk-thap" data-source="tong_ket" data-field="con_lai_thap" data-row="0">—</span> · cao <span data-draw="tk-cao" data-source="tong_ket" data-field="con_lai_cao" data-row="0">—</span></span>
+    </div>
+    <div class="nb-card">
+      <span class="nb-card-label">Cả mùa dự kiến</span>
+      <span class="nb-big" data-draw="tk-ca-mua" data-source="tong_ket" data-field="ca_mua" data-row="0">—</span>
+      <span class="nb-card-note">Tỷ lệ năm nay ÷ năm trước: <span data-draw="tk-ty-le" data-source="tong_ket" data-field="ty_le" data-row="0">—</span></span>
+    </div>
+  </div>
+
+  <section class="nb-section" id="sale-theo-ngay">
+    <h2>Sale theo ngày: năm nay, năm trước và dự báo</h2>
+    <p class="nb-sub">Năm trước được dời 364 ngày cho trùng thứ trong tuần, nên Thanksgiving, Black Friday và Cyber Monday hai năm nằm cùng một cột. Đoạn dự báo là đường năm trước nhân với tỷ lệ năm nay ÷ năm trước của cửa sổ đang chọn; dải mờ là khoảng thấp–cao.</p>
+    <ul class="nb-legend">
+      <li><span class="nb-sw" data-c="0"></span>2026 thực tế</li>
+      <li><span class="nb-sw dash" data-c="0t"></span>2026 dự báo cơ sở</li>
+      <li><span class="nb-sw band" data-c="0"></span>Khoảng thấp – cao</li>
+      <li><span class="nb-sw line" data-c="muted"></span>2025 cùng thứ (tổng mẫu ornament 630PM)</li>
+    </ul>
+    <div class="nb-chart" data-draw="c-sale" data-source="du_bao" id="bieu-do-sale"></div>
+  </section>
+
+  <section class="nb-section" id="luy-ke">
+    <h2>Lũy kế mùa: đã đi được bao xa</h2>
+    <p class="nb-sub">Cộng dồn từ 01/11. Dự báo ở đây nhân cả đường năm trước với tỷ lệ năm nay ÷ năm trước, nên ngầm giả định số mẫu và tốc độ lên mẫu mới phần còn lại của mùa giống năm trước. Số mẫu mỗi năm khác nhau, nên xem con số này là mức tham khảo cho cả acc; tổng tin được hơn cho các mẫu bạn quản lý nằm ở mục "Mẫu bạn quản lý" (cộng từ từng mẫu).</p>
+    <div class="nb-chart" data-draw="c-luy-ke" data-source="du_bao" id="bieu-do-luy-ke"></div>
+  </section>
+
+  <section class="nb-section" id="mau-quan-ly">
+    <h2>Mẫu bạn quản lý: theo dõi và dự báo từ tập mẫu ornament 2025</h2>
+    <p class="nb-sub">Danh sách lấy từ Sheet1 của sheet PPC-10K3D BSV-BOH. Các mẫu này đều mới, 2025 không có, nên mỗi mẫu được dự báo bằng các mẫu ornament 2025 có đường đơn và spend gần nhất. Tổng ở đây là cộng từ từng mẫu, nên không bị lệch khi số mẫu năm nay khác năm trước; mẫu chưa bán thì chưa có dự báo.</p>
+    <p class="nb-lead" data-read lang="vi">
+      <b data-draw="td-so-ma" data-source="theo_doi_tong" data-field="so_ma" data-row="0">—</b> mẫu: <span data-draw="td-dang-ban" data-source="theo_doi_tong" data-field="dang_ban" data-row="0">—</span> đang bán, <span data-draw="td-chua-ban" data-source="theo_doi_tong" data-field="chua_ban" data-row="0">—</span> chưa bán, <span data-draw="td-chua-co-so" data-source="theo_doi_tong" data-field="chua_co_so" data-row="0">—</span> chưa có số trong Sellerboard (ornament).
+      Đã bán <b data-draw="td-da-ban" data-source="theo_doi_tong" data-field="da_ban" data-row="0">—</b> đơn từ 01/11, <span data-draw="td-7" data-source="theo_doi_tong" data-field="don_7_ngay" data-row="0">—</span> đơn trong 7 ngày gần nhất.
+      Dự báo còn bán <b data-draw="td-du-bao" data-source="theo_doi_tong" data-field="du_bao" data-row="0">—</b> đơn (cộng mức thấp <span data-draw="td-thap" data-source="theo_doi_tong" data-field="du_bao_thap" data-row="0">—</span>, cộng mức cao <span data-draw="td-cao" data-source="theo_doi_tong" data-field="du_bao_cao" data-row="0">—</span>), cả mùa khoảng <b data-draw="td-ca-mua" data-source="theo_doi_tong" data-field="ca_mua" data-row="0">—</b> đơn. <span data-draw="td-lech" data-source="theo_doi_tong" data-field="lech_cao" data-row="0">—</span> mẫu có độ lệch trên 1, dự báo kém tin cậy.
+    </p>
+    <ul class="nb-legend">
+      <li><span class="nb-sw" data-c="0"></span>Đơn thực tế các mẫu quản lý</li>
+      <li><span class="nb-sw dash" data-c="0t"></span>Dự báo cộng từ từng mẫu</li>
+    </ul>
+    <h3 class="nb-h3">Đơn mỗi ngày</h3>
+    <div class="nb-chart" data-draw="c-td-ngay" data-source="theo_doi_ngay" id="bieu-do-quan-ly-ngay"></div>
+    <h3 class="nb-h3">Cộng dồn từ 01/11</h3>
+    <div class="nb-chart small" data-draw="c-td-lk" data-source="theo_doi_ngay" id="bieu-do-quan-ly-luy-ke"></div>
+    <div class="nb-controls" id="loc-quan-ly">
+      <label class="nb-field">Trạng thái
+        <select class="dash-select" id="f-td-tt" aria-label="Trạng thái">
+          <option value="">Tất cả</option>
+          <option value="Đang bán">Đang bán</option>
+          <option value="Chưa bán">Chưa bán</option>
+          <option value="Chưa có số">Chưa có số</option>
+        </select>
+      </label>
+      <label class="nb-field" for="f-td-tim">Tìm mã, ASIN, niche
+        <input id="f-td-tim" type="search" placeholder="BSV076, B0H…, BEER" class="nb-search">
+      </label>
+    </div>
+    <div class="nb-table-wrap" id="bang-quan-ly">
+      <table class="nb-table" data-source="theo_doi" data-row-key="acc,asin">
+        <thead><tr>
+          <th data-field="ma">Mã</th>
+          <th data-field="asin">ASIN</th>
+          <th data-field="niche">Niche</th>
+          <th data-field="acc">Acc</th>
+          <th data-field="chay_ads">Chạy ads</th>
+          <th data-field="trang_thai">Trạng thái</th>
+          <th data-field="ngay_dau_ban">Đơn đầu</th>
+          <th data-field="da_ban">Đã bán</th>
+          <th data-field="don_7_ngay">7 ngày</th>
+          <th data-field="tacos">TACoS</th>
+          <th data-field="nhom">Nhóm</th>
+          <th data-field="khop_1">Khớp nhất (2025)</th>
+          <th data-field="do_lech">Độ lệch</th>
+          <th data-field="du_bao_units">Dự báo còn lại</th>
+          <th data-field="du_bao_thap">Thấp</th>
+          <th data-field="du_bao_cao">Cao</th>
+          <th data-field="ca_mua">Cả mùa</th>
+        </tr></thead>
+        <tbody data-draw="td-bang"></tbody>
+      </table>
+    </div>
+    <p class="nb-sub" data-draw="td-note"></p>
+  </section>
+
+  <section class="nb-section" id="ads-spend">
+    <h2>Ads spend theo ngày, tách theo loại quảng cáo</h2>
+    <ul class="nb-legend">
+      <li><span class="nb-sw" data-c="0"></span>Sponsored Products</li>
+      <li><span class="nb-sw" data-c="1"></span>Sponsored Display</li>
+      <li><span class="nb-sw" data-c="2"></span>Sponsored Brands</li>
+      <li><span class="nb-sw line" data-c="muted"></span>Spend 2025 cùng thứ (630PM)</li>
+    </ul>
+    <div class="nb-chart" data-draw="c-ads" data-source="chuoi_ngay" id="bieu-do-ads"></div>
+    <h2>TACoS theo ngày</h2>
+    <p class="nb-sub">TACoS = ads spend ÷ tổng doanh thu (cả organic). Đường thấp dần khi organic kéo được sale.</p>
+    <div class="nb-chart small" data-draw="c-tacos" data-source="chuoi_ngay" id="bieu-do-tacos"></div>
+  </section>
+
+  <section class="nb-section" id="phan-loai">
+    <h2>Phân loại sản phẩm: Ngôi sao, Bò sữa, Câu hỏi, Con chó</h2>
+    <p class="nb-sub">Xét trong cửa sổ đang chọn. Quy mô lớn = nằm trong nhóm ASIN đầu bảng theo doanh thu. Đang tăng = tốc độ tăng đơn so với cửa sổ trước cao hơn tốc độ tăng chung của acc (nhân với ngưỡng). Lãi ổn = TACoS không vượt trần và biên lãi không dưới sàn (biên lãi bỏ ngày 01 mỗi tháng vì Sellerboard dồn phí tháng vào ngày đó). Các ngưỡng chưa chốt, chỉnh ở đây:</p>
+    <div class="nb-controls" id="nguong">
+      <label class="nb-field" for="f-top">Quy mô lớn: top % ASIN
+        <input id="f-top" type="number" min="1" max="100" step="1">
+      </label>
+      <label class="nb-field" for="f-tang">Đang tăng: ≥ × tốc độ acc
+        <input id="f-tang" type="number" min="0.1" max="10" step="0.1">
+      </label>
+      <label class="nb-field" for="f-tacos">TACoS tối đa (%)
+        <input id="f-tacos" type="number" min="0" max="200" step="1">
+      </label>
+      <label class="nb-field" for="f-margin">Biên lãi tối thiểu (%)
+        <input id="f-margin" type="number" min="-100" max="100" step="1">
+      </label>
+      <label class="nb-field" for="f-umin">Đơn tối thiểu để xét
+        <input id="f-umin" type="number" min="1" max="1000" step="1">
+      </label>
+    </div>
+    <div class="nb-groups" id="nhom-bcg">
+      <button type="button" class="nb-group" data-nhom="Ngôi sao">
+        <span class="nb-group-name">Ngôi sao</span>
+        <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Ngôi sao">—</span> ASIN</span>
+        <span class="nb-group-note">Lớn, đang tăng, lãi ổn. Đi thêm hàng, giữ hoặc tăng ads. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Ngôi sao">—</span> đơn.</span>
+      </button>
+      <button type="button" class="nb-group" data-nhom="Bò sữa">
+        <span class="nb-group-name">Bò sữa</span>
+        <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Bò sữa">—</span> ASIN</span>
+        <span class="nb-group-note">Lớn, không tăng nhanh hơn acc, lãi ổn. Không đi thêm, giữ ads vừa đủ, lấy lãi. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Bò sữa">—</span> đơn.</span>
+      </button>
+      <button type="button" class="nb-group" data-nhom="Câu hỏi">
+        <span class="nb-group-name">Câu hỏi</span>
+        <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Câu hỏi">—</span> ASIN</span>
+        <span class="nb-group-note">Nhỏ mà đang tăng, hoặc lớn mà lãi chưa ổn. Theo dõi thêm, tồn mỏng. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Câu hỏi">—</span> đơn.</span>
+      </button>
+      <button type="button" class="nb-group" data-nhom="Con chó">
+        <span class="nb-group-name">Con chó</span>
+        <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Con chó">—</span> ASIN</span>
+        <span class="nb-group-note">Nhỏ và không tăng. Cắt ads, không đi hàng, xả. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Con chó">—</span> đơn.</span>
+      </button>
+    </div>
+    <p class="nb-sub">Bấm một nhóm để lọc ma trận và bảng; bấm lại để bỏ lọc. ASIN có ít đơn hơn ngưỡng không được xếp nhóm: <span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Chưa đủ số">—</span> ASIN.</p>
+    <div class="nb-chart tall" data-draw="c-bcg" data-source="bcg" id="ma-tran-bcg"></div>
+    <p class="nb-sub">Trục ngang: tỷ trọng doanh thu trong cửa sổ (thang log). Trục dọc: tốc độ tăng đơn so với tốc độ chung của acc (1× = bằng acc; ASIN mới có đơn nằm sát trên cùng). Chấm to = ads spend lớn. Đường kẻ đứt là ngưỡng đang chọn.</p>
+    <div class="nb-section" id="khop-duong">
+      <h2>Mẫu năm nay đang đi theo đường của mẫu nào năm ngoái</h2>
+      <p class="nb-sub">Mẫu đang xem (đường đậm) đặt cạnh 3 mẫu ornament 2025 có đường đơn và spend gần nhất trong các ngày khớp (vùng nền). Chính ASIN đó năm trước không được dùng. Sau ngày cuối có số, đường đứt là dự báo trung bình của cả nhóm mẫu khớp. Bấm một dòng trong bảng bên dưới để đổi mẫu. Cột Độ lệch trong bảng: dưới 0,5 là bám sát; trên 1 (tô đỏ) là không có mẫu 2025 nào giống, dự báo của mẫu đó kém tin cậy.</p>
+      <div class="nb-controls" id="nguong-khop">
+        <label class="nb-field">Số ngày khớp
+          <select class="dash-select" id="f-so-ngay-khop" aria-label="Số ngày khớp">
+            <option value="7">7 ngày gần nhất</option>
+            <option value="14">14 ngày gần nhất</option>
+            <option value="20">20 ngày gần nhất</option>
+          </select>
+        </label>
+        <label class="nb-field" for="f-so-mau">Số mẫu khớp để dự báo
+          <input id="f-so-mau" type="number" min="1" max="30" step="1">
+        </label>
+      </div>
+      <ul class="nb-legend" data-draw="khop-legend" data-source="xem_khop"></ul>
+      <h3 class="nb-h3">Đơn mỗi ngày</h3>
+      <div class="nb-chart" data-draw="c-khop-don" data-source="xem_khop" id="bieu-do-khop-don"></div>
+      <h3 class="nb-h3">Spend mỗi ngày</h3>
+      <div class="nb-chart small" data-draw="c-khop-spend" data-source="xem_khop" id="bieu-do-khop-spend"></div>
+    </div>
+    <div class="nb-table-wrap" id="bang-asin">
+      <table class="nb-table" data-source="bcg" data-row-key="acc,asin">
+        <thead><tr>
+          <th data-field="nhom">Nhóm</th>
+          <th data-field="asin">ASIN</th>
+          <th data-field="sku">SKU / tên</th>
+          <th data-field="units">Đơn trong cửa sổ</th>
+          <th data-field="sales">Doanh thu</th>
+          <th data-field="tang_tuong_doi">Tăng so với acc</th>
+          <th data-field="tacos">TACoS</th>
+          <th data-field="bien_lai">Biên lãi</th>
+          <th data-field="khop_1">Khớp nhất (2025)</th>
+          <th data-field="do_lech">Độ lệch</th>
+          <th data-field="du_bao_units">Dự báo đơn còn lại</th>
+          <th data-field="du_bao_thap">Thấp</th>
+          <th data-field="du_bao_cao">Cao</th>
+        </tr></thead>
+        <tbody data-draw="bang"></tbody>
+      </table>
+    </div>
+    <p class="nb-sub" data-draw="bang-note"></p>
+  </section>
+
+  <details id="cach-tinh">
+    <summary>Cách tính và giới hạn của số liệu</summary>
+    <ul>
+      <li><b>Nguồn:</b> file Sellerboard "Dashboard by product" theo từng ngày. Năm 2025 chỉ có acc 630PM; Shinavie và Shinewis mới có từ 2026. Shinavie thiếu file ngày 18/11/2026.</li>
+      <li><b>Khớp ngày:</b> ngày 2025 cộng 364 ngày, để thứ Hai khớp thứ Hai và các ngày sale lớn trùng nhau.</li>
+      <li><b>Dự báo:</b> tỷ lệ = tổng năm nay ÷ tổng năm trước trong cửa sổ gần nhất. Dự báo mỗi ngày tới = số năm trước của ngày đó × tỷ lệ. Mức thấp và cao lấy tỷ lệ nhỏ nhất và lớn nhất của các cửa sổ kết thúc trong 7 ngày gần nhất. Acc không có số 2025 dùng hình dạng mùa của 630PM 2025.</li>
+      <li><b>Chỉ mẫu ornament:</b> giữ ASIN có Name chứa “ornament” (không phân biệt hoa thường), ở cả hai năm, và luôn giữ các mẫu trong danh sách quản lý (ví dụ BSV683 tên “35th Anniversary Wedding Gifts…”).</li>
+      <li><b>Dự báo theo mẫu (khớp đường):</b> mẫu năm trước không đại diện cho chính nó năm nay, nên mỗi mẫu 2026 được so với mọi mẫu ornament 2025 <i>khác</i> (bỏ chính ASIN đó). Độ lệch = trung bình bình phương chênh lệch log(1+đơn) và log(1+spend) từng ngày trong các ngày khớp gần nhất, cùng thứ. Lấy các mẫu lệch ít nhất; dự báo của từng mẫu khớp = đơn phần mùa còn lại của nó × hệ số quy mô ((đơn mẫu này + 3) ÷ (đơn mẫu khớp + 3) trong các ngày khớp, giới hạn ×0,25–×4); mức cơ sở = trung vị, thấp/cao = phân vị 20%/80%. Đường dự báo theo ngày lấy hình dạng trung bình các mẫu khớp, co giãn cho tổng bằng mức cơ sở.</li>
+      <li><b>Mẫu quản lý:</b> danh sách ở Sheet1 sheet PPC-10K3D BSV-BOH (cột Mã nội bộ, Acc, ASIN, Niche, Chạy ads). Tổng của mục này = cộng dự báo của từng mẫu; cộng các mức thấp (phân vị 20%) của từng mẫu cho ra một mức thấp thận trọng hơn phân vị 20% của tổng.</li>
+      <li><b>Chưa có:</b> tồn kho, nên trang chưa tính số hàng cần đi. Số cần đi = dự báo bán từ ngày hàng về − tồn lúc đó, sẽ thêm khi có file tồn.</li>
+      <li><b>Lợi nhuận:</b> NetProfit của Sellerboard; ngày 01 mỗi tháng gánh phí cả tháng nên bị bỏ khi tính biên lãi theo ASIN.</li>
+    </ul>
+  </details>
+</div>
+  </section>
+  <section id="tab-du-lieu" hidden>
+<div class="nb" lang="vi">
+  <header>
+    <h1>Dữ liệu</h1>
+    <p class="nb-sub">Tải file hằng ngày, nhập danh sách mẫu, đặt mục tiêu. Nạp lại cùng acc và ngày thì số cũ bị thay, không cộng dồn.</p>
+  </header>
+  <section class="nb-section" id="tai-file-sec">
+    <h2>Tải file</h2>
+    <p class="nb-sub">Nhận 2 loại, tự nhận theo tiêu đề cột: Sellerboard “Dashboard by product” (ngày và acc lấy từ tên file) và báo cáo sản phẩm của Ads (Advertised product, hoặc bản xuất trang Products có cột “ASIN-SKU”). File Ads không có cột ngày thì phải chọn ngày ở dưới. Acc của file Ads tự đoán theo ASIN.</p>
+    <div class="nb-controls">
+      <label class="nb-field">Acc
+        <select class="dash-select" id="tai-acc" aria-label="Acc của file"><option value="">Tự nhận</option><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
+      </label>
+      <label class="nb-field" for="tai-ngay">Ngày của số liệu (nếu file không ghi) <input id="tai-ngay" type="date"></label>
+    </div>
+    <label class="tai-vung" id="tai-vung" data-cap="sale.upload" data-need="edit">
+      <input type="file" id="tai-file" multiple accept=".xlsx,.csv,.txt,.tsv" data-cap="sale.upload" data-need="edit">
+      <span>Kéo thả file vào đây hoặc bấm để chọn (chọn được nhiều file cùng lúc)</span>
+    </label>
+    <ul class="tai-ds" id="tai-ds"></ul>
+  </section>
+  <section class="nb-section">
+    <h2>Đã có số</h2>
+    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Loại</th><th>Acc</th><th>Năm</th><th>Từ</th><th>Đến</th><th>Số ngày</th></tr></thead><tbody data-draw="dl-pham-vi"></tbody></table></div>
+    <details><summary>Nhật ký tải lên</summary>
+      <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Lúc</th><th>File</th><th>Loại</th><th>Acc</th><th>Ngày</th><th>Dòng</th><th>Người</th></tr></thead><tbody data-draw="dl-nhat-ky"></tbody></table></div>
+    </details>
+  </section>
+  <section class="nb-section">
+    <h2>Danh sách mẫu quản lý</h2>
+    <p class="nb-sub">Đang có <b data-draw="dl-so-mau">—</b> mẫu. Nhập lại từ Sheet1 của sheet PPC (cột Mã nội bộ, Acc, ASIN, SKU, Niche, Chạy ads, Ghi chú) khi bạn thêm đợt mới. Nhập lại sẽ thay toàn bộ danh sách.</p>
+    <div class="nb-controls">
+      <button type="button" class="nb-btn" id="nhap-mau" data-cap="sale.upload" data-need="edit">Nhập lại từ Sheet1</button>
+      <button type="button" class="nb-btn-sm" id="tai-lai-rank">Đọc lại tab Ranking</button>
+    </div>
+  </section>
+  <section class="nb-section">
+    <h2>Mục tiêu rev cá nhân</h2>
+    <form id="form-muc-tieu" class="nb-controls" data-cap="sale.edit" data-need="edit">
+      <label class="nb-field">Rev mục tiêu ($) <input name="muc_tieu_rev" type="number" min="0" step="100" oninput="this.dataset.daSua=1"></label>
+      <label class="nb-field">Tính từ <input name="muc_tieu_tu" type="date"></label>
+      <label class="nb-field">Đến <input name="muc_tieu_den" type="date"></label>
+      <button type="submit" class="nb-btn">Lưu mục tiêu</button>
+    </form>
+  </section>
+</div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="/shim.js"></script>
+<script src="/app.js"></script>
+<script src="/danh_gia.js"></script>
+<script src="/authui.js"></script>
+<script src="/main.js"></script>
+</body>
+</html>
