@@ -83,6 +83,9 @@ def khoi_tao() -> None:
         CREATE TABLE IF NOT EXISTS dot_di (lan INTEGER PRIMARY KEY, ngay TEXT);
         CREATE TABLE IF NOT EXISTS di_sl (
           acc TEXT, asin TEXT, lan INTEGER, so_luong INTEGER, nguoi TEXT, luc TEXT, PRIMARY KEY (acc, asin, lan));
+        CREATE TABLE IF NOT EXISTS du_bao_luu (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT, khoa TEXT UNIQUE, ngay_du_lieu TEXT,
+          tham_so TEXT, tong TEXT, theo_mau TEXT);
         """)
         if "van_tay" not in {r[1] for r in c.execute("PRAGMA table_info(tai_len)")}:
             c.execute("ALTER TABLE tai_len ADD COLUMN van_tay TEXT DEFAULT ''")
@@ -720,6 +723,43 @@ def luu_cai_dat(d: dict) -> dict:
             if k in cho_phep:
                 c.execute("INSERT OR REPLACE INTO cai_dat VALUES (?, ?)", (k, json.dumps(v, ensure_ascii=False)))
     return cai_dat()
+
+
+# ------------------------------------------------------------------ hành trình dự báo
+# Mỗi lần số liệu đổi (acc nào có thêm ngày mới), giao diện tự chụp lại dự báo (tham số chuẩn) và gửi về đây.
+# "khoa" = ngày cuối có số của từng acc → cùng một bộ số chỉ lưu một lần. Cuối mùa đối chiếu với thực tế.
+
+def luu_du_bao(d: dict) -> dict:
+    khoa = str(d.get("khoa") or "").strip()[:200]
+    if not khoa or not isinstance(d.get("tong"), dict):
+        raise LoiNhap("thiếu khoá hoặc số tổng của bản chụp dự báo")
+    with _khoa, ket_noi() as c:
+        cur = c.execute("INSERT OR IGNORE INTO du_bao_luu (luc, khoa, ngay_du_lieu, tham_so, tong, theo_mau) VALUES (?,?,?,?,?,?)",
+                        (bay_gio(), khoa, str(d.get("ngay_du_lieu") or "")[:10], json.dumps(d.get("tham_so") or {}, ensure_ascii=False),
+                         json.dumps(d["tong"], ensure_ascii=False), json.dumps(d.get("theo_mau") or [], ensure_ascii=False)))
+        moi = cur.rowcount > 0
+        n = c.execute("SELECT COUNT(*) FROM du_bao_luu").fetchone()[0]
+    return {"moi": moi, "so_ban": n}
+
+
+def hanh_trinh_du_bao() -> list[dict]:
+    with ket_noi() as c:
+        return [{"id": r["id"], "luc": r["luc"], "khoa": r["khoa"], "ngay_du_lieu": r["ngay_du_lieu"],
+                 "tham_so": json.loads(r["tham_so"] or "{}"), "tong": json.loads(r["tong"] or "{}")}
+                for r in c.execute("SELECT id, luc, khoa, ngay_du_lieu, tham_so, tong FROM du_bao_luu ORDER BY id")]
+
+
+def csv_hanh_trinh() -> bytes:
+    """Mỗi dòng = một bản chụp × một mẫu: dự báo orders còn lại (thấp / cơ sở / cao) + đã bán lúc chụp."""
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["luc_luu", "so_lieu_den", "acc", "asin", "ma", "da_ban_luc_luu", "du_bao_con_lai", "thap", "cao", "ca_mua_du_kien", "mau_2025_khop_nhat"])
+    with ket_noi() as c:
+        for r in c.execute("SELECT luc, ngay_du_lieu, theo_mau FROM du_bao_luu ORDER BY id"):
+            for m in json.loads(r["theo_mau"] or "[]"):
+                acc, asin, ma, da, db, th, ca, k1 = (m + [None] * 8)[:8]
+                w.writerow([r["luc"], r["ngay_du_lieu"], acc, asin, ma, da, db, th, ca, (da or 0) + (db or 0), k1])
+    return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
 def du_lieu() -> dict:

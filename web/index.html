@@ -501,6 +501,30 @@ td.sua-duoc { cursor: text; }
     <p class="nb-sub" data-draw="td-note"></p>
   </section>
 
+  <section class="nb-section" id="hanh-trinh-du-bao">
+    <h2>Hành trình dự báo — lưu lại để cuối mùa đối chiếu</h2>
+    <p class="nb-sub">Mỗi khi có thêm số ngày mới, tool tự chụp lại dự báo (dùng tham số chuẩn: cửa sổ 7 ngày, khớp 14 ngày, 10 mẫu khớp — không theo bộ lọc bạn đang chỉnh) và lưu trên tool. Cuối mùa so các bản chụp với số thực tế để biết dự báo lệch bao nhiêu và lệch từ lúc nào. Bản chụp theo từng mẫu tải về ở nút CSV.</p>
+    <div class="nb-controls">
+      <label class="nb-field">Xem
+        <select class="dash-select" id="ht-xem" aria-label="Xem hành trình dự báo của">
+          <option value="mau|Tất cả">Mẫu quản lý · cả 3 acc (orders)</option>
+          <option value="mau|630PM">Mẫu quản lý · 630PM (orders)</option>
+          <option value="mau|Shinavie">Mẫu quản lý · Shinavie (orders)</option>
+          <option value="mau|Shinewis">Mẫu quản lý · Shinewis (orders)</option>
+          <option value="tyle|Tất cả|units">Theo tỷ lệ acc · cả 3 acc (orders)</option>
+          <option value="tyle|Tất cả|sales">Theo tỷ lệ acc · cả 3 acc (sale $)</option>
+        </select>
+      </label>
+      <a class="nb-btn-sm" id="ht-csv" href="/api/du-bao/csv">Tải CSV theo từng mẫu</a>
+    </div>
+    <div class="nb-chart small" data-draw="c-hanh-trinh" id="bieu-do-hanh-trinh"></div>
+    <div class="nb-table-wrap">
+      <table class="nb-table"><thead><tr><th>Lúc lưu</th><th>Số đến ngày</th><th>Đã bán lúc lưu</th><th>Dự báo còn lại</th><th>Thấp – cao</th><th>Cả mùa dự kiến</th><th>Thực tế đến nay</th></tr></thead>
+      <tbody data-draw="ht-bang"></tbody></table>
+    </div>
+    <p class="nb-sub" data-draw="ht-note"></p>
+  </section>
+
   <section class="nb-section" id="ads-spend">
     <h2>Ads spend theo ngày, tách theo loại quảng cáo</h2>
     <ul class="nb-legend">
@@ -689,6 +713,7 @@ td.sua-duoc { cursor: text; }
 <script src="/chi_tiet.js"></script>
 <script src="/authui.js"></script>
 <script src="/nhac.js"></script>
+<script src="/hanh_trinh.js"></script>
 <script src="/main.js"></script>
 </body>
 </html>

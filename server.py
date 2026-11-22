@@ -32,7 +32,7 @@ PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
-        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8")}
+        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8")}
 
 
 def _json(o) -> bytes:
@@ -95,6 +95,17 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.du_lieu()))
             if p == "/api/anh-trang-thai":
                 return self._gui(200, _json(kho.trang_thai_anh()))
+            if p == "/api/du-bao/hanh-trinh":
+                return self._gui(200, _json(kho.hanh_trinh_du_bao()))
+            if p == "/api/du-bao/csv":
+                body = kho.csv_hanh_trinh()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="hanh-trinh-du-bao.csv"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p == "/api/rank":
                 return self._gui(200, _json(kho.ranking("tai-lai" in self.path)))
         except Exception as e:
@@ -141,6 +152,8 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
             d = json.loads(self._body() or b"{}")
+            if p == "/api/du-bao/luu":
+                return self._gui(200, _json(kho.luu_du_bao(d)))
             if p == "/api/tai-len/xoa":
                 return self._gui(200, _json(kho.xoa_tai_len(d.get("id"), self._nguoi())))
             if p == "/api/mau/sua":

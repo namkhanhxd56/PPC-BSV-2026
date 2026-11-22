@@ -61,6 +61,12 @@ window.dash = (() => {
       cache = {}; veLai();
     },
     resetParams() { params = { ...MAC_DINH }; cache = {}; veLai(); },
+    tinhVoi(p, fn) {
+      const cu = params, cacheCu = cache;
+      params = { ...MAC_DINH, ...p }; cache = {};
+      try { return fn(); } finally { params = cu; cache = cacheCu; }
+    },
+    macDinh: () => ({ ...MAC_DINH }),
     setLink() {},
     refresh() {},
     setSources(o, st) { Object.assign(sources, o); if (st) status = st; cache = {}; veLai(); },
