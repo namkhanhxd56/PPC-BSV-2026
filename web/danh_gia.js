@@ -170,7 +170,7 @@ dash.calc('dg_muc_tieu', {
 
 dash.calc('dg_trang1', {
   title: 'Số mẫu ở trang 1 (rank tốt nhất ≤ 48) — tổng 3 acc và từng acc',
-  description: 'Theo tab Ranking: ngày check mới nhất so với ngày check liền trước; một mẫu tính là trang 1 khi có ít nhất 1 keyword ở Page 1. Tăng/giảm chỉ tính trên mẫu được check cả hai ngày.',
+  description: 'Theo tab Ranking: ngày check mới nhất so với ngày check liền trước; một mẫu tính là trang 1 khi có ít nhất 1 keyword ở Page 1. Tăng/giảm = tổng hôm nay − tổng lần check trước.',
   inputs: ['mau_quan_ly'],
   fn: (mau_quan_ly) => {
     const rk = dash.data('rank');
@@ -191,10 +191,12 @@ dash.calc('dg_trang1', {
       return {
         acc, ngay: ngay[i0], ngay_truoc: i1 != null ? ngay[i1] : null, so_mau: list.length, duoc_check: c0.length,
         so: list.filter((m) => tr1(m, i0)).length, so_truoc: i1 != null ? list.filter((m) => tr1(m, i1)).length : null,
-        so_chung: chung.length, so_nay_chung: nayC.length, so_qua_chung: quaC.length, chenh: i1 != null ? nayC.length - quaC.length : null,
+        so_chung: chung.length, so_nay_chung: nayC.length, so_qua_chung: quaC.length,
+        /* Người dùng chốt 22/11: so thẳng tổng hôm nay với tổng lần check trước (kể cả mẫu mới check). */
+        chenh: i1 != null ? list.filter((m) => tr1(m, i0)).length - list.filter((m) => tr1(m, i1)).length : null,
         moi_check: moi.length, moi_tr1: moi.filter((m) => tr1(m, i0)).length,
-        vao: chung.filter((m) => tr1(m, i0) && !tr1(m, i1)).map((m) => m.ma || m.asin),
-        ra: chung.filter((m) => !tr1(m, i0) && tr1(m, i1)).map((m) => m.ma || m.asin),
+        vao: list.filter((m) => tr1(m, i0) && !tr1(m, i1)).map((m) => m.ma || m.asin),
+        ra: list.filter((m) => !tr1(m, i0) && tr1(m, i1)).map((m) => m.ma || m.asin),
       };
     };
     const accs = ['630PM', 'Shinavie', 'Shinewis'];
@@ -238,13 +240,13 @@ dash.calc('dg_trang1', {
       el.append(li);
     }
   });
-  put('tr1-check', TR, (r) => `${NB.fN(r.duoc_check)}/${NB.fN(r.so_mau)} mẫu có check` + (r.moi_check ? ` · ${NB.fN(r.moi_check)} mẫu mới check hôm nay (${NB.fN(r.moi_tr1)} ở trang 1)` : ''));
+  put('tr1-check', TR, (r) => (r.moi_check ? `Mới check: ${NB.fN(r.moi_check)} mẫu, ${NB.fN(r.moi_tr1)} ở trang 1 · ` : '') + `${NB.fN(r.duoc_check)}/${NB.fN(r.so_mau)} mẫu có check`);
   dash.draw('tr1-chenh', (el) => {
     const r = TR();
     el.className = 'tr1-chenh';
     if (!r) { el.textContent = 'chưa đọc được tab Ranking'; return; }
     if (r.chenh == null) { el.textContent = 'chưa có ngày check trước để so'; return; }
-    el.textContent = (r.chenh > 0 ? '▲ +' : r.chenh < 0 ? '▼ ' : '= ') + r.chenh + ' so với ' + dmy(r.ngay_truoc) + ` (${NB.fN(r.so_qua_chung)} → ${NB.fN(r.so_nay_chung)}, tính trên ${NB.fN(r.so_chung)} mẫu check cả 2 ngày)`;
+    el.textContent = 'So với ' + dmy(r.ngay_truoc) + ': ' + (r.chenh > 0 ? '▲ +' : r.chenh < 0 ? '▼ ' : '= ') + r.chenh + ` (${NB.fN(r.so_truoc)} → ${NB.fN(r.so)}; ${r.vao.length} vào, ${r.ra.length} rớt)`;
     el.classList.add(r.chenh > 0 ? 'tang' : r.chenh < 0 ? 'giam' : 'bang');
   });
   dash.draw('tr1-doi', (el) => {
