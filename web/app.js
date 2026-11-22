@@ -438,7 +438,7 @@ const NB = window.NB = (() => {
     p.textContent = d.status === 'error' ? 'Không tải được số liệu cho biểu đồ này.' : (msg || 'Chưa có số.');
     el.replaceChildren(p);
   }
-  function chart(el, { height = 260, x0, x1, yMax, yFmt, label, yMin = 0 }) {
+  function chart(el, { height = 260, x0, x1, yMax, yFmt, label, yMin = 0, mr: mrRieng }) {
     el.classList.remove('dash-skeleton');
     el.replaceChildren();
     const W = Math.max(280, el.clientWidth || 600);
@@ -449,7 +449,7 @@ const NB = window.NB = (() => {
     let mw = 0;
     for (const t of ticks) mw = Math.max(mw, tmp.append('text').text(yFmt(t)).node().getComputedTextLength());
     tmp.remove();
-    const ml = Math.ceil(mw) + 10, mr = 10;
+    const ml = Math.ceil(mw) + 10, mr = mrRieng ?? 10;
     const x = d3.scaleUtc().domain([x0, x1]).range([ml, W - mr]);
     svg.append('g').attr('class', 'nb-grid').selectAll('line').data(ticks).join('line').attr('x1', ml).attr('x2', W - mr).attr('y1', y).attr('y2', y);
     const ax = svg.append('g').attr('class', 'nb-axis');

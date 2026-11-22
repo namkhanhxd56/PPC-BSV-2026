@@ -44,9 +44,12 @@ window.CT = (() => {
     hop.append(tom);
 
     const khoi = (tieu) => { const w = el('div', 'ct-khoi'); w.append(el('h3', 'nb-h3', tieu)); const c = el('div', 'nb-chart ct-chart'); w.append(c); hop.append(w); return c; };
-    const c1 = khoi('Orders mỗi ngày (cột) · Sale trong chú thích');
-    const c2 = khoi('Ads spend mỗi ngày');
+    const c1 = khoi('Orders mỗi ngày: Organic + từ Ads = Total');
+    const c2 = khoi('Sale ($) cột · trục trái — Ads spend đường · trục phải');
     const c3 = khoi('CTR và CR ads mỗi ngày');
+    const chuGiai = (c, ds) => { const lg = el('ul', 'nb-legend'); for (const [t2, mau, cls] of ds) { const li = el('li'); const sw = el('span', 'nb-sw' + (cls ? ' ' + cls : '')); sw.style.background = mau; li.append(sw, t2); lg.append(li); } c.parentElement.insertBefore(lg, c); };
+    chuGiai(c1, [['Organic', 'var(--color-ok)'], ['Từ ads', NB.C(0)]]);
+    chuGiai(c2, [['Sale ($) — trục trái', NB.C(0)], ['Ads spend — trục phải', NB.C(1), 'line']]);
     const bang = el('div', 'nb-table-wrap ct-bang');
     const tb = el('table', 'nb-table');
     tb.innerHTML = '<thead><tr><th>Ngày</th><th>Orders</th><th>Orders ads</th><th>Sale</th><th>Ads spend</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>';
@@ -66,23 +69,36 @@ window.CT = (() => {
       if (W.length) c.svg.insert('rect', ':first-child').attr('x', c.x(W[0].t)).attr('y', 8).attr('width', c.x(d3.utcDay.offset(W.at(-1).t, 1)) - c.x(W[0].t)).attr('height', c.H - 32).style('fill', 'var(--color-panel)');
     };
     const x0 = R[0].t, x1 = d3.utcDay.offset(R.at(-1).t, 1);
-    /* 1. Orders */
+    /* 1. Orders = Organic (xanh lá, trên) + từ Ads (xanh dương, dưới) → chiều cao cột = Total */
     {
-      const c = NB.chart(c1, { height: 170, x0, x1, yMax: Math.max(1, d3.max(R, (q) => q.u)), yFmt: (v) => (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v)), label: 'Orders mỗi ngày của ' + r.asin });
+      const c = NB.chart(c1, { height: 170, x0, x1, yMax: Math.max(1, d3.max(R, (q) => q.u)), yFmt: (v) => (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v)), label: 'Orders mỗi ngày của ' + r.asin + ': organic và từ ads' });
       c.off = c.slot / 2; nenKhoang(c);
-      c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', (q) => c.x(q.t) + (c.slot - c.bw) / 2).attr('width', c.bw)
-        .attr('y', (q) => c.y(q.u)).attr('height', (q) => c.y(0) - c.y(q.u)).style('fill', 'var(--color-ok)');
-      c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', (q) => c.x(q.t) + (c.slot - c.bw) / 2).attr('width', c.bw)
-        .attr('y', (q) => c.y(q.up)).attr('height', (q) => c.y(0) - c.y(q.up)).style('fill', NB.C(0)).style('opacity', 0.75);
-      NB.hover(c1, c, R, (q) => [[NB.fDL(q.t)], ['Orders', NB.fN(q.u), 'var(--color-ok)'], ['Orders từ ads', NB.fN(q.up), NB.C(0)], ['Sale', NB.fUSD(q.s)]]);
+      const bx = (q) => c.x(q.t) + (c.slot - c.bw) / 2;
+      const ads = (q) => Math.min(q.up, q.u), org = (q) => Math.max(0, q.u - Math.min(q.up, q.u));
+      c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', bx).attr('width', c.bw)
+        .attr('y', (q) => c.y(ads(q))).attr('height', (q) => c.y(0) - c.y(ads(q))).style('fill', NB.C(0));
+      c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', bx).attr('width', c.bw)
+        .attr('y', (q) => c.y(q.u)).attr('height', (q) => c.y(ads(q)) - c.y(q.u)).style('fill', 'var(--color-ok)');
+      NB.hover(c1, c, R, (q) => [[NB.fDL(q.t)], ['Organic', NB.fN(org(q)), 'var(--color-ok)'], ['Từ ads', NB.fN(ads(q)), NB.C(0)], ['Total', NB.fN(q.u)], ['Sale', NB.fUSD(q.s)]]);
     }
-    /* 2. Ads spend */
+    /* 2. Sale ($) dạng cột — trục trái; Ads spend dạng đường — trục phải (hai đại lượng khác tỷ lệ) */
     {
-      const c = NB.chart(c2, { height: 150, x0, x1, yMax: Math.max(1, d3.max(R, (q) => q.a)), yFmt: (v) => '$' + (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v)), label: 'Ads spend mỗi ngày của ' + r.asin });
+      const fT = (v) => '$' + (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v));
+      const maxS = Math.max(1, d3.max(R, (q) => q.s)), maxA = Math.max(1, d3.max(R, (q) => q.a));
+      const y2 = d3.scaleLinear().domain([0, maxA]).nice();
+      const nhan2 = y2.ticks(5).map(fT);
+      const rongPhai = Math.ceil(Math.max(...nhan2.map((t) => t.length)) * 6.6) + 14;
+      const c = NB.chart(c2, { height: 170, x0, x1, yMax: maxS, yFmt: fT, mr: rongPhai, label: 'Sale (cột, trục trái) và ads spend (đường, trục phải) mỗi ngày của ' + r.asin });
       c.off = c.slot / 2; nenKhoang(c);
+      y2.range(c.y.range());
       c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', (q) => c.x(q.t) + (c.slot - c.bw) / 2).attr('width', c.bw)
-        .attr('y', (q) => c.y(q.a)).attr('height', (q) => c.y(0) - c.y(q.a)).style('fill', NB.C(1));
-      NB.hover(c2, c, R, (q) => [[NB.fDL(q.t)], ['Ads spend', NB.fUSD(q.a), NB.C(1)], ['TACoS', q.s ? NB.fP(q.a / q.s) : '—']]);
+        .attr('y', (q) => c.y(q.s)).attr('height', (q) => c.y(0) - c.y(q.s)).style('fill', NB.C(0)).style('opacity', 0.85);
+      const cx = (q) => c.x(q.t) + c.slot / 2;
+      c.svg.append('path').datum(R).attr('d', d3.line().x(cx).y((q) => y2(q.a))).style('fill', 'none').style('stroke', NB.C(1)).style('stroke-width', 2.2);
+      c.svg.append('g').selectAll('circle').data(R.filter((q) => q.a > 0)).join('circle').attr('cx', cx).attr('cy', (q) => y2(q.a)).attr('r', 2.6).style('fill', NB.C(1));
+      const ax = c.svg.append('g').attr('class', 'nb-axis');
+      ax.selectAll('text.y2').data(y2.ticks(5)).join('text').attr('class', 'y2').attr('x', c.W - c.mr + 6).attr('y', (v) => y2(v)).attr('dy', '0.32em').attr('text-anchor', 'start').style('fill', NB.C(1)).text(fT);
+      NB.hover(c2, c, R, (q) => [[NB.fDL(q.t)], ['Sale', NB.fUSD(q.s), NB.C(0)], ['Ads spend', NB.fUSD(q.a), NB.C(1), 'line'], ['TACoS', q.s ? NB.fP(q.a / q.s) : '—']]);
     }
     /* 3. CTR & CR ads */
     {
