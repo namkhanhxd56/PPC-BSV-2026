@@ -46,23 +46,28 @@ dash.calc('dg_bang', {
     const key = (a, s) => a + '|' + s;
     const R = new Map(list.map((m) => [key(m.acc, m.asin), {
       ...m, sales: 0, units: 0, ads: 0, sales_ppc: 0, loi_nhuan: 0, sessions: 0, impressions: 0, clicks: 0, ads_spend: 0, ads_sales: 0, ads_orders: 0,
-      mua_sales: 0, mua_units: 0, theo_ngay: {}, ads_ngay: {}, di_hang: 0, di_lan: {}, tay: {},
+      units_ppc: 0, mua_sales: 0, mua_units: 0, theo_ngay: {}, ads_ngay: {}, mua_ngay: {}, ads_rep: {}, di_hang: 0, di_lan: {}, tay: {},
     }]));
     for (const r of asin_ngay) {
       if (r.nam !== '2026') continue;
       const o = R.get(key(r.acc, r.asin));
       if (!o) continue;
       o.mua_sales += Number(r.sales); o.mua_units += Number(r.units);
+      const m = (o.mua_ngay[r.ngay_khop] ??= { u: 0, s: 0, a: 0, up: 0 });
+      m.u += Number(r.units); m.s += Number(r.sales); m.a += Number(r.ads); m.up += Number(r.units_ppc || 0);
       if (r.ngay_khop < K.tu || r.ngay_khop > K.den) continue;
+      o.units_ppc += Number(r.units_ppc || 0);
       o.sales += Number(r.sales); o.units += Number(r.units); o.ads += Number(r.ads); o.sales_ppc += Number(r.sales_ppc || 0);
       o.loi_nhuan += Number(r.loi_nhuan); o.sessions += Number(r.sessions || 0);
       o.theo_ngay[r.ngay_khop] = (o.theo_ngay[r.ngay_khop] ?? 0) + Number(r.units);
       o.ads_ngay[r.ngay_khop] = (o.ads_ngay[r.ngay_khop] ?? 0) + Number(r.ads);
     }
     for (const r of ads_ngay) {
-      if (r.ngay < K.tu || r.ngay > K.den) continue;
       const o = R.get(key(r.acc, r.asin));
       if (!o) continue;
+      const x = (o.ads_rep[r.ngay] ??= { i: 0, c: 0, o: 0, sp: 0 });
+      x.i += Number(r.impressions); x.c += Number(r.clicks); x.o += Number(r.orders); x.sp += Number(r.spend);
+      if (r.ngay < K.tu || r.ngay > K.den) continue;
       o.impressions += Number(r.impressions); o.clicks += Number(r.clicks); o.ads_spend += Number(r.spend);
       o.ads_sales += Number(r.sales); o.ads_orders += Number(r.orders);
     }
@@ -76,7 +81,7 @@ dash.calc('dg_bang', {
       return {
         ma: o.ma, acc: o.acc, asin: o.asin, sku: o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
         sales: Math.round(o.sales * 100) / 100, units: o.units, don_ngay: o.units / K.so_ngay, ads: Math.round(o.ads * 100) / 100,
-        ads_sale_pct: DG.chia(o.sales_ppc, o.sales), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100,
+        ads_sale_pct: DG.chia(o.sales_ppc, o.sales), units_ppc: o.units_ppc, orders_ads_pct: DG.chia(o.units_ppc, o.units), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100,
         impressions: o.impressions, clicks: o.clicks, ctr: DG.chia(o.clicks, o.impressions), cr_ads: DG.chia(o.ads_orders, o.clicks),
         cr: DG.chia(o.units, o.sessions), sessions: o.sessions, ads_orders: o.ads_orders, acos: DG.chia(o.ads_spend, o.ads_sales),
         rank_ngay: rk?.ngay ?? null, rank_moi: rk?.moi?.raw ?? (rk?.co ? 'Ngoài top 150' : null), rank_kw: rk?.moi?.kw ?? '', rank_sv: rk?.moi?.sv ?? null,
@@ -86,7 +91,7 @@ dash.calc('dg_bang', {
         mua_units: o.mua_units, gia_tb: gia,
         du_bao_units: kh?.du_bao_units ?? null, du_bao_thap: kh?.du_bao_thap ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
         du_bao_rev: kh?.du_bao_units != null && gia ? kh.du_bao_units * gia : null,
-        di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, anh: o.anh || '', anh_v: o.anh_v || 0,
+        di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, mua_ngay: o.mua_ngay, ads_rep: o.ads_rep, anh: o.anh || '', anh_v: o.anh_v || 0,
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '',
       };
     });
@@ -100,11 +105,11 @@ dash.calc('dg_ngay', {
     const K = DG.khoang(mo_hinh);
     const keys = new Set(mau_quan_ly.filter((m) => K.acc === 'Tất cả' || m.acc === K.acc).map((m) => m.acc + '|' + m.asin));
     const g = new Map();
-    const o = (d) => { let x = g.get(d); if (!x) g.set(d, (x = { ngay: d, sales: 0, units: 0, ads: 0, sales_ppc: 0, sessions: 0, impressions: 0, clicks: 0, ads_orders: 0, co_ads: false })); return x; };
+    const o = (d) => { let x = g.get(d); if (!x) g.set(d, (x = { ngay: d, sales: 0, units: 0, ads: 0, sales_ppc: 0, units_ppc: 0, sessions: 0, impressions: 0, clicks: 0, ads_orders: 0, co_ads: false })); return x; };
     for (const r of asin_ngay) {
       if (r.nam !== '2026' || !keys.has(r.acc + '|' + r.asin)) continue;
       const x = o(r.ngay_khop);
-      x.sales += Number(r.sales); x.units += Number(r.units); x.ads += Number(r.ads); x.sales_ppc += Number(r.sales_ppc || 0); x.sessions += Number(r.sessions || 0);
+      x.sales += Number(r.sales); x.units += Number(r.units); x.ads += Number(r.ads); x.sales_ppc += Number(r.sales_ppc || 0); x.units_ppc += Number(r.units_ppc || 0); x.sessions += Number(r.sessions || 0);
     }
     for (const r of ads_ngay) {
       if (!keys.has(r.acc + '|' + r.asin)) continue;
@@ -112,7 +117,7 @@ dash.calc('dg_ngay', {
       x.impressions += Number(r.impressions); x.clicks += Number(r.clicks); x.ads_orders += Number(r.orders); x.co_ads = true;
     }
     return [...g.values()].sort((a, b) => (a.ngay < b.ngay ? -1 : 1)).map((x) => ({
-      ...x, trong_khoang: x.ngay >= K.tu && x.ngay <= K.den, tacos: DG.chia(x.ads, x.sales), ads_sale_pct: DG.chia(x.sales_ppc, x.sales),
+      ...x, trong_khoang: x.ngay >= K.tu && x.ngay <= K.den, tacos: DG.chia(x.ads, x.sales), ads_sale_pct: DG.chia(x.sales_ppc, x.sales), orders_ads_pct: DG.chia(x.units_ppc, x.units),
       ctr: x.co_ads ? DG.chia(x.clicks, x.impressions) : null, cr_ads: x.co_ads ? DG.chia(x.ads_orders, x.clicks) : null, cr: DG.chia(x.units, x.sessions),
     }));
   },
@@ -129,7 +134,7 @@ dash.calc('dg_tong', {
     return [{
       acc: K.acc, tu: K.tu, den: K.den, so_ngay: K.so_ngay, so_mau: B.length, co_ban: B.filter((r) => r.units > 0).length,
       sales, units: s('units'), don_ngay: s('units') / K.so_ngay, sales_ngay: sales / K.so_ngay, ads: s('ads'), loi_nhuan: s('loi_nhuan'),
-      ads_sale_pct: DG.chia(sales_ppc, sales), tacos: DG.chia(s('ads'), sales),
+      ads_sale_pct: DG.chia(sales_ppc, sales), units_ppc: s('units_ppc'), orders_ads_pct: DG.chia(s('units_ppc'), s('units')), tacos: DG.chia(s('ads'), sales),
       ctr: DG.chia(s('clicks'), s('impressions')), cr_ads: DG.chia(s('ads_orders'), s('clicks')), cr: DG.chia(s('units'), s('sessions')),
       co_ads: s('impressions') > 0, di_hang: s('di_hang'),
     }];
@@ -216,7 +221,7 @@ dash.calc('dg_trang1', {
   put('dg-units', T, (r) => NB.fN(r.units) + ' orders · ' + d3.format(',.1f')(r.don_ngay) + ' orders/ngày');
   put('dg-ads', T, (r) => NB.fUSD(r.ads));
   put('dg-tacos', T, (r) => NB.fP(r.tacos));
-  put('dg-ads-pct', T, (r) => NB.fP(r.ads_sale_pct));
+  put('dg-ads-pct', T, (r) => `${NB.fN(r.units_ppc)} / ${NB.fN(r.units)} (${NB.fP(r.orders_ads_pct)})`);
   put('dg-ctr', T, (r) => (r.co_ads ? d3.format('.2%')(r.ctr ?? 0) : 'chưa có file ads'));
   put('dg-cr-ads', T, (r) => (r.co_ads ? NB.fP(r.cr_ads) : 'chưa có file ads'));
   put('dg-lai', T, (r) => NB.fUSD(r.loi_nhuan));
@@ -277,7 +282,7 @@ dash.calc('dg_trang1', {
     if (d.status !== 'ok' || !d.data?.length) return NB.state(el, d, 'Chưa có số Sellerboard 2026 cho các mẫu quản lý.');
     const R = d.data.map((r) => ({ ...r, t: NB.parse(r.ngay) }));
     const yMax = d3.max(R, (r) => Math.max(r.sales, r.ads));
-    const c = NB.chart(el, { x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: (v) => '$' + d3.format('~s')(v), label: 'Sale và ads spend mỗi ngày của các mẫu quản lý' });
+    const c = NB.chart(el, { x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: (v) => '$' + (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v)), label: 'Sale và ads spend mỗi ngày của các mẫu quản lý' });
     c.off = c.slot / 2;
     const W = R.filter((r) => r.trong_khoang);
     if (W.length) c.svg.insert('rect', ':first-child').attr('x', c.x(W[0].t)).attr('y', 8).attr('width', c.x(d3.utcDay.offset(W.at(-1).t, 1)) - c.x(W[0].t)).attr('height', c.H - 32).style('fill', 'var(--color-panel)');
@@ -286,7 +291,7 @@ dash.calc('dg_trang1', {
     c.svg.append('path').datum(R).attr('d', d3.line().x((r) => c.x(r.t) + c.slot / 2).y((r) => c.y(r.ads))).style('fill', 'none').style('stroke', NB.C(1)).style('stroke-width', 2);
     NB.hover(el, c, R, (r) => [
       [NB.fDL(r.t)], ['Sale', NB.fUSD(r.sales), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Orders', NB.fN(r.units)],
-      ['TACoS', NB.fP(r.tacos)], ['% Sale từ Ads', NB.fP(r.ads_sale_pct)],
+      ['TACoS', NB.fP(r.tacos)], ['Orders ads / Total', `${NB.fN(r.units_ppc)} / ${NB.fN(r.units)} (${NB.fP(r.orders_ads_pct)})`],
       r.ctr != null ? ['CTR', d3.format('.2%')(r.ctr)] : ['CTR', 'chưa có file ads'], r.cr_ads != null ? ['CR ads', NB.fP(r.cr_ads)] : null,
     ]);
   });
@@ -300,7 +305,7 @@ dash.calc('dg_trang1', {
       const tr = document.createElement('tr');
       if (r.trong_khoang) tr.className = 'nb-sel';
       const td = (t) => { const c = document.createElement('td'); c.textContent = t; tr.append(c); };
-      td(NB.fDL(NB.parse(r.ngay))); td(NB.fUSD(r.sales)); td(NB.fN(r.units)); td(NB.fUSD(r.ads)); td(NB.fP(r.tacos)); td(NB.fP(r.ads_sale_pct));
+      td(NB.fDL(NB.parse(r.ngay))); td(NB.fUSD(r.sales)); td(NB.fN(r.units)); td(NB.fUSD(r.ads)); td(NB.fP(r.tacos)); td(`${NB.fN(r.units_ppc)} / ${NB.fN(r.units)} (${NB.fP(r.orders_ads_pct)})`);
       td(r.co_ads ? NB.fN(r.impressions) : '—'); td(r.co_ads ? NB.fN(r.clicks) : '—'); td(r.ctr != null ? d3.format('.2%')(r.ctr) : '—'); td(r.cr_ads != null ? NB.fP(r.cr_ads) : '—');
       tb.append(tr);
     }

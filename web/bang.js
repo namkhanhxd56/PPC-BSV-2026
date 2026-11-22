@@ -11,19 +11,18 @@
   const cacNgay = () => { const t = T(); const out = []; if (!t) return out; for (let d = t.tu; d <= t.den; d = DG.day(d, 1)) out.push(d); return out; };
 
   /* ---------- trạng thái bảng ---------- */
-  const S = { sap: { f: 'sales', chieu: -1 }, loc: {}, tim: '', nhom: '', chon: new Set(), moDon: false, moAds: false };
-  try { const l = JSON.parse(localStorage.getItem('sale-orn-bang') || '{}'); S.moDon = !!l.moDon; S.moAds = !!l.moAds; } catch {}
-  const luuMo = () => { try { localStorage.setItem('sale-orn-bang', JSON.stringify({ moDon: S.moDon, moAds: S.moAds })); } catch {} };
+  const S = { sap: { f: 'sales', chieu: -1 }, loc: {}, tim: '', nhom: '', chon: new Set(), moNgay: false };
+  try { const l = JSON.parse(localStorage.getItem('sale-orn-bang') || '{}'); S.moNgay = !!(l.moNgay ?? l.moDon); } catch {}
+  const luuMo = () => { try { localStorage.setItem('sale-orn-bang', JSON.stringify({ moNgay: S.moNgay })); } catch {} };
 
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
-    ['NGAY_DON', 'Orders mỗi ngày', 'nhom-ngay', false],
+    ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd', true],
-    ['NGAY_ADS', 'Ads mỗi ngày', 'nhom-ngay', false],
-    ['ads_sale_pct', '% Sale từ Ads', 'p', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR ads (orders ÷ click)', 'p', true],
+    ['orders_ads_pct', 'Orders ads / Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR ads (orders ÷ click)', 'p', true],
     ['loi_nhuan', 'Lãi', 'usd', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['rank_tot', 'Rank tốt nhất từ trước', 'rank2', true], ['nhom_rank', 'Nhóm rank', 's', true],
     ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
@@ -83,15 +82,15 @@
   const veLai = () => { dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); };
   dash.draw('dg-bang-head', (thead) => {
     const ngay = cacNgay();
-    const mo = (f) => (f === 'NGAY_DON' ? S.moDon : S.moAds);
-    const coNgay = (S.moDon || S.moAds) && ngay.length;
+    const mo = () => S.moNgay;
+    const coNgay = S.moNgay && ngay.length;
     const h1 = el('tr'), h2 = coNgay ? el('tr', 'nb-dong-ngay') : null;
     for (const [f, t, kieu, loc] of COT) {
       const xuong = h2 ? 2 : 1;
       if (kieu === 'nhom-ngay') {
         const nut = el('button', 'nb-sap', (mo(f) ? '▾ ' : '▸ ') + t);
         nut.type = 'button'; nut.title = mo(f) ? 'Thu gọn các cột ngày' : 'Sổ ra từng ngày trong khoảng đang chọn';
-        nut.addEventListener('click', () => { if (f === 'NGAY_DON') S.moDon = !S.moDon; else S.moAds = !S.moAds; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
+        nut.addEventListener('click', () => { S.moNgay = !S.moNgay; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
         const th = el('th', 'nb-ngay-dau'); th.append(nut);
         if (mo(f)) { th.colSpan = ngay.length; for (const d of ngay) h2.append(el('th', 'nb-ngay', dmy(d))); } else th.rowSpan = xuong;
         h1.append(th);
@@ -255,14 +254,21 @@
         }
         if (kieu === 'asin') { const c = td(null, 'trai'); const a = el('a', 'nb-asin', r.asin); a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon'; c.append(a); continue; }
         if (kieu === 'nhom-ngay') {
-          const src = f === 'NGAY_DON' ? r.theo_ngay : r.ads_theo_ngay;
-          const mo = f === 'NGAY_DON' ? S.moDon : S.moAds;
-          if (mo) for (const d of ngay) {
-            const x = src[d];
-            const c = td(x == null ? '' : f === 'NGAY_DON' ? NB.fN(x) : d3.format(',.2f')(x), 'nb-ngay' + (x ? '' : ' rong'));
-            if (f === 'NGAY_DON' && x > 0) { const m = Math.min(x, 5) / 5; c.style.background = `color-mix(in srgb, var(--color-ok) ${Math.round(14 + m * 62)}%, var(--color-bg))`; if (m >= 0.8) c.classList.add('dam'); }
+          /* Một ô = orders (trên, tô xanh theo số) + ads spend (dưới). Bấm để mở biểu đồ chi tiết của mẫu. */
+          if (S.moNgay) for (const d of ngay) {
+            const x = r.theo_ngay[d], a = r.ads_theo_ngay[d];
+            const c = td(null, 'nb-ngay o2 nb-mo-ct' + (x || a ? '' : ' rong'));
+            const tren = el('span', 'o2-u', x == null ? '' : NB.fN(x)), duoi = el('span', 'o2-a', a ? '$' + d3.format(',.2f')(a) : '');
+            if (x > 0) { const m = Math.min(x, 5) / 5; tren.style.background = `color-mix(in srgb, var(--color-ok) ${Math.round(14 + m * 62)}%, var(--color-bg))`; if (m >= 0.8) tren.classList.add('dam'); }
+            c.append(tren, duoi); c.title = `${dmy(d)} · Orders ${x ?? 0} · Ads $${(a ?? 0).toFixed(2)} — bấm để xem biểu đồ`;
+            c.addEventListener('click', () => CT.mo(r));
           }
-          else td(null).append(spark(src, ngay, f === 'NGAY_ADS'));
+          else { const c = td(null, 'nb-mo-ct'); c.title = 'Bấm để xem biểu đồ orders, sale, ads, CTR, CR theo ngày'; c.append(spark2(r.theo_ngay, r.ads_theo_ngay, ngay)); c.addEventListener('click', () => CT.mo(r)); }
+          continue;
+        }
+        if (kieu === 'oat') {
+          const c = td(r.units ? `${NB.fN(r.units_ppc)} / ${NB.fN(r.units)}` : '—');
+          if (r.units) c.append(el('small', null, NB.fP(v)));
           continue;
         }
         if (kieu === 'nhom') { const c = td(null, 'trai'); c.append(el('span', 'nb-pill ' + (NHOM_CLS[v] || 'it'), v ?? 'Chưa đủ số')); continue; }
@@ -372,6 +378,23 @@
     if (h2) { const top = h1.getBoundingClientRect().height; for (const th of h2.cells) th.style.top = top + 'px'; }
   }
   window.addEventListener('resize', () => coDinh(document.querySelector('.nb-bang-chinh')));
+  /* Biểu đồ nhỏ 2 tầng: orders (cột xanh, phía trên) và ads spend (cột cam, phía dưới) */
+  function spark2(u, a, days) {
+    const vu = days.map((d) => u[d] ?? 0), va = days.map((d) => a[d] ?? 0);
+    const w = Math.max(56, days.length * 7), h = 34, mid = 18, mu = Math.max(1, ...vu), ma = Math.max(0.01, ...va), bw = w / Math.max(1, days.length);
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Orders mỗi ngày: ' + vu.join(', ') + '; ads mỗi ngày: ' + va.map((v) => v.toFixed(2)).join(', '));
+    days.forEach((_, i) => {
+      const c1 = document.createElementNS(ns, 'rect'), h1 = Math.max(vu[i] ? 2 : 1, (vu[i] / mu) * (mid - 2));
+      c1.setAttribute('x', i * bw + 0.5); c1.setAttribute('width', Math.max(1, bw - 1)); c1.setAttribute('y', mid - 1 - h1); c1.setAttribute('height', h1);
+      c1.style.fill = vu[i] ? 'var(--color-ok)' : 'var(--color-border-line)'; svg.append(c1);
+      const c2 = document.createElementNS(ns, 'rect'), h2 = Math.max(va[i] ? 2 : 0, (va[i] / ma) * (h - mid - 1));
+      c2.setAttribute('x', i * bw + 0.5); c2.setAttribute('width', Math.max(1, bw - 1)); c2.setAttribute('y', mid + 1); c2.setAttribute('height', h2);
+      c2.style.fill = NB.C(1); c2.style.opacity = '.8'; svg.append(c2);
+    });
+    return svg;
+  }
   function spark(o, days, tien) {
     const vals = days.map((d) => o[d] ?? 0);
     const w = Math.max(48, vals.length * 6), h = 22, mx = Math.max(tien ? 0.01 : 1, ...vals);

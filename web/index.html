@@ -160,6 +160,22 @@ body.dang-keo { cursor: col-resize; user-select: none; }
 .anh-khung:hover .anh-doi, .anh-doi:focus-within { opacity: 1; }
 td.sua-duoc { cursor: text; }
 .sua-o { width: 100%; min-width: 80px; box-sizing: border-box; font: inherit; padding: 3px 6px; border: 1px solid var(--c1); border-radius: 5px; background: var(--color-bg); color: var(--color-fg); }
+.nb-bang-chinh td.o2 { padding: 0; vertical-align: top; cursor: pointer; }
+.nb-bang-chinh td.o2 span { display: block; padding: 4px 6px; text-align: right; }
+.nb-bang-chinh td.o2 .o2-a { font-size: 11px; color: var(--color-fg-muted); border-top: 1px dashed var(--color-border-line); }
+.nb-bang-chinh td.o2 .o2-u.dam { color: #fff; font-weight: 600; }
+.nb-mo-ct { cursor: pointer; }
+.nb-mo-ct:hover { outline: 2px solid color-mix(in srgb, var(--c1) 50%, transparent); outline-offset: -2px; }
+.ct-nen { position: fixed; inset: 0; z-index: 70; background: rgba(10,14,18,.45); display: grid; place-items: start center; padding: max(24px, env(safe-area-inset-top)) 16px 24px; overflow: auto; }
+.ct-hop { width: min(980px, 100%); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 12px; box-shadow: var(--cds-shadow-popover); padding: 16px 18px; display: grid; gap: 10px; }
+.ct-dau { display: flex; gap: 12px; align-items: center; }
+.ct-dau img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--color-border-line); background: #fff; }
+.ct-ten { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.ct-ten span { color: var(--color-fg-muted); font-size: 13px; }
+.ct-dong { font: inherit; font-size: 22px; line-height: 1; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+.ct-khoi { display: grid; gap: 4px; }
+.ct-chart { min-height: 150px; }
+.ct-bang { max-height: 300px; }
 .nb-th { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nb-loc-nut { font: inherit; font-size: 11px; line-height: 1; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--color-fg-muted); cursor: pointer; }
 .nb-loc-nut:hover { border-color: var(--color-border-line); color: var(--color-fg); }
@@ -266,7 +282,7 @@ td.sua-duoc { cursor: text; }
   <div class="nb-kpis" id="dg-the">
     <div class="nb-card" id="the-trang-1"><span class="nb-card-label">Mẫu ở trang 1 · cả 3 acc · check <span data-draw="tr1-ngay">—</span></span><span><span class="nb-big" data-draw="tr1-so">—</span> <span class="nb-card-note">mẫu ở trang 1</span></span><span class="nb-card-note"><span data-draw="tr1-chenh">—</span></span><ul class="tr1-acc" data-draw="tr1-acc"></ul><span class="nb-card-note"><span data-draw="tr1-check">—</span></span><span class="nb-card-note tr1-doi" data-draw="tr1-doi"></span></div>
     <div class="nb-card"><span class="nb-card-label">Tổng sale · <span data-draw="dg-khoang">—</span></span><span class="nb-big" data-draw="dg-sales">—</span><span class="nb-card-note"><span data-draw="dg-sales-ngay">—</span> · <span data-draw="dg-units">—</span></span></div>
-    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · % Sale từ Ads (Sale PPC ÷ tổng sale) <span data-draw="dg-ads-pct">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · Orders ads / Total <span data-draw="dg-ads-pct">—</span></span></div>
     <div class="nb-card"><span class="nb-card-label">CTR (click ÷ hiển thị)</span><span class="nb-big" data-draw="dg-ctr">—</span><span class="nb-card-note">CR ads (orders ads ÷ click) <span data-draw="dg-cr-ads">—</span></span></div>
     <div class="nb-card"><span class="nb-card-label">Lãi (NetProfit)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có orders: <span data-draw="dg-co-ban">—</span></span></div>
   </div>
@@ -278,7 +294,7 @@ td.sua-duoc { cursor: text; }
     <details>
       <summary>Bảng số từng ngày</summary>
       <div class="nb-table-wrap">
-        <table class="nb-table"><thead><tr><th>Ngày</th><th>Sale ($)</th><th>Orders</th><th>Ads spend</th><th>TACoS</th><th>% Sale từ Ads</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>
+        <table class="nb-table"><thead><tr><th>Ngày</th><th>Sale ($)</th><th>Orders</th><th>Ads spend</th><th>TACoS</th><th>Orders ads / Total</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>
         <tbody data-draw="dg-bang-ngay"></tbody></table>
       </div>
     </details>
@@ -637,6 +653,7 @@ td.sua-duoc { cursor: text; }
 <script src="/app.js"></script>
 <script src="/danh_gia.js"></script>
 <script src="/bang.js"></script>
+<script src="/chi_tiet.js"></script>
 <script src="/authui.js"></script>
 <script src="/main.js"></script>
 </body>
