@@ -82,6 +82,8 @@ ROUTES = {
     "/chi_tiet.js": ("sale.view", "view"),
     "/nhac.js": ("sale.view", "view"),
     "/hanh_trinh.js": ("sale.view", "view"),
+    "/loc.js": ("sale.view", "view"),
+    "/api/acc/them": ("sale.upload", "edit"),
     "/api/du-bao/luu": ("sale.view", "view"),
     "/api/du-bao/hanh-trinh": ("sale.view", "view"),
     "/api/du-bao/csv": ("sale.view", "view"),

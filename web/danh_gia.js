@@ -175,7 +175,7 @@ dash.calc('dg_muc_tieu', {
 
 
 dash.calc('dg_trang1', {
-  title: 'Số mẫu ở trang 1 (rank tốt nhất ≤ 48) — tổng 3 acc và từng acc',
+  title: 'Số mẫu ở trang 1 (rank tốt nhất ≤ 48) — tất cả account và từng acc',
   description: 'Theo tab Ranking: ngày check mới nhất so với ngày check liền trước; một mẫu tính là trang 1 khi có ít nhất 1 keyword ở Page 1. Tăng/giảm = tổng hôm nay − tổng lần check trước.',
   inputs: ['mau_quan_ly'],
   fn: (mau_quan_ly) => {
@@ -205,8 +205,8 @@ dash.calc('dg_trang1', {
         ra: list.filter((m) => !tr1(m, i0) && tr1(m, i1)).map((m) => m.ma || m.asin),
       };
     };
-    const accs = ['630PM', 'Shinavie', 'Shinewis'];
-    return [tinh('Tổng 3 acc', mau_quan_ly), ...accs.map((a) => tinh(a, mau_quan_ly.filter((m) => m.acc === a)))];
+    const accs = [...new Set(mau_quan_ly.map((m) => m.acc))];
+    return [tinh('Tất cả account', mau_quan_ly), ...accs.map((a) => tinh(a, mau_quan_ly.filter((m) => m.acc === a)))];
   },
 });
 
@@ -233,7 +233,7 @@ dash.calc('dg_trang1', {
     const acc = dash.params().acc ?? '630PM';
     return acc === 'Tất cả' ? d.data[0] : d.data.find((r) => r.acc === acc) ?? d.data[0];
   };
-  put('tr1-acc-ten', TR, (r) => (r.acc === 'Tổng 3 acc' ? 'cả 3 acc' : r.acc));
+  put('tr1-acc-ten', TR, (r) => (r.acc === 'Tất cả account' ? 'tất cả account' : r.acc));
   put('tr1-so', TR, (r) => NB.fN(r.so));
   put('tr1-ngay', TR, (r) => dmy(r.ngay));
   dash.draw('tr1-acc', (el) => {

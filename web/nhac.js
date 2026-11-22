@@ -2,7 +2,6 @@
    Quy định: từ 16:30 (giờ Việt Nam) ngày D phải có kết quả ngày D-1 (file Sellerboard + file Ads của từng acc);
    trước 16:30 thì chỉ đòi tới ngày D-2. Thiếu thì hiện thanh nhắc ở đầu trang, mọi tab. */
 (() => {
-  const ACCS = ['630PM', 'Shinavie', 'Shinewis'];
   const dmy = (s) => s.slice(8, 10) + '/' + s.slice(5, 7);
   const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   /* Giờ hiện tại ở Việt Nam, không phụ thuộc múi giờ máy */
@@ -20,7 +19,7 @@
     const ng = dash.data('ngay'), ad = dash.data('ads_ngay'), mq = dash.data('mau_quan_ly');
     if (ng.status !== 'ok' || ad.status !== 'ok' || mq.status !== 'ok') return null;
     const den = NHAC.ngayPhaiCo();
-    const accs = ACCS.filter((a) => mq.data.some((m) => m.acc === a));
+    const accs = [...new Set(mq.data.map((m) => m.acc))];
     const coSB = new Set(ng.data.filter((r) => r.nam === '2026').map((r) => r.acc + '|' + r.ngay));
     const coAds = new Set(ad.data.map((r) => r.acc + '|' + r.ngay));
     const dauAds = {};

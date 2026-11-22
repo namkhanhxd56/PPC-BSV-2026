@@ -30,7 +30,49 @@ DB_PATH = DATA_DIR / "kho.db"
 SHEET_ID = os.environ.get("SHEET_PPC_ID", "").strip()
 GID_MAU = os.environ.get("SHEET_PPC_GID_MAU", "0")
 GID_RANK = os.environ.get("SHEET_PPC_GID_RANK", "2076978018")
-ACCS = ["630PM", "Shinavie", "Shinewis"]
+ACC_GOC = ["630PM", "Shinavie", "Shinewis"]
+
+
+def ds_acc() -> list:
+    """Danh sách account = 3 acc gốc + acc thêm (tay ở tab Dữ liệu, hoặc tự nhận từ tên file Sellerboard)."""
+    try:
+        with ket_noi() as c:
+            r = c.execute("SELECT v FROM cai_dat WHERE k='ds_acc'").fetchone()
+            them = json.loads(r[0]) if r else []
+    except Exception:
+        them = []
+    out = []
+    for a in ACC_GOC + list(them):
+        if a and a not in out:
+            out.append(a)
+    return out
+
+
+class _DsAcc:
+    """Giữ cú pháp cũ `acc in ACCS` / `for a in ACCS` nhưng đọc danh sách động."""
+    def __contains__(self, a):
+        return a in ds_acc()
+
+    def __iter__(self):
+        return iter(ds_acc())
+
+
+ACCS = _DsAcc()
+
+
+def them_acc(ten: str) -> str:
+    ten = re.sub(r"\s+", " ", str(ten or "")).strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}", ten) or ten.lower() in ("tất cả", "tat ca", "all"):
+        raise LoiNhap("tên account 2–30 ký tự, chỉ chữ không dấu, số, khoảng trắng, . _ -")
+    for a in ds_acc():
+        if a.lower() == ten.lower():
+            return a
+    with ket_noi() as c:
+        r = c.execute("SELECT v FROM cai_dat WHERE k='ds_acc'").fetchone()
+        them = json.loads(r[0]) if r else []
+        them.append(ten)
+        c.execute("INSERT OR REPLACE INTO cai_dat VALUES ('ds_acc', ?)", (json.dumps(them, ensure_ascii=False),))
+    return ten
 NAM_NAY = int(os.environ.get("NAM_NAY", "2026"))
 TU_LOC = "ornament"
 
@@ -181,14 +223,18 @@ def _doc_ngay(s: str, uu_tien_dmy: bool | None = None):
 
 
 def acc_tu_ten(ten: str) -> str | None:
+    """Acc theo tên file Sellerboard: 'Summary_Dashboard…' = 630PM; '<ACC>_Dashboard_by_product…' = ACC
+    (acc chưa có trong danh sách thì tự thêm)."""
     t = ten.upper()
-    if t.startswith("SHINAVIE"):
-        return "Shinavie"
-    if t.startswith("SHINEWIS"):
-        return "Shinewis"
-    if t.startswith("630PM") or t.startswith("SUMMARY_DASHBOARD"):
+    if t.startswith("SUMMARY_DASHBOARD"):
         return "630PM"
-    for a in ACCS:
+    for a in ds_acc():
+        if t.startswith(a.upper() + "_") or t.startswith(a.upper() + " ") or t.startswith(a.upper() + "-"):
+            return a
+    m = re.match(r"^([A-Za-z0-9]+)_Dashboard_by_product", ten, re.I)
+    if m:
+        return them_acc(m.group(1))
+    for a in ds_acc():
         if a.upper() in t:
             return a
     return None
@@ -818,5 +864,5 @@ def du_lieu() -> dict:
             "san_pham": ["acc", "asin", "sku", "ten"],
         },
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
-        "mau_quan_ly": mau, "dot_di": dot, "di_sl": di_sl, "danh_gia_tay": tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
+        "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "di_sl": di_sl, "danh_gia_tay": tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
     }

@@ -14,7 +14,7 @@ window.API = (() => {
       dash.setSources({
         ngay: doiObj(d.cot.ngay, d.ngay), asin_ngay: doiObj(d.cot.asin_ngay, d.asin_ngay), ads_ngay: doiObj(d.cot.ads_ngay, d.ads_ngay),
         san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_quan_ly: d.mau_quan_ly, cai_dat: d.cai_dat || {},
-        dot_di: d.dot_di || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
+        ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
         tai_len: d.tai_len, pham_vi: d.pham_vi,
       }, 'ok');
@@ -62,6 +62,24 @@ function thongBao(t, loi) {
 
 /* ---------- Bộ lọc acc dùng chung (thanh trên cùng) ---------- */
 (() => {
+  /* Các ô chọn acc lấy danh sách từ server (acc thêm tay hoặc tự nhận khi nạp file) */
+  let dsCu = '';
+  dash.onData(() => {
+    const d = dash.data('ds_acc');
+    if (d.status !== 'ok') return;
+    const khoa = d.data.join('|');
+    if (khoa === dsCu) return;
+    dsCu = khoa;
+    const dien = (sel, dau, cuoi) => {
+      const cu = sel.value;
+      sel.replaceChildren(...dau.map(([v, t]) => new Option(t, v)), ...d.data.map((a) => new Option(a, a)), ...cuoi.map(([v, t]) => new Option(t, v)));
+      if ([...sel.options].some((o) => o.value === cu)) sel.value = cu;
+    };
+    for (const s of document.querySelectorAll('#f-acc-chung, #f-acc')) dien(s, [], [['Tất cả', 'Tất cả account']]);
+    for (const s of document.querySelectorAll('#tai-acc')) dien(s, [['', 'Tự nhận']], []);
+    for (const s of document.querySelectorAll('#form-them-mau select[name="acc"]')) dien(s, [], []);
+    for (const s of document.querySelectorAll('#f-acc-chung, #f-acc')) s.value = dash.params().acc ?? '630PM';
+  });
   for (const el of document.querySelectorAll('#f-acc-chung')) el.addEventListener('change', () => dash.setParams({ acc: el.value, asin_xem: '' }));
   dash.onData(() => { for (const el of document.querySelectorAll('#f-acc-chung, #f-acc')) if (document.activeElement !== el) el.value = dash.params().acc ?? '630PM'; });
 })();
@@ -178,6 +196,13 @@ function thongBao(t, loi) {
     ca.disabled = false;
   });
   dash.draw('dl-anh', (el) => { const d = dash.data('mau_quan_ly'); el.textContent = d.status === 'ok' ? `${NB.fN(d.data.filter((m) => m.anh_v).length)} mẫu có ảnh trên tool` : '—'; });
+  const fa = document.getElementById('form-them-acc');
+  if (fa) fa.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { const r = await API.post('/api/acc/them', { ten: fa.elements.ten.value }); thongBao(`Đã có account ${r.acc}.`); fa.reset(); await API.napLai(); }
+    catch (er) { thongBao('Không thêm được account: ' + er.message, true); }
+  });
+  dash.draw('dl-ds-acc', (el) => { const d = dash.data('ds_acc'); el.textContent = d.status === 'ok' ? d.data.join(', ') : '—'; });
   const ft = document.getElementById('form-them-mau');
   if (ft) ft.addEventListener('submit', async (e) => {
     e.preventDefault();

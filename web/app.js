@@ -276,11 +276,12 @@ dash.calc('theo_doi', {
       const k = m.acc + '|' + m.asin, o = agg.get(k), kh = KH.get(k), b = BC.get(k);
       const da_ban = o?.units ?? 0;
       return {
-        ma: m.ma, acc: m.acc, asin: m.asin, sku: m.sku, niche: m.niche, chay_ads: m.chay_ads,
+        ma: m.ma, acc: m.acc, asin: m.asin, sku: m.sku, niche: m.niche, chay_ads: m.chay_ads, anh: m.anh || '', anh_v: m.anh_v || 0,
+        units_cs: b?.units ?? 0, sales_cs: b?.sales ?? 0, tang_tuong_doi: b?.tang_tuong_doi ?? null, moi: !!b?.moi, tacos_cs: b?.tacos ?? null, bien_lai: b?.bien_lai ?? null,
         trang_thai: !o ? 'Chưa có số' : da_ban === 0 ? 'Chưa bán' : 'Đang bán',
         ngay_dau_ban: o?.dau ?? null, da_ban, don_7_ngay: o?.u7 ?? 0,
         sales: o ? Math.round(o.sales * 100) / 100 : 0, ads: o ? Math.round(o.ads * 100) / 100 : 0,
-        tacos: o && o.sales > 0 ? o.ads / o.sales : null, nhom: b?.nhom ?? null,
+        tacos: o && o.sales > 0 ? o.ads / o.sales : null, nhom: b?.nhom ?? (o && o.units > 0 ? 'Chưa đủ số' : 'Chưa bán'),
         khop_1: kh?.khop_1 ?? '', khop_2: kh?.khop_2 ?? '', khop_3: kh?.khop_3 ?? '', do_lech: kh?.lech_1 ?? null,
         du_bao_thap: kh?.du_bao_thap ?? null, du_bao_units: kh?.du_bao_units ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
         ca_mua: da_ban + (kh?.du_bao_units ?? 0),
@@ -536,7 +537,7 @@ dash.onData(syncFields);
 const TK = () => { const d = dash.data('tong_ket'); return d.status === 'ok' && d.data && d.data[0] ? d.data[0] : null; };
 const dateVN = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—');
 const put = (name, f) => dash.draw(name, (el) => { const r = TK(); el.textContent = r ? f(r) : '—'; });
-put('tk-acc', (r) => (r.acc === 'Tất cả' ? 'Cả 3 acc' : r.acc));
+put('tk-acc', (r) => (r.acc === 'Tất cả' ? 'Tất cả account' : r.acc));
 put('tk-do', (r) => (r.do_do === 'units' ? 'orders' : 'sale'));
 put('tk-da-ban', (r) => NB.fM()(r.da_ban));
 put('tk-den', (r) => dateVN(r.den));
@@ -573,10 +574,10 @@ dash.draw('c-sale', (el) => {
   c.off = c.slot / 2;
   if (F.length) {
     c.svg.append('path').datum(F).attr('d', d3.area().x(cx).y0((r) => c.y(r.thap)).y1((r) => c.y(r.cao))).style('fill', col).style('opacity', 0.16);
-    c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r.co_so))).style('fill', 'none').style('stroke', col).style('stroke-width', 2).style('stroke-dasharray', '5 3');
+    c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r.co_so))).style('fill', 'none').style('stroke', col).style('stroke-width', 3.2).style('stroke-dasharray', '7 4');
   }
   const N = R.filter((r) => r.nam_truoc != null);
-  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x(cx).y((r) => c.y(r.nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.5);
+  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x(cx).y((r) => c.y(r.nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.3).style('opacity', 0.4);
   NB.hover(el, c, R, (r) => [
     [NB.fDL(r.t)],
     r.thuc != null ? ['2026 thực tế', f(r.thuc), col] : ['2026 dự báo', f(r.co_so), col, 'dash'],
@@ -604,10 +605,10 @@ dash.draw('c-luy-ke', (el) => {
   if (F.length && lastT) {
     const FF = [{ ...lastT, lk_thap: lastT.lk_thuc, lk_cao: lastT.lk_thuc, lk_co_so: lastT.lk_thuc }, ...F];
     c.svg.append('path').datum(FF).attr('d', d3.area().x(cx).y0((r) => c.y(r.lk_thap)).y1((r) => c.y(r.lk_cao))).style('fill', col).style('opacity', 0.16);
-    c.svg.append('path').datum(FF).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_co_so))).style('fill', 'none').style('stroke', col).style('stroke-width', 2).style('stroke-dasharray', '5 3');
+    c.svg.append('path').datum(FF).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_co_so))).style('fill', 'none').style('stroke', col).style('stroke-width', 3.2).style('stroke-dasharray', '7 4');
   }
   const N = R.filter((r) => r.lk_nam_truoc != null);
-  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.5);
+  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.3).style('opacity', 0.4);
   c.svg.append('path').datum(T).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_thuc))).style('fill', 'none').style('stroke', col).style('stroke-width', 2.5);
   const lbl = (r, v, txt, color) => c.svg.append('text').attr('class', 'nb-axis-t').attr('x', cx(r)).attr('y', c.y(v) - 8).attr('text-anchor', 'end').style('fill', color).text(txt);
   if (lastT) lbl(lastT, lastT.lk_thuc, f(lastT.lk_thuc), 'var(--color-fg)');
@@ -634,7 +635,7 @@ dash.draw('c-ads', (el) => {
     .selectAll('rect').data((s) => s).join('rect')
     .attr('x', (p) => c.x(p.data.t) + (c.slot - c.bw) / 2).attr('width', c.bw).attr('y', (p) => c.y(p[1])).attr('height', (p) => Math.max(0, c.y(p[0]) - c.y(p[1])));
   const N = R.filter((r) => r.ads_nam_truoc != null);
-  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x((r) => c.x(r.t) + c.slot / 2).y((r) => c.y(r.ads_nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.5);
+  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x((r) => c.x(r.t) + c.slot / 2).y((r) => c.y(r.ads_nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.3).style('opacity', 0.4);
   NB.hover(el, c, R, (r) => [
     [NB.fDL(r.t)],
     r.ads != null ? ['Tổng spend 2026', NB.fUSD(r.ads)] : null,
@@ -661,7 +662,7 @@ dash.draw('c-tacos', (el) => {
     c.svg.append('text').attr('class', 'nb-axis-t').attr('x', c.W - c.mr).attr('y', c.y(lim) - 4).attr('text-anchor', 'end').text('Trần TACoS ' + d3.format('.0%')(lim));
   }
   const N = R.filter((r) => r.tacos_nam_truoc != null);
-  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x(cx).y((r) => cl(r.tacos_nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.5);
+  if (N.length) c.svg.append('path').datum(N).attr('d', d3.line().x(cx).y((r) => cl(r.tacos_nam_truoc))).style('fill', 'none').style('stroke', NB.MUTED).style('stroke-width', 1.3).style('opacity', 0.4);
   const T = R.filter((r) => r.tacos != null);
   c.svg.append('path').datum(T).attr('d', d3.line().x(cx).y((r) => cl(r.tacos))).style('fill', 'none').style('stroke', NB.C(0)).style('stroke-width', 2);
   c.svg.append('g').selectAll('circle').data(T.slice(-1)).join('circle').attr('cx', cx).attr('cy', (r) => cl(r.tacos)).attr('r', 3.5).style('fill', NB.C(0));
@@ -728,44 +729,112 @@ dash.draw('c-bcg', (el) => {
   }).on('pointerleave', () => { T.hidden = true; });
 });
 
-dash.draw('bang', (tb) => {
-  const d = dash.data('bcg');
-  tb.replaceChildren();
-  if (d.status !== 'ok') return;
+/* Bảng mẫu (gộp 2 bảng cũ): mọi mẫu quản lý, có ảnh, mã, lọc kiểu Excel, bấm dòng để xem khớp đường */
+const DB = { sap: { f: 'ca_mua', chieu: -1 }, loc: {} };
+const DB_COT = [
+  ['anh', 'Ảnh', 'anh'], ['ma', 'Mã', 's'], ['asin', 'ASIN', 's'], ['acc', 'Acc', 's'], ['nhom', 'Nhóm', 'nhom'],
+  ['units_cs', 'Orders (cửa sổ)', 'n'], ['sales_cs', 'Sale (cửa sổ)', 'usd'], ['tang_tuong_doi', 'Tăng so với acc', 'x'],
+  ['tacos_cs', 'TACoS', 'p'], ['bien_lai', 'Biên lãi', 'p'], ['da_ban', 'Đã bán (mùa)', 'n'],
+  ['khop_1', 'Khớp nhất (2025)', 's'], ['do_lech', 'Độ lệch', 'n2'],
+  ['du_bao_units', 'Dự báo orders còn lại', 'n'], ['du_bao_thap', 'Thấp', 'n'], ['du_bao_cao', 'Cao', 'n'], ['ca_mua', 'Cả mùa', 'n'],
+];
+const DB_SO = (k) => ['n', 'n2', 'usd', 'p', 'x'].includes(k);
+const dbNhan = (r, f) => (r[f] == null || r[f] === '' ? '(Trống)' : String(r[f]));
+function dbQua(r, boQua) {
   const loc = dash.params().nhom ?? '';
-  const R = (d.data || []).filter((r) => (loc ? r.nhom === loc : true));
-  const LIM = 200;
+  if (loc && r.nhom !== loc) return false;
+  for (const [f, l] of Object.entries(DB.loc)) {
+    if (f === boQua) continue;
+    const c = DB_COT.find((x) => x[0] === f);
+    if (l.vals && !l.vals.has(dbNhan(r, f))) return false;
+    if (l.dk && !LOCX.dungDk(r[f], l.dk, c?.[2] === 'p')) return false;
+  }
+  return true;
+}
+function dbDong() {
+  const d = dash.data('theo_doi');
+  if (d.status !== 'ok') return null;
+  const f = DB.sap.f;
+  return d.data.filter((r) => dbQua(r)).sort((a, b) => {
+    const x = a[f], y = b[f];
+    if ((x == null || x === '') && (y == null || y === '')) return 0;
+    if (x == null || x === '') return 1;
+    if (y == null || y === '') return -1;
+    return (typeof x === 'string' ? x.localeCompare(y, 'vi') : x - y) * DB.sap.chieu;
+  });
+}
+const dbVeLai = () => { dash.draw('db-head'); dash.draw('bang'); dash.draw('bang-note'); };
+dash.draw('db-head', (thead) => {
+  const tr = document.createElement('tr');
+  for (const [f, t, kieu] of DB_COT) {
+    const th = document.createElement('th');
+    if (!DB_SO(kieu)) th.className = 'trai';
+    const o = document.createElement('span'); o.className = 'nb-th';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'nb-sap'; b.textContent = t + (DB.sap.f === f ? (DB.sap.chieu < 0 ? ' ↓' : ' ↑') : '');
+    if (f !== 'anh') b.addEventListener('click', () => { DB.sap = { f, chieu: DB.sap.f === f ? -DB.sap.chieu : -1 }; dbVeLai(); });
+    o.append(b);
+    if (f !== 'anh') {
+      const bat = !!DB.loc[f];
+      const fb = document.createElement('button'); fb.type = 'button'; fb.className = 'nb-loc-nut' + (bat ? ' bat' : ''); fb.textContent = bat ? '▼' : '▾'; fb.setAttribute('aria-label', 'Lọc cột ' + t);
+      fb.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const d = dash.data('theo_doi'); if (d.status !== 'ok') return;
+        const dem = new Map();
+        for (const r of d.data) if (dbQua(r, f)) { const k = dbNhan(r, f); dem.set(k, (dem.get(k) ?? 0) + 1); }
+        LOCX.mo(fb, {
+          id: 'db-' + f, tieuDe: t, so: DB_SO(kieu), phanTram: kieu === 'p', ds: [...dem.entries()], cu: DB.loc[f],
+          fmt: kieu === 'usd' ? (k) => NB.fUSD(Number(k)) : kieu === 'p' ? (k) => NB.fP(Number(k)) : kieu === 'x' ? (k) => NB.fX(Number(k)) : kieu === 'n2' ? (k) => d3.format('.2f')(Number(k)) : null,
+          apDung: (l) => { if (l) DB.loc[f] = l; else delete DB.loc[f]; dbVeLai(); },
+          sap: (chieu) => { DB.sap = { f, chieu }; dbVeLai(); },
+        });
+      });
+      o.append(fb);
+    }
+    th.append(o); tr.append(th);
+  }
+  thead.replaceChildren(tr);
+});
+dash.draw('bang', (tb) => {
+  tb.replaceChildren();
+  const R = dbDong();
+  if (!R) return;
   const xemD = dash.data('xem_khop');
   const xem = xemD.status === 'ok' && xemD.data?.[0] ? xemD.data[0].acc + '|' + xemD.data[0].asin_nay : '';
-  for (const r of R.slice(0, LIM)) {
+  const tacosMax = Number(dash.params().tacos_max ?? 30) / 100, marginMin = Number(dash.params().margin_min ?? 0) / 100;
+  for (const r of R) {
     const tr = document.createElement('tr');
     tr.dataset.key = encodeURIComponent(r.acc) + ',' + encodeURIComponent(r.asin);
-    const td = (txt, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = txt; tr.append(c); return c; };
-    const c0 = td(''); const pill = document.createElement('span'); pill.className = 'nb-pill ' + (NHOM_CLS[r.nhom] || 'it'); pill.textContent = r.nhom; c0.append(pill);
-    td(r.asin);
-    const cn = td('', 'nb-name'); cn.append(document.createTextNode(r.sku)); const sm = document.createElement('small'); sm.textContent = r.ten.slice(0, 80) + (dash.params().acc === 'Tất cả' ? ' · ' + r.acc : ''); cn.append(sm);
-    td(NB.fN(r.units)); td(NB.fUSD(r.sales));
-    td(r.moi ? 'mới' : NB.fX(r.tang_tuong_doi));
-    const ct = td(NB.fP(r.tacos)); if (r.tacos != null && r.tacos > Number(dash.params().tacos_max ?? 30) / 100) ct.className = 'nb-bad';
-    const cb = td(NB.fP(r.bien_lai)); if (r.bien_lai != null && r.bien_lai < Number(dash.params().margin_min ?? 0) / 100) cb.className = 'nb-bad';
-    td(r.khop_1 || '—');
-    const cl = td(r.do_lech == null ? '—' : d3.format('.2f')(r.do_lech)); if (r.do_lech != null && r.do_lech > 1) cl.className = 'nb-bad';
-    td(NB.fN(r.du_bao_units)); td(NB.fN(r.du_bao_thap)); td(NB.fN(r.du_bao_cao));
-    tr.classList.add('nb-click');
-    tr.tabIndex = 0;
-    if (r.acc + '|' + r.asin === xem) tr.classList.add('nb-sel');
-    const pick = () => { dash.setParams({ asin_xem: r.acc + '|' + r.asin }); document.getElementById('khop-duong')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    tr.addEventListener('click', pick);
-    tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') pick(); });
+    const td = (txt, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (txt != null) c.textContent = txt; tr.append(c); return c; };
+    for (const [f, , kieu] of DB_COT) {
+      const v = r[f];
+      if (kieu === 'anh') {
+        const c = td(null, 'db-anh');
+        const src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? `https://lh3.googleusercontent.com/d/${r.anh}=w80` : '';
+        if (src) { const im = document.createElement('img'); im.src = src; im.loading = 'lazy'; im.alt = r.ma || r.asin; im.width = 26; im.height = 26; im.addEventListener('error', () => im.remove()); c.append(im); }
+        continue;
+      }
+      if (kieu === 'nhom') { const c = td(null, 'trai'); const p = document.createElement('span'); p.className = 'nb-pill ' + (NHOM_CLS[v] || 'it'); p.textContent = v ?? '—'; c.append(p); continue; }
+      if (kieu === 's') { td(v || '—', 'trai'); continue; }
+      if (f === 'tang_tuong_doi') { td(r.moi ? 'mới' : NB.fX(v)); continue; }
+      const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'p' ? NB.fP(v) : kieu === 'n2' ? d3.format('.2f')(v) : NB.fN(v);
+      const c = td(txt);
+      if ((f === 'tacos_cs' && v != null && v > tacosMax) || (f === 'bien_lai' && v != null && v < marginMin) || (f === 'do_lech' && v != null && v > 1)) c.className = 'nb-bad';
+    }
+    if (r.khop_1) {
+      tr.classList.add('nb-click'); tr.tabIndex = 0;
+      if (r.acc + '|' + r.asin === xem) tr.classList.add('nb-sel');
+      const pick = () => { dash.setParams({ asin_xem: r.acc + '|' + r.asin }); document.getElementById('khop-duong')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      tr.addEventListener('click', pick);
+      tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') pick(); });
+    }
     tb.append(tr);
   }
 });
 dash.draw('bang-note', (el) => {
-  const d = dash.data('bcg');
-  if (d.status !== 'ok') { el.textContent = ''; return; }
-  const loc = dash.params().nhom ?? '';
-  const n = (d.data || []).filter((r) => (loc ? r.nhom === loc : true)).length;
-  el.textContent = (n > 200 ? 'Hiện 200 / ' + NB.fN(n) + ' ASIN, xếp theo sale. ' : NB.fN(n) + ' ASIN, xếp theo sale. ') + (loc ? 'Đang lọc nhóm ' + loc + '.' : 'Tất cả nhóm.');
+  const R = dbDong();
+  if (!R) { el.textContent = ''; return; }
+  const loc = dash.params().nhom ?? '', n = Object.keys(DB.loc).length;
+  el.textContent = `${NB.fN(R.length)} mẫu` + (loc ? ` · nhóm ${loc}` : '') + (n ? ` · đang lọc ${n} cột (▼)` : '') + '. Bấm ▾ ở tiêu đề để lọc như Excel, bấm tên cột để sắp xếp, bấm một dòng để xem mẫu đó bám theo đường mẫu nào năm 2025.';
 });
 
 /* ---------- Khớp đường ---------- */
@@ -812,7 +881,7 @@ function veKhop(el, kind) {
   });
   if (kind === 'don') {
     const F = R.filter((r) => r.du_bao != null);
-    if (F.length) c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r.du_bao))).style('fill', 'none').style('stroke', NB.C(0)).style('stroke-width', 2).style('stroke-dasharray', '5 3');
+    if (F.length) c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r.du_bao))).style('fill', 'none').style('stroke', NB.C(0)).style('stroke-width', 3.2).style('stroke-dasharray', '7 4');
   }
   const T = R.filter((r) => r[nay] != null);
   c.svg.append('path').datum(T).attr('d', d3.line().x(cx).y((r) => c.y(r[nay]))).style('fill', 'none').style('stroke', NB.C(0)).style('stroke-width', 2.5);
@@ -854,7 +923,7 @@ function veTD(el, lk) {
   if (!lk) c.svg.append('g').selectAll('rect').data(R.filter((r) => r.thuc != null)).join('rect').attr('x', (r) => c.x(r.t) + (c.slot - c.bw) / 2).attr('width', c.bw).attr('y', (r) => c.y(r.thuc)).attr('height', (r) => c.y(0) - c.y(r.thuc)).style('fill', col);
   else c.svg.append('path').datum(R.filter((r) => r.lk_thuc != null)).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_thuc))).style('fill', 'none').style('stroke', col).style('stroke-width', 2.5);
   const F = R.filter((r) => r[fb] != null);
-  if (F.length) c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r[fb]))).style('fill', 'none').style('stroke', col).style('stroke-width', 2).style('stroke-dasharray', '5 3');
+  if (F.length) c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r[fb]))).style('fill', 'none').style('stroke', col).style('stroke-width', 3.2).style('stroke-dasharray', '7 4');
   if (lk && F.length) { const e = F.at(-1); c.svg.append('text').attr('class', 'nb-axis-t').attr('x', cx(e)).attr('y', c.y(e[fb]) - 8).attr('text-anchor', 'end').style('fill', 'var(--color-fg)').text(NB.fN(e[fb])); }
   NB.hover(el, c, R, (r) => [
     [NB.fDL(r.t)],

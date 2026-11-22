@@ -205,6 +205,9 @@ td.sua-duoc { cursor: text; }
 .nb-bang-chinh td.c-tay input.nhom-o { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--color-panel); color: var(--color-fg); }
 .nb-bang-chinh td.c-tay input.nhom-o:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
 .nb-bang-chinh td.c-tay input.nhom-o.da-luu { border-color: var(--color-ok); }
+.nb-bang-db td, .nb-bang-db th { padding: 6px 10px; }
+.nb-bang-db td.db-anh { padding: 2px 6px; width: 30px; }
+.nb-bang-db td.db-anh img { display: block; width: 26px; height: 26px; object-fit: cover; border-radius: 4px; border: 1px solid var(--color-border-line); background: #fff; }
 .nb-th { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nb-loc-nut { font: inherit; font-size: 11px; line-height: 1; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--color-fg-muted); cursor: pointer; }
 .nb-loc-nut:hover { border-color: var(--color-border-line); color: var(--color-fg); }
@@ -269,7 +272,7 @@ td.sua-duoc { cursor: text; }
   </nav>
   <label class="nb-field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Acc
     <select class="dash-select" id="f-acc-chung" aria-label="Acc">
-      <option value="630PM">630PM</option><option value="Shinavie">Shinavie</option><option value="Shinewis">Shinewis</option><option value="Tất cả">Cả 3 acc</option>
+      <option value="630PM">630PM</option><option value="Shinavie">Shinavie</option><option value="Shinewis">Shinewis</option><option value="Tất cả">Tất cả account</option>
     </select>
   </label>
   <div class="hdr-goc"></div>
@@ -307,7 +310,7 @@ td.sua-duoc { cursor: text; }
     </div>
     <div class="mt-thanh" data-draw="mt-thanh" aria-label="Tiến độ mục tiêu"></div>
     <div class="hanh-trinh" data-draw="hanh-trinh"></div>
-    <p class="nb-sub">Rev = doanh thu Sellerboard của mọi mẫu trong danh sách quản lý (cả 3 acc). Đặt mục tiêu ở tab Dữ liệu.</p>
+    <p class="nb-sub">Rev = doanh thu Sellerboard của mọi mẫu trong danh sách quản lý (tất cả account). Đặt mục tiêu ở tab Dữ liệu.</p>
   </section>
 
   <div class="nb-kpis" id="dg-the">
@@ -386,7 +389,7 @@ td.sua-duoc { cursor: text; }
         <option value="630PM">630PM</option>
         <option value="Shinavie">Shinavie</option>
         <option value="Shinewis">Shinewis</option>
-        <option value="Tất cả">Cả 3 acc</option>
+        <option value="Tất cả">Tất cả account</option>
       </select>
     </label>
     <label class="nb-field">Đo bằng
@@ -447,7 +450,7 @@ td.sua-duoc { cursor: text; }
 
   <section class="nb-section" id="mau-quan-ly">
     <h2>Mẫu bạn quản lý: theo dõi và dự báo từ tập mẫu ornament 2025</h2>
-    <p class="nb-sub">Danh sách lấy từ Sheet1 của sheet PPC-10K3D BSV-BOH. Các mẫu này đều mới, 2025 không có, nên mỗi mẫu được dự báo bằng các mẫu ornament 2025 có đường orders và spend gần nhất. Tổng ở đây là cộng từ từng mẫu, nên không bị lệch khi số mẫu năm nay khác năm trước; mẫu chưa bán thì chưa có dự báo.</p>
+    <p class="nb-sub">Danh sách mẫu quản lý (thêm / xoá ở tab Dữ liệu và tab Đánh giá). Các mẫu này đều mới, 2025 không có, nên mỗi mẫu được dự báo bằng các mẫu ornament 2025 có đường orders và spend gần nhất. Tổng ở đây là cộng từ từng mẫu, nên không bị lệch khi số mẫu năm nay khác năm trước; mẫu chưa bán thì chưa có dự báo.</p>
     <p class="nb-lead" data-read lang="vi">
       <b data-draw="td-so-ma" data-source="theo_doi_tong" data-field="so_ma" data-row="0">—</b> mẫu: <span data-draw="td-dang-ban" data-source="theo_doi_tong" data-field="dang_ban" data-row="0">—</span> đang bán, <span data-draw="td-chua-ban" data-source="theo_doi_tong" data-field="chua_ban" data-row="0">—</span> chưa bán, <span data-draw="td-chua-co-so" data-source="theo_doi_tong" data-field="chua_co_so" data-row="0">—</span> chưa có số trong Sellerboard (ornament).
       Đã bán <b data-draw="td-da-ban" data-source="theo_doi_tong" data-field="da_ban" data-row="0">—</b> orders từ 01/11, <span data-draw="td-7" data-source="theo_doi_tong" data-field="don_7_ngay" data-row="0">—</span> orders trong 7 ngày gần nhất.
@@ -461,44 +464,7 @@ td.sua-duoc { cursor: text; }
     <div class="nb-chart" data-draw="c-td-ngay" data-source="theo_doi_ngay" id="bieu-do-quan-ly-ngay"></div>
     <h3 class="nb-h3">Cộng dồn từ 01/11</h3>
     <div class="nb-chart small" data-draw="c-td-lk" data-source="theo_doi_ngay" id="bieu-do-quan-ly-luy-ke"></div>
-    <div class="nb-controls" id="loc-quan-ly">
-      <label class="nb-field">Trạng thái
-        <select class="dash-select" id="f-td-tt" aria-label="Trạng thái">
-          <option value="">Tất cả</option>
-          <option value="Đang bán">Đang bán</option>
-          <option value="Chưa bán">Chưa bán</option>
-          <option value="Chưa có số">Chưa có số</option>
-        </select>
-      </label>
-      <label class="nb-field" for="f-td-tim">Tìm mã, ASIN, niche
-        <input id="f-td-tim" type="search" placeholder="BSV076, B0H…, BEER" class="nb-search">
-      </label>
-    </div>
-    <div class="nb-table-wrap" id="bang-quan-ly">
-      <table class="nb-table" data-source="theo_doi" data-row-key="acc,asin">
-        <thead><tr>
-          <th data-field="ma">Mã</th>
-          <th data-field="asin">ASIN</th>
-          <th data-field="niche">Niche</th>
-          <th data-field="acc">Acc</th>
-          <th data-field="chay_ads">Chạy ads</th>
-          <th data-field="trang_thai">Trạng thái</th>
-          <th data-field="ngay_dau_ban">Orders đầu</th>
-          <th data-field="da_ban">Đã bán</th>
-          <th data-field="don_7_ngay">7 ngày</th>
-          <th data-field="tacos">TACoS</th>
-          <th data-field="nhom">Nhóm</th>
-          <th data-field="khop_1">Khớp nhất (2025)</th>
-          <th data-field="do_lech">Độ lệch</th>
-          <th data-field="du_bao_units">Dự báo còn lại</th>
-          <th data-field="du_bao_thap">Thấp</th>
-          <th data-field="du_bao_cao">Cao</th>
-          <th data-field="ca_mua">Cả mùa</th>
-        </tr></thead>
-        <tbody data-draw="td-bang"></tbody>
-      </table>
-    </div>
-    <p class="nb-sub" data-draw="td-note"></p>
+    <p class="nb-sub">Bảng từng mẫu nằm ở cuối mục Phân loại bên dưới (đã gộp làm một).</p>
   </section>
 
   <section class="nb-section" id="hanh-trinh-du-bao">
@@ -507,12 +473,12 @@ td.sua-duoc { cursor: text; }
     <div class="nb-controls">
       <label class="nb-field">Xem
         <select class="dash-select" id="ht-xem" aria-label="Xem hành trình dự báo của">
-          <option value="mau|Tất cả">Mẫu quản lý · cả 3 acc (orders)</option>
+          <option value="mau|Tất cả">Mẫu quản lý · tất cả account (orders)</option>
           <option value="mau|630PM">Mẫu quản lý · 630PM (orders)</option>
           <option value="mau|Shinavie">Mẫu quản lý · Shinavie (orders)</option>
           <option value="mau|Shinewis">Mẫu quản lý · Shinewis (orders)</option>
-          <option value="tyle|Tất cả|units">Theo tỷ lệ acc · cả 3 acc (orders)</option>
-          <option value="tyle|Tất cả|sales">Theo tỷ lệ acc · cả 3 acc (sale $)</option>
+          <option value="tyle|Tất cả|units">Theo tỷ lệ acc · tất cả account (orders)</option>
+          <option value="tyle|Tất cả|sales">Theo tỷ lệ acc · tất cả account (sale $)</option>
         </select>
       </label>
       <a class="nb-btn-sm" id="ht-csv" href="/api/du-bao/csv">Tải CSV theo từng mẫu</a>
@@ -605,25 +571,8 @@ td.sua-duoc { cursor: text; }
       <h3 class="nb-h3">Spend mỗi ngày</h3>
       <div class="nb-chart small" data-draw="c-khop-spend" data-source="xem_khop" id="bieu-do-khop-spend"></div>
     </div>
-    <div class="nb-table-wrap" id="bang-asin">
-      <table class="nb-table" data-source="bcg" data-row-key="acc,asin">
-        <thead><tr>
-          <th data-field="nhom">Nhóm</th>
-          <th data-field="asin">ASIN</th>
-          <th data-field="sku">SKU / tên</th>
-          <th data-field="units">Orders trong cửa sổ</th>
-          <th data-field="sales">Sale</th>
-          <th data-field="tang_tuong_doi">Tăng so với acc</th>
-          <th data-field="tacos">TACoS</th>
-          <th data-field="bien_lai">Biên lãi</th>
-          <th data-field="khop_1">Khớp nhất (2025)</th>
-          <th data-field="do_lech">Độ lệch</th>
-          <th data-field="du_bao_units">Dự báo orders còn lại</th>
-          <th data-field="du_bao_thap">Thấp</th>
-          <th data-field="du_bao_cao">Cao</th>
-        </tr></thead>
-        <tbody data-draw="bang"></tbody>
-      </table>
+    <div class="nb-table-wrap tall" id="bang-asin">
+      <table class="nb-table nb-bang-db"><thead data-draw="db-head"></thead><tbody data-draw="bang"></tbody></table>
     </div>
     <p class="nb-sub" data-draw="bang-note"></p>
   </section>
@@ -677,6 +626,14 @@ td.sua-duoc { cursor: text; }
     </details>
   </section>
   <section class="nb-section">
+    <h2>Account</h2>
+    <p class="nb-sub">Đang có: <b data-draw="dl-ds-acc">—</b>. Account mới được tự thêm khi nạp file Sellerboard tên dạng <code>TENACC_Dashboard_by_product_…</code> (riêng <code>Summary_Dashboard…</code> là 630PM). Cũng có thể thêm tay ở đây trước khi nạp số hoặc thêm mẫu.</p>
+    <form id="form-them-acc" class="nb-controls" data-cap="sale.upload" data-need="edit">
+      <label class="nb-field">Tên account <input name="ten" required class="nb-search" placeholder="VD: Lumenjar"></label>
+      <button type="submit" class="nb-btn">Thêm account</button>
+    </form>
+  </section>
+  <section class="nb-section">
     <h2>Danh sách mẫu quản lý</h2>
     <p class="nb-sub">Đang có <b data-draw="dl-so-mau">—</b> mẫu, <span data-draw="dl-anh">—</span>. Thông tin mẫu và ảnh nằm trên tool (Volume Railway): thêm ở đây; sửa Mã / Niche bằng cách bấm đúp vào ô, đổi ảnh bằng nút "Đổi ảnh" khi rê chuột vào ảnh, xoá bằng ô tích ở tab Đánh giá. Sheet PPC giờ chỉ còn dùng cho Ranking.</p>
     <div class="nb-controls">
@@ -706,6 +663,7 @@ td.sua-duoc { cursor: text; }
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="/shim.js"></script>
+<script src="/loc.js"></script>
 <script src="/app.js"></script>
 <script src="/danh_gia.js"></script>
 <datalist id="ds-nhom-tay"><option value="Ngôi sao"><option value="Bò sữa"><option value="Câu hỏi"><option value="Con chó"></datalist>

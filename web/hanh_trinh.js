@@ -1,7 +1,6 @@
 /* Hành trình dự báo: mỗi khi có thêm số ngày mới, chụp lại dự báo với tham số chuẩn và lưu trên tool,
    để cuối mùa đối chiếu dự báo từng lúc với số thực tế. */
 (() => {
-  const ACCS = ['630PM', 'Shinavie', 'Shinewis', 'Tất cả'];
   const dmy = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—');
   let khoaDaChup = null, dangChup = false;
 
@@ -22,7 +21,7 @@
     try {
       const chuan = CHUAN();
       const tong = { ty_le: {}, mau: {} };
-      for (const acc of ACCS) {
+      for (const acc of [...(dash.data('ds_acc').data || []), 'Tất cả']) {
         tong.ty_le[acc] = {};
         for (const do_do of ['units', 'sales']) {
           dash.tinhVoi({ ...chuan, acc, do_do }, () => {
