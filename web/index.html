@@ -266,19 +266,19 @@ td.sua-duoc { cursor: text; }
   <div class="nb-kpis" id="dg-the">
     <div class="nb-card" id="the-trang-1"><span class="nb-card-label">Mẫu ở trang 1 · cả 3 acc · check <span data-draw="tr1-ngay">—</span></span><span><span class="nb-big" data-draw="tr1-so">—</span> <span class="nb-card-note">mẫu ở trang 1</span></span><span class="nb-card-note"><span data-draw="tr1-chenh">—</span></span><ul class="tr1-acc" data-draw="tr1-acc"></ul><span class="nb-card-note"><span data-draw="tr1-check">—</span></span><span class="nb-card-note tr1-doi" data-draw="tr1-doi"></span></div>
     <div class="nb-card"><span class="nb-card-label">Tổng sale · <span data-draw="dg-khoang">—</span></span><span class="nb-big" data-draw="dg-sales">—</span><span class="nb-card-note"><span data-draw="dg-sales-ngay">—</span> · <span data-draw="dg-units">—</span></span></div>
-    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · Sale ads / tổng sale <span data-draw="dg-ads-pct">—</span></span></div>
-    <div class="nb-card"><span class="nb-card-label">CTR (click ÷ hiển thị)</span><span class="nb-big" data-draw="dg-ctr">—</span><span class="nb-card-note">CR ads (đơn ÷ click) <span data-draw="dg-cr-ads">—</span> · CR (đơn ÷ session) <span data-draw="dg-cr">—</span></span></div>
-    <div class="nb-card"><span class="nb-card-label">Lãi (NetProfit)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có đơn: <span data-draw="dg-co-ban">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · % Sale từ Ads (Sale PPC ÷ tổng sale) <span data-draw="dg-ads-pct">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">CTR (click ÷ hiển thị)</span><span class="nb-big" data-draw="dg-ctr">—</span><span class="nb-card-note">CR ads (orders ads ÷ click) <span data-draw="dg-cr-ads">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Lãi (NetProfit)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có orders: <span data-draw="dg-co-ban">—</span></span></div>
   </div>
 
   <section class="nb-section" id="dg-sale-ngay">
     <h2>Sale và spend hằng ngày</h2>
-    <ul class="nb-legend"><li><span class="nb-sw" data-c="0"></span>Doanh thu</li><li><span class="nb-sw line" data-c="1"></span>Ads spend</li><li>Nền xám: khoảng đang đánh giá</li></ul>
+    <ul class="nb-legend"><li><span class="nb-sw" data-c="0"></span>Sale ($)</li><li><span class="nb-sw line" data-c="1"></span>Ads spend</li><li>Nền xám: khoảng đang đánh giá</li></ul>
     <div class="nb-chart" data-draw="c-dg-ngay" id="bieu-do-dg-ngay"></div>
     <details>
       <summary>Bảng số từng ngày</summary>
       <div class="nb-table-wrap">
-        <table class="nb-table"><thead><tr><th>Ngày</th><th>Doanh thu</th><th>Đơn</th><th>Ads spend</th><th>TACoS</th><th>Sale ads / tổng</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th><th>CR</th></tr></thead>
+        <table class="nb-table"><thead><tr><th>Ngày</th><th>Sale ($)</th><th>Orders</th><th>Ads spend</th><th>TACoS</th><th>% Sale từ Ads</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>
         <tbody data-draw="dg-bang-ngay"></tbody></table>
       </div>
     </details>
@@ -343,8 +343,8 @@ td.sua-duoc { cursor: text; }
     </label>
     <label class="nb-field">Đo bằng
       <select class="dash-select" id="f-do" aria-label="Đo bằng">
-        <option value="sales">Doanh thu ($)</option>
-        <option value="units">Số đơn (units)</option>
+        <option value="sales">Sale ($)</option>
+        <option value="units">Orders (số lượng)</option>
       </select>
     </label>
     <label class="nb-field">Cửa sổ so sánh
@@ -365,7 +365,7 @@ td.sua-duoc { cursor: text; }
     <div class="nb-card">
       <span class="nb-card-label">Ads spend mùa này</span>
       <span class="nb-big" data-draw="tk-ads" data-source="tong_ket" data-field="ads" data-row="0">—</span>
-      <span class="nb-card-note">TACoS (ads ÷ doanh thu): <span data-draw="tk-tacos" data-source="tong_ket" data-field="tacos" data-row="0">—</span></span>
+      <span class="nb-card-note">TACoS (ads ÷ sale): <span data-draw="tk-tacos" data-source="tong_ket" data-field="tacos" data-row="0">—</span></span>
     </div>
     <div class="nb-card">
       <span class="nb-card-label">Dự báo còn bán (đến <span data-draw="tk-het" data-source="tong_ket" data-field="het" data-row="0">—</span>)</span>
@@ -399,17 +399,17 @@ td.sua-duoc { cursor: text; }
 
   <section class="nb-section" id="mau-quan-ly">
     <h2>Mẫu bạn quản lý: theo dõi và dự báo từ tập mẫu ornament 2025</h2>
-    <p class="nb-sub">Danh sách lấy từ Sheet1 của sheet PPC-10K3D BSV-BOH. Các mẫu này đều mới, 2025 không có, nên mỗi mẫu được dự báo bằng các mẫu ornament 2025 có đường đơn và spend gần nhất. Tổng ở đây là cộng từ từng mẫu, nên không bị lệch khi số mẫu năm nay khác năm trước; mẫu chưa bán thì chưa có dự báo.</p>
+    <p class="nb-sub">Danh sách lấy từ Sheet1 của sheet PPC-10K3D BSV-BOH. Các mẫu này đều mới, 2025 không có, nên mỗi mẫu được dự báo bằng các mẫu ornament 2025 có đường orders và spend gần nhất. Tổng ở đây là cộng từ từng mẫu, nên không bị lệch khi số mẫu năm nay khác năm trước; mẫu chưa bán thì chưa có dự báo.</p>
     <p class="nb-lead" data-read lang="vi">
       <b data-draw="td-so-ma" data-source="theo_doi_tong" data-field="so_ma" data-row="0">—</b> mẫu: <span data-draw="td-dang-ban" data-source="theo_doi_tong" data-field="dang_ban" data-row="0">—</span> đang bán, <span data-draw="td-chua-ban" data-source="theo_doi_tong" data-field="chua_ban" data-row="0">—</span> chưa bán, <span data-draw="td-chua-co-so" data-source="theo_doi_tong" data-field="chua_co_so" data-row="0">—</span> chưa có số trong Sellerboard (ornament).
-      Đã bán <b data-draw="td-da-ban" data-source="theo_doi_tong" data-field="da_ban" data-row="0">—</b> đơn từ 01/11, <span data-draw="td-7" data-source="theo_doi_tong" data-field="don_7_ngay" data-row="0">—</span> đơn trong 7 ngày gần nhất.
-      Dự báo còn bán <b data-draw="td-du-bao" data-source="theo_doi_tong" data-field="du_bao" data-row="0">—</b> đơn (cộng mức thấp <span data-draw="td-thap" data-source="theo_doi_tong" data-field="du_bao_thap" data-row="0">—</span>, cộng mức cao <span data-draw="td-cao" data-source="theo_doi_tong" data-field="du_bao_cao" data-row="0">—</span>), cả mùa khoảng <b data-draw="td-ca-mua" data-source="theo_doi_tong" data-field="ca_mua" data-row="0">—</b> đơn. <span data-draw="td-lech" data-source="theo_doi_tong" data-field="lech_cao" data-row="0">—</span> mẫu có độ lệch trên 1, dự báo kém tin cậy.
+      Đã bán <b data-draw="td-da-ban" data-source="theo_doi_tong" data-field="da_ban" data-row="0">—</b> orders từ 01/11, <span data-draw="td-7" data-source="theo_doi_tong" data-field="don_7_ngay" data-row="0">—</span> orders trong 7 ngày gần nhất.
+      Dự báo còn bán <b data-draw="td-du-bao" data-source="theo_doi_tong" data-field="du_bao" data-row="0">—</b> orders (cộng mức thấp <span data-draw="td-thap" data-source="theo_doi_tong" data-field="du_bao_thap" data-row="0">—</span>, cộng mức cao <span data-draw="td-cao" data-source="theo_doi_tong" data-field="du_bao_cao" data-row="0">—</span>), cả mùa khoảng <b data-draw="td-ca-mua" data-source="theo_doi_tong" data-field="ca_mua" data-row="0">—</b> orders. <span data-draw="td-lech" data-source="theo_doi_tong" data-field="lech_cao" data-row="0">—</span> mẫu có độ lệch trên 1, dự báo kém tin cậy.
     </p>
     <ul class="nb-legend">
-      <li><span class="nb-sw" data-c="0"></span>Đơn thực tế các mẫu quản lý</li>
+      <li><span class="nb-sw" data-c="0"></span>Orders thực tế các mẫu quản lý</li>
       <li><span class="nb-sw dash" data-c="0t"></span>Dự báo cộng từ từng mẫu</li>
     </ul>
-    <h3 class="nb-h3">Đơn mỗi ngày</h3>
+    <h3 class="nb-h3">Orders mỗi ngày</h3>
     <div class="nb-chart" data-draw="c-td-ngay" data-source="theo_doi_ngay" id="bieu-do-quan-ly-ngay"></div>
     <h3 class="nb-h3">Cộng dồn từ 01/11</h3>
     <div class="nb-chart small" data-draw="c-td-lk" data-source="theo_doi_ngay" id="bieu-do-quan-ly-luy-ke"></div>
@@ -435,7 +435,7 @@ td.sua-duoc { cursor: text; }
           <th data-field="acc">Acc</th>
           <th data-field="chay_ads">Chạy ads</th>
           <th data-field="trang_thai">Trạng thái</th>
-          <th data-field="ngay_dau_ban">Đơn đầu</th>
+          <th data-field="ngay_dau_ban">Orders đầu</th>
           <th data-field="da_ban">Đã bán</th>
           <th data-field="don_7_ngay">7 ngày</th>
           <th data-field="tacos">TACoS</th>
@@ -463,13 +463,13 @@ td.sua-duoc { cursor: text; }
     </ul>
     <div class="nb-chart" data-draw="c-ads" data-source="chuoi_ngay" id="bieu-do-ads"></div>
     <h2>TACoS theo ngày</h2>
-    <p class="nb-sub">TACoS = ads spend ÷ tổng doanh thu (cả organic). Đường thấp dần khi organic kéo được sale.</p>
+    <p class="nb-sub">TACoS = ads spend ÷ tổng sale (cả organic). Đường thấp dần khi organic kéo được sale.</p>
     <div class="nb-chart small" data-draw="c-tacos" data-source="chuoi_ngay" id="bieu-do-tacos"></div>
   </section>
 
   <section class="nb-section" id="phan-loai">
     <h2>Phân loại sản phẩm: Ngôi sao, Bò sữa, Câu hỏi, Con chó</h2>
-    <p class="nb-sub">Xét trong cửa sổ đang chọn. Quy mô lớn = nằm trong nhóm ASIN đầu bảng theo doanh thu. Đang tăng = tốc độ tăng đơn so với cửa sổ trước cao hơn tốc độ tăng chung của acc (nhân với ngưỡng). Lãi ổn = TACoS không vượt trần và biên lãi không dưới sàn (biên lãi bỏ ngày 01 mỗi tháng vì Sellerboard dồn phí tháng vào ngày đó). Các ngưỡng chưa chốt, chỉnh ở đây:</p>
+    <p class="nb-sub">Xét trong cửa sổ đang chọn. Quy mô lớn = nằm trong nhóm ASIN đầu bảng theo sale. Đang tăng = tốc độ tăng orders so với cửa sổ trước cao hơn tốc độ tăng chung của acc (nhân với ngưỡng). Lãi ổn = TACoS không vượt trần và biên lãi không dưới sàn (biên lãi bỏ ngày 01 mỗi tháng vì Sellerboard dồn phí tháng vào ngày đó). Các ngưỡng chưa chốt, chỉnh ở đây:</p>
     <div class="nb-controls" id="nguong">
       <label class="nb-field" for="f-top">Quy mô lớn: top % ASIN
         <input id="f-top" type="number" min="1" max="100" step="1">
@@ -483,7 +483,7 @@ td.sua-duoc { cursor: text; }
       <label class="nb-field" for="f-margin">Biên lãi tối thiểu (%)
         <input id="f-margin" type="number" min="-100" max="100" step="1">
       </label>
-      <label class="nb-field" for="f-umin">Đơn tối thiểu để xét
+      <label class="nb-field" for="f-umin">Orders tối thiểu để xét
         <input id="f-umin" type="number" min="1" max="1000" step="1">
       </label>
     </div>
@@ -491,30 +491,30 @@ td.sua-duoc { cursor: text; }
       <button type="button" class="nb-group" data-nhom="Ngôi sao">
         <span class="nb-group-name">Ngôi sao</span>
         <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Ngôi sao">—</span> ASIN</span>
-        <span class="nb-group-note">Lớn, đang tăng, lãi ổn. Đi thêm hàng, giữ hoặc tăng ads. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Ngôi sao">—</span> đơn.</span>
+        <span class="nb-group-note">Lớn, đang tăng, lãi ổn. Đi thêm hàng, giữ hoặc tăng ads. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Ngôi sao">—</span> orders.</span>
       </button>
       <button type="button" class="nb-group" data-nhom="Bò sữa">
         <span class="nb-group-name">Bò sữa</span>
         <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Bò sữa">—</span> ASIN</span>
-        <span class="nb-group-note">Lớn, không tăng nhanh hơn acc, lãi ổn. Không đi thêm, giữ ads vừa đủ, lấy lãi. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Bò sữa">—</span> đơn.</span>
+        <span class="nb-group-note">Lớn, không tăng nhanh hơn acc, lãi ổn. Không đi thêm, giữ ads vừa đủ, lấy lãi. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Bò sữa">—</span> orders.</span>
       </button>
       <button type="button" class="nb-group" data-nhom="Câu hỏi">
         <span class="nb-group-name">Câu hỏi</span>
         <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Câu hỏi">—</span> ASIN</span>
-        <span class="nb-group-note">Nhỏ mà đang tăng, hoặc lớn mà lãi chưa ổn. Theo dõi thêm, tồn mỏng. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Câu hỏi">—</span> đơn.</span>
+        <span class="nb-group-note">Nhỏ mà đang tăng, hoặc lớn mà lãi chưa ổn. Theo dõi thêm, tồn mỏng. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Câu hỏi">—</span> orders.</span>
       </button>
       <button type="button" class="nb-group" data-nhom="Con chó">
         <span class="nb-group-name">Con chó</span>
         <span class="nb-group-num"><span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Con chó">—</span> ASIN</span>
-        <span class="nb-group-note">Nhỏ và không tăng. Cắt ads, không đi hàng, xả. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Con chó">—</span> đơn.</span>
+        <span class="nb-group-note">Nhỏ và không tăng. Cắt ads, không đi hàng, xả. Dự báo còn bán <span data-draw="dem-db" data-source="bcg_dem" data-field="du_bao_units" data-where="nhom=Con chó">—</span> orders.</span>
       </button>
     </div>
-    <p class="nb-sub">Bấm một nhóm để lọc ma trận và bảng; bấm lại để bỏ lọc. ASIN có ít đơn hơn ngưỡng không được xếp nhóm: <span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Chưa đủ số">—</span> ASIN.</p>
+    <p class="nb-sub">Bấm một nhóm để lọc ma trận và bảng; bấm lại để bỏ lọc. ASIN có ít orders hơn ngưỡng không được xếp nhóm: <span data-draw="dem" data-source="bcg_dem" data-field="so_asin" data-where="nhom=Chưa đủ số">—</span> ASIN.</p>
     <div class="nb-chart tall" data-draw="c-bcg" data-source="bcg" id="ma-tran-bcg"></div>
-    <p class="nb-sub">Trục ngang: tỷ trọng doanh thu trong cửa sổ (thang log). Trục dọc: tốc độ tăng đơn so với tốc độ chung của acc (1× = bằng acc; ASIN mới có đơn nằm sát trên cùng). Chấm to = ads spend lớn. Đường kẻ đứt là ngưỡng đang chọn.</p>
+    <p class="nb-sub">Trục ngang: tỷ trọng sale trong cửa sổ (thang log). Trục dọc: tốc độ tăng orders so với tốc độ chung của acc (1× = bằng acc; ASIN mới có orders nằm sát trên cùng). Chấm to = ads spend lớn. Đường kẻ đứt là ngưỡng đang chọn.</p>
     <div class="nb-section" id="khop-duong">
       <h2>Mẫu năm nay đang đi theo đường của mẫu nào năm ngoái</h2>
-      <p class="nb-sub">Mẫu đang xem (đường đậm) đặt cạnh 3 mẫu ornament 2025 có đường đơn và spend gần nhất trong các ngày khớp (vùng nền). Chính ASIN đó năm trước không được dùng. Sau ngày cuối có số, đường đứt là dự báo trung bình của cả nhóm mẫu khớp. Bấm một dòng trong bảng bên dưới để đổi mẫu. Cột Độ lệch trong bảng: dưới 0,5 là bám sát; trên 1 (tô đỏ) là không có mẫu 2025 nào giống, dự báo của mẫu đó kém tin cậy.</p>
+      <p class="nb-sub">Mẫu đang xem (đường đậm) đặt cạnh 3 mẫu ornament 2025 có đường orders và spend gần nhất trong các ngày khớp (vùng nền). Chính ASIN đó năm trước không được dùng. Sau ngày cuối có số, đường đứt là dự báo trung bình của cả nhóm mẫu khớp. Bấm một dòng trong bảng bên dưới để đổi mẫu. Cột Độ lệch trong bảng: dưới 0,5 là bám sát; trên 1 (tô đỏ) là không có mẫu 2025 nào giống, dự báo của mẫu đó kém tin cậy.</p>
       <div class="nb-controls" id="nguong-khop">
         <label class="nb-field">Số ngày khớp
           <select class="dash-select" id="f-so-ngay-khop" aria-label="Số ngày khớp">
@@ -528,7 +528,7 @@ td.sua-duoc { cursor: text; }
         </label>
       </div>
       <ul class="nb-legend" data-draw="khop-legend" data-source="xem_khop"></ul>
-      <h3 class="nb-h3">Đơn mỗi ngày</h3>
+      <h3 class="nb-h3">Orders mỗi ngày</h3>
       <div class="nb-chart" data-draw="c-khop-don" data-source="xem_khop" id="bieu-do-khop-don"></div>
       <h3 class="nb-h3">Spend mỗi ngày</h3>
       <div class="nb-chart small" data-draw="c-khop-spend" data-source="xem_khop" id="bieu-do-khop-spend"></div>
@@ -539,14 +539,14 @@ td.sua-duoc { cursor: text; }
           <th data-field="nhom">Nhóm</th>
           <th data-field="asin">ASIN</th>
           <th data-field="sku">SKU / tên</th>
-          <th data-field="units">Đơn trong cửa sổ</th>
-          <th data-field="sales">Doanh thu</th>
+          <th data-field="units">Orders trong cửa sổ</th>
+          <th data-field="sales">Sale</th>
           <th data-field="tang_tuong_doi">Tăng so với acc</th>
           <th data-field="tacos">TACoS</th>
           <th data-field="bien_lai">Biên lãi</th>
           <th data-field="khop_1">Khớp nhất (2025)</th>
           <th data-field="do_lech">Độ lệch</th>
-          <th data-field="du_bao_units">Dự báo đơn còn lại</th>
+          <th data-field="du_bao_units">Dự báo orders còn lại</th>
           <th data-field="du_bao_thap">Thấp</th>
           <th data-field="du_bao_cao">Cao</th>
         </tr></thead>
@@ -563,7 +563,7 @@ td.sua-duoc { cursor: text; }
       <li><b>Khớp ngày:</b> ngày 2025 cộng 364 ngày, để thứ Hai khớp thứ Hai và các ngày sale lớn trùng nhau.</li>
       <li><b>Dự báo:</b> tỷ lệ = tổng năm nay ÷ tổng năm trước trong cửa sổ gần nhất. Dự báo mỗi ngày tới = số năm trước của ngày đó × tỷ lệ. Mức thấp và cao lấy tỷ lệ nhỏ nhất và lớn nhất của các cửa sổ kết thúc trong 7 ngày gần nhất. Acc không có số 2025 dùng hình dạng mùa của 630PM 2025.</li>
       <li><b>Chỉ mẫu ornament:</b> giữ ASIN có Name chứa “ornament” (không phân biệt hoa thường), ở cả hai năm, và luôn giữ các mẫu trong danh sách quản lý (ví dụ BSV683 tên “35th Anniversary Wedding Gifts…”).</li>
-      <li><b>Dự báo theo mẫu (khớp đường):</b> mẫu năm trước không đại diện cho chính nó năm nay, nên mỗi mẫu 2026 được so với mọi mẫu ornament 2025 <i>khác</i> (bỏ chính ASIN đó). Độ lệch = trung bình bình phương chênh lệch log(1+đơn) và log(1+spend) từng ngày trong các ngày khớp gần nhất, cùng thứ. Lấy các mẫu lệch ít nhất; dự báo của từng mẫu khớp = đơn phần mùa còn lại của nó × hệ số quy mô ((đơn mẫu này + 3) ÷ (đơn mẫu khớp + 3) trong các ngày khớp, giới hạn ×0,25–×4); mức cơ sở = trung vị, thấp/cao = phân vị 20%/80%. Đường dự báo theo ngày lấy hình dạng trung bình các mẫu khớp, co giãn cho tổng bằng mức cơ sở.</li>
+      <li><b>Dự báo theo mẫu (khớp đường):</b> mẫu năm trước không đại diện cho chính nó năm nay, nên mỗi mẫu 2026 được so với mọi mẫu ornament 2025 <i>khác</i> (bỏ chính ASIN đó). Độ lệch = trung bình bình phương chênh lệch log(1+orders) và log(1+spend) từng ngày trong các ngày khớp gần nhất, cùng thứ. Lấy các mẫu lệch ít nhất; dự báo của từng mẫu khớp = orders phần mùa còn lại của nó × hệ số quy mô ((orders mẫu này + 3) ÷ (orders mẫu khớp + 3) trong các ngày khớp, giới hạn ×0,25–×4); mức cơ sở = trung vị, thấp/cao = phân vị 20%/80%. Đường dự báo theo ngày lấy hình dạng trung bình các mẫu khớp, co giãn cho tổng bằng mức cơ sở.</li>
       <li><b>Mẫu quản lý:</b> danh sách ở Sheet1 sheet PPC-10K3D BSV-BOH (cột Mã nội bộ, Acc, ASIN, Niche, Chạy ads). Tổng của mục này = cộng dự báo của từng mẫu; cộng các mức thấp (phân vị 20%) của từng mẫu cho ra một mức thấp thận trọng hơn phân vị 20% của tổng.</li>
       <li><b>Chưa có:</b> tồn kho, nên trang chưa tính số hàng cần đi. Số cần đi = dự báo bán từ ngày hàng về − tồn lúc đó, sẽ thêm khi có file tồn.</li>
       <li><b>Lợi nhuận:</b> NetProfit của Sellerboard; ngày 01 mỗi tháng gánh phí cả tháng nên bị bỏ khi tính biên lãi theo ASIN.</li>

@@ -19,14 +19,14 @@
   const COT = [
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nhom', 'Nhóm', 'nhom', true],
-    ['sales', 'Doanh thu', 'usd', true], ['units', 'Đơn', 'n', true], ['don_ngay', 'Đơn/ngày', 'n1', true],
-    ['NGAY_DON', 'Đơn mỗi ngày', 'nhom-ngay', false],
+    ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
+    ['NGAY_DON', 'Orders mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd', true],
     ['NGAY_ADS', 'Ads mỗi ngày', 'nhom-ngay', false],
-    ['ads_sale_pct', 'Sale ads / tổng', 'p', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR ads', 'p', true],
-    ['cr', 'CR (đơn/session)', 'p', true], ['loi_nhuan', 'Lãi', 'usd', true],
+    ['ads_sale_pct', '% Sale từ Ads', 'p', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR ads (orders ÷ click)', 'p', true],
+    ['loi_nhuan', 'Lãi', 'usd', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['rank_tot', 'Rank tốt nhất từ trước', 'rank2', true], ['nhom_rank', 'Nhóm rank', 's', true],
-    ['du_bao_units', 'Dự báo đơn còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
+    ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
 
@@ -377,7 +377,7 @@
     const w = Math.max(48, vals.length * 6), h = 22, mx = Math.max(tien ? 0.01 : 1, ...vals);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', (tien ? 'Ads mỗi ngày: ' : 'Đơn mỗi ngày: ') + vals.map((v) => (tien ? v.toFixed(2) : v)).join(', '));
+    svg.setAttribute('aria-label', (tien ? 'Ads mỗi ngày: ' : 'Orders mỗi ngày: ') + vals.map((v) => (tien ? v.toFixed(2) : v)).join(', '));
     vals.forEach((v, i) => { const r = document.createElementNS(svg.namespaceURI, 'rect'); const bh = Math.max(v ? 2 : 1, (v / mx) * (h - 2)); r.setAttribute('x', i * (w / vals.length) + 0.5); r.setAttribute('width', Math.max(1, w / vals.length - 1)); r.setAttribute('y', h - bh); r.setAttribute('height', bh); r.style.fill = v ? (tien ? NB.C(1) : NB.C(0)) : 'var(--color-border-line)'; svg.append(r); });
     return svg;
   }

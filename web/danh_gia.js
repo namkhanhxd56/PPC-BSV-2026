@@ -138,7 +138,7 @@ dash.calc('dg_tong', {
 
 dash.calc('dg_muc_tieu', {
   title: 'Tiến độ mục tiêu rev cá nhân',
-  description: 'Rev các mẫu quản lý (mọi acc) từ ngày bắt đầu mục tiêu; dự kiến = đã đạt + dự báo đơn còn lại × giá bán trung bình từng mẫu.',
+  description: 'Rev các mẫu quản lý (mọi acc) từ ngày bắt đầu mục tiêu; dự kiến = đã đạt + dự báo orders còn lại × giá bán trung bình từng mẫu.',
   inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'cai_dat', 'mo_hinh'],
   fn: (mau_quan_ly, asin_ngay, khop, cai_dat, mo_hinh) => {
     const muc = Number(cai_dat.muc_tieu_rev || 0) || null;
@@ -213,13 +213,12 @@ dash.calc('dg_trang1', {
   put('dg-khoang', T, (r) => `${dmy(r.tu)} → ${dmy(r.den)} (${r.so_ngay} ngày)`);
   put('dg-sales', T, (r) => NB.fUSD(r.sales));
   put('dg-sales-ngay', T, (r) => NB.fUSD(r.sales_ngay) + '/ngày');
-  put('dg-units', T, (r) => NB.fN(r.units) + ' đơn · ' + d3.format(',.1f')(r.don_ngay) + '/ngày');
+  put('dg-units', T, (r) => NB.fN(r.units) + ' orders · ' + d3.format(',.1f')(r.don_ngay) + ' orders/ngày');
   put('dg-ads', T, (r) => NB.fUSD(r.ads));
   put('dg-tacos', T, (r) => NB.fP(r.tacos));
   put('dg-ads-pct', T, (r) => NB.fP(r.ads_sale_pct));
   put('dg-ctr', T, (r) => (r.co_ads ? d3.format('.2%')(r.ctr ?? 0) : 'chưa có file ads'));
   put('dg-cr-ads', T, (r) => (r.co_ads ? NB.fP(r.cr_ads) : 'chưa có file ads'));
-  put('dg-cr', T, (r) => NB.fP(r.cr));
   put('dg-lai', T, (r) => NB.fUSD(r.loi_nhuan));
   put('dg-co-ban', T, (r) => `${NB.fN(r.co_ban)} / ${NB.fN(r.so_mau)}`);
   const TR = () => { const d = dash.data('dg_trang1'); return d.status === 'ok' && d.data?.[0] ? d.data[0] : null; };
@@ -278,7 +277,7 @@ dash.calc('dg_trang1', {
     if (d.status !== 'ok' || !d.data?.length) return NB.state(el, d, 'Chưa có số Sellerboard 2026 cho các mẫu quản lý.');
     const R = d.data.map((r) => ({ ...r, t: NB.parse(r.ngay) }));
     const yMax = d3.max(R, (r) => Math.max(r.sales, r.ads));
-    const c = NB.chart(el, { x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: (v) => '$' + d3.format('~s')(v), label: 'Doanh thu và ads spend mỗi ngày của các mẫu quản lý' });
+    const c = NB.chart(el, { x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: (v) => '$' + d3.format('~s')(v), label: 'Sale và ads spend mỗi ngày của các mẫu quản lý' });
     c.off = c.slot / 2;
     const W = R.filter((r) => r.trong_khoang);
     if (W.length) c.svg.insert('rect', ':first-child').attr('x', c.x(W[0].t)).attr('y', 8).attr('width', c.x(d3.utcDay.offset(W.at(-1).t, 1)) - c.x(W[0].t)).attr('height', c.H - 32).style('fill', 'var(--color-panel)');
@@ -286,8 +285,8 @@ dash.calc('dg_trang1', {
       .attr('y', (r) => c.y(r.sales)).attr('height', (r) => c.y(0) - c.y(r.sales)).style('fill', NB.C(0)).style('opacity', (r) => (r.trong_khoang ? 1 : 0.45));
     c.svg.append('path').datum(R).attr('d', d3.line().x((r) => c.x(r.t) + c.slot / 2).y((r) => c.y(r.ads))).style('fill', 'none').style('stroke', NB.C(1)).style('stroke-width', 2);
     NB.hover(el, c, R, (r) => [
-      [NB.fDL(r.t)], ['Doanh thu', NB.fUSD(r.sales), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Đơn', NB.fN(r.units)],
-      ['TACoS', NB.fP(r.tacos)], ['Sale ads / tổng', NB.fP(r.ads_sale_pct)],
+      [NB.fDL(r.t)], ['Sale', NB.fUSD(r.sales), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Orders', NB.fN(r.units)],
+      ['TACoS', NB.fP(r.tacos)], ['% Sale từ Ads', NB.fP(r.ads_sale_pct)],
       r.ctr != null ? ['CTR', d3.format('.2%')(r.ctr)] : ['CTR', 'chưa có file ads'], r.cr_ads != null ? ['CR ads', NB.fP(r.cr_ads)] : null,
     ]);
   });
@@ -302,7 +301,7 @@ dash.calc('dg_trang1', {
       if (r.trong_khoang) tr.className = 'nb-sel';
       const td = (t) => { const c = document.createElement('td'); c.textContent = t; tr.append(c); };
       td(NB.fDL(NB.parse(r.ngay))); td(NB.fUSD(r.sales)); td(NB.fN(r.units)); td(NB.fUSD(r.ads)); td(NB.fP(r.tacos)); td(NB.fP(r.ads_sale_pct));
-      td(r.co_ads ? NB.fN(r.impressions) : '—'); td(r.co_ads ? NB.fN(r.clicks) : '—'); td(r.ctr != null ? d3.format('.2%')(r.ctr) : '—'); td(r.cr_ads != null ? NB.fP(r.cr_ads) : '—'); td(NB.fP(r.cr));
+      td(r.co_ads ? NB.fN(r.impressions) : '—'); td(r.co_ads ? NB.fN(r.clicks) : '—'); td(r.ctr != null ? d3.format('.2%')(r.ctr) : '—'); td(r.cr_ads != null ? NB.fP(r.cr_ads) : '—');
       tb.append(tr);
     }
   });

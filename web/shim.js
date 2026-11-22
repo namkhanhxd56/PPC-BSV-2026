@@ -25,13 +25,17 @@ window.dash = (() => {
     }
     return { status: 'ok', data: cache[id] };
   }
-  let hen = 0;
+  let hen = 0, henT = 0;
+  /* Vẽ ở khung hình kế tiếp; tab nền / khung bị ẩn không chạy requestAnimationFrame nên có setTimeout dự phòng. */
   function veLai() {
-    cancelAnimationFrame(hen);
-    hen = requestAnimationFrame(() => {
+    cancelAnimationFrame(hen); clearTimeout(henT);
+    const ve = () => {
+      cancelAnimationFrame(hen); clearTimeout(henT);
       for (const f of onDatas) try { f(); } catch (e) { console.error(e); }
       for (const name of draws.keys()) chay(name);
-    });
+    };
+    hen = requestAnimationFrame(ve);
+    henT = setTimeout(ve, 80);
   }
   function chay(name) {
     const fn = draws.get(name);

@@ -85,7 +85,7 @@ dash.calc('du_bao', {
 
 dash.calc('chuoi_ngay', {
   title: 'Ads spend và TACoS theo ngày',
-  description: 'Spend tách SP/SD/SB, doanh thu và TACoS năm nay; spend và TACoS năm trước cùng thứ (acc có số 2025).',
+  description: 'Spend tách SP/SD/SB, sale và TACoS năm nay; spend và TACoS năm trước cùng thứ (acc có số 2025).',
   inputs: ['ngay'],
   fn: (ngay) => {
     const acc = dash.params().acc ?? '630PM';
@@ -143,7 +143,7 @@ dash.calc('tong_ket', {
 
 dash.calc('khop', {
   title: 'Khớp đường mẫu 2026 với mẫu 2025',
-  description: 'Mỗi mẫu năm nay so với mọi mẫu năm trước khác (bỏ chính ASIN đó) theo đơn và spend mỗi ngày trong các ngày gần nhất; dự báo = các đường khớp nhất đi tiếp phần mùa còn lại.',
+  description: 'Mỗi mẫu năm nay so với mọi mẫu năm trước khác (bỏ chính ASIN đó) theo orders và spend mỗi ngày trong các ngày gần nhất; dự báo = các đường khớp nhất đi tiếp phần mùa còn lại.',
   inputs: ['asin_ngay', 'mo_hinh'],
   fn: (asin_ngay, mo_hinh) => {
     const p = dash.params();
@@ -208,7 +208,7 @@ dash.calc('khop', {
 
 dash.calc('xem_khop', {
   title: 'Mẫu đang xem và 3 mẫu 2025 khớp nhất',
-  description: 'Đơn và spend theo ngày của mẫu đang chọn, ba mẫu năm trước khớp nhất, và dự báo trung bình của cả nhóm mẫu khớp.',
+  description: 'Orders và spend theo ngày của mẫu đang chọn, ba mẫu năm trước khớp nhất, và dự báo trung bình của cả nhóm mẫu khớp.',
   inputs: ['asin_ngay', 'khop', 'mo_hinh'],
   fn: (asin_ngay, khop, mo_hinh) => {
     const p = dash.params();
@@ -248,7 +248,7 @@ dash.calc('xem_khop', {
 
 dash.calc('theo_doi', {
   title: 'Mẫu đang quản lý',
-  description: 'Mỗi mẫu trong danh sách quản lý: đã bán từ 01/11, 7 ngày gần nhất, TACoS, nhóm BCG, mẫu 2025 khớp nhất và dự báo đơn còn lại theo khớp đường.',
+  description: 'Mỗi mẫu trong danh sách quản lý: đã bán từ 01/11, 7 ngày gần nhất, TACoS, nhóm BCG, mẫu 2025 khớp nhất và dự báo orders còn lại theo khớp đường.',
   inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg'],
   fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg) => {
     const acc = dash.params().acc ?? '630PM';
@@ -306,7 +306,7 @@ dash.calc('theo_doi_tong', {
 
 dash.calc('theo_doi_ngay', {
   title: 'Mẫu đang quản lý theo ngày',
-  description: 'Đơn thực tế mỗi ngày của các mẫu quản lý; dự báo = cộng từng mẫu, mỗi mẫu theo hình dạng trung bình các mẫu 2025 khớp, co giãn cho tổng bằng mức cơ sở (trung vị) của mẫu đó.',
+  description: 'Orders thực tế mỗi ngày của các mẫu quản lý; dự báo = cộng từng mẫu, mỗi mẫu theo hình dạng trung bình các mẫu 2025 khớp, co giãn cho tổng bằng mức cơ sở (trung vị) của mẫu đó.',
   inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh'],
   fn: (mau_quan_ly, asin_ngay, khop, mo_hinh) => {
     const acc = dash.params().acc ?? '630PM';
@@ -347,7 +347,7 @@ dash.calc('theo_doi_ngay', {
 
 dash.calc('bcg', {
   title: 'Phân loại ASIN (Ngôi sao / Bò sữa / Câu hỏi / Con chó)',
-  description: 'Theo cửa sổ và các ngưỡng đang chọn; dự báo đơn còn lại lấy từ các mẫu 2025 khớp đường nhất (không dùng chính ASIN đó năm trước).',
+  description: 'Theo cửa sổ và các ngưỡng đang chọn; dự báo orders còn lại lấy từ các mẫu 2025 khớp đường nhất (không dùng chính ASIN đó năm trước).',
   inputs: ['asin_ngay', 'san_pham', 'mo_hinh', 'khop'],
   fn: (asin_ngay, san_pham, mo_hinh, khop) => {
     const p = dash.params();
@@ -408,7 +408,7 @@ dash.calc('bcg', {
 
 dash.calc('bcg_dem', {
   title: 'Đếm theo nhóm',
-  description: 'Số ASIN, doanh thu, đơn trong cửa sổ và dự báo đơn còn lại theo từng nhóm.',
+  description: 'Số ASIN, sale, orders trong cửa sổ và dự báo orders còn lại theo từng nhóm.',
   inputs: ['bcg'],
   fn: (bcg) => ['Ngôi sao', 'Bò sữa', 'Câu hỏi', 'Con chó', 'Chưa đủ số'].map((nhom) => {
     const r = bcg.filter((o) => o.nhom === nhom);
@@ -537,7 +537,7 @@ const TK = () => { const d = dash.data('tong_ket'); return d.status === 'ok' && 
 const dateVN = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—');
 const put = (name, f) => dash.draw(name, (el) => { const r = TK(); el.textContent = r ? f(r) : '—'; });
 put('tk-acc', (r) => (r.acc === 'Tất cả' ? 'Cả 3 acc' : r.acc));
-put('tk-do', (r) => (r.do_do === 'units' ? 'đơn' : 'doanh thu'));
+put('tk-do', (r) => (r.do_do === 'units' ? 'orders' : 'sale'));
 put('tk-da-ban', (r) => NB.fM()(r.da_ban));
 put('tk-den', (r) => dateVN(r.den));
 put('tk-het', (r) => dateVN(r.het));
@@ -689,7 +689,7 @@ dash.draw('c-bcg', (el) => {
   el.classList.remove('dash-skeleton');
   el.replaceChildren();
   const W = Math.max(280, el.clientWidth || 600), H = 380;
-  const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Ma trận phân loại ASIN theo tỷ trọng doanh thu và tốc độ tăng');
+  const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Ma trận phân loại ASIN theo tỷ trọng sale và tốc độ tăng');
   const YMIN = 0.2, YMAX = 5;
   const yv = (r) => (r.moi ? YMAX : Math.max(YMIN, Math.min(YMAX, r.tang_tuong_doi ?? YMIN)));
   const y = d3.scaleLog().domain([YMIN, YMAX]).range([H - 30, 12]);
@@ -721,9 +721,9 @@ dash.draw('c-bcg', (el) => {
       [r.asin + (r.acc ? ' · ' + r.acc : '')],
       [r.ten ? r.ten.slice(0, 60) : r.sku],
       ['Nhóm', r.nhom, NHOM_MAU[r.nhom]()],
-      ['Doanh thu', NB.fUSD(r.sales)], ['Đơn (trước → nay)', NB.fN(r.units_truoc) + ' → ' + NB.fN(r.units)],
-      ['Tăng so với acc', r.moi ? 'mới có đơn' : NB.fX(r.tang_tuong_doi)], ['TACoS', NB.fP(r.tacos)], ['Biên lãi', NB.fP(r.bien_lai)],
-      ['Dự báo đơn còn lại', NB.fN(r.du_bao_units)],
+      ['Sale', NB.fUSD(r.sales)], ['Orders (trước → nay)', NB.fN(r.units_truoc) + ' → ' + NB.fN(r.units)],
+      ['Tăng so với acc', r.moi ? 'mới có orders' : NB.fX(r.tang_tuong_doi)], ['TACoS', NB.fP(r.tacos)], ['Biên lãi', NB.fP(r.bien_lai)],
+      ['Dự báo orders còn lại', NB.fN(r.du_bao_units)],
     ]);
   }).on('pointerleave', () => { T.hidden = true; });
 });
@@ -765,7 +765,7 @@ dash.draw('bang-note', (el) => {
   if (d.status !== 'ok') { el.textContent = ''; return; }
   const loc = dash.params().nhom ?? '';
   const n = (d.data || []).filter((r) => (loc ? r.nhom === loc : true)).length;
-  el.textContent = (n > 200 ? 'Hiện 200 / ' + NB.fN(n) + ' ASIN, xếp theo doanh thu. ' : NB.fN(n) + ' ASIN, xếp theo doanh thu. ') + (loc ? 'Đang lọc nhóm ' + loc + '.' : 'Tất cả nhóm.');
+  el.textContent = (n > 200 ? 'Hiện 200 / ' + NB.fN(n) + ' ASIN, xếp theo sale. ' : NB.fN(n) + ' ASIN, xếp theo sale. ') + (loc ? 'Đang lọc nhóm ' + loc + '.' : 'Tất cả nhóm.');
 });
 
 /* ---------- Khớp đường ---------- */
@@ -794,13 +794,13 @@ dash.draw('khop-legend', (el) => {
 });
 function veKhop(el, kind) {
   const d = dash.data('xem_khop');
-  if (d.status !== 'ok' || !d.data?.length) return NB.state(el, d, 'Chưa có mẫu nào có đơn trong các ngày khớp.');
+  if (d.status !== 'ok' || !d.data?.length) return NB.state(el, d, 'Chưa có mẫu nào có orders trong các ngày khớp.');
   const R = d.data.map((r) => ({ ...r, t: NB.parse(r.ngay) }));
   const nay = kind === 'don' ? 'don_nay' : 'spend_nay';
   const k = [1, 2, 3].map((i) => (kind === 'don' ? 'don_' : 'spend_') + i);
   const yMax = d3.max(R, (r) => Math.max(r[nay] ?? 0, ...k.map((f) => r[f] ?? 0), kind === 'don' ? r.du_bao ?? 0 : 0));
   const fmt = kind === 'don' ? NB.fN : NB.fUSD;
-  const c = NB.chart(el, { height: kind === 'don' ? 260 : 180, x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: kind === 'don' ? d3.format('~s') : (v) => '$' + d3.format('~s')(v), label: (kind === 'don' ? 'Đơn' : 'Spend') + ' mỗi ngày của mẫu đang xem so với 3 mẫu 2025 khớp nhất' });
+  const c = NB.chart(el, { height: kind === 'don' ? 260 : 180, x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: kind === 'don' ? d3.format('~s') : (v) => '$' + d3.format('~s')(v), label: (kind === 'don' ? 'Orders' : 'Spend') + ' mỗi ngày của mẫu đang xem so với 3 mẫu 2025 khớp nhất' });
   c.off = c.slot / 2;
   const cx = (r) => c.x(r.t) + c.slot / 2;
   const W = R.filter((r) => r.trong_cua_so);
@@ -847,7 +847,7 @@ function veTD(el, lk) {
   const R = d.data.map((r) => ({ ...r, t: NB.parse(r.ngay) }));
   const fa = lk ? 'lk_thuc' : 'thuc', fb = lk ? 'lk_du_bao' : 'du_bao';
   const yMax = d3.max(R, (r) => Math.max(r[fa] ?? 0, r[fb] ?? 0));
-  const c = NB.chart(el, { height: lk ? 180 : 240, x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: d3.format('~s'), label: lk ? 'Đơn cộng dồn của các mẫu quản lý, thực tế và dự báo' : 'Đơn mỗi ngày của các mẫu quản lý, thực tế và dự báo' });
+  const c = NB.chart(el, { height: lk ? 180 : 240, x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: d3.format('~s'), label: lk ? 'Orders cộng dồn của các mẫu quản lý, thực tế và dự báo' : 'Orders mỗi ngày của các mẫu quản lý, thực tế và dự báo' });
   c.off = c.slot / 2;
   const cx = (r) => c.x(r.t) + c.slot / 2;
   const col = NB.C(0);
