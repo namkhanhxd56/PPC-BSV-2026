@@ -30,7 +30,8 @@ const DG = (() => {
       const p = iMoi >= 0 ? k.pos[iMoi] : null;
       if (p != null && (!totMoi || p < totMoi.pos)) totMoi = { pos: p, kw: k.keyword, sv: k.sv, raw: k.raw[iMoi] };
     }
-    const nhom = (p) => (p == null ? 'Ngoài top 150' : p <= 15 ? 'Top 1–15' : p <= 30 ? 'Top 16–30' : p <= 48 ? 'Top 31–48' : p <= 96 ? 'Trang 2' : p <= 144 ? 'Trang 3' : 'Ngoài top 150');
+    /* Nhãn giống cột Nhóm rank của sheet PPC (Trang 3+ = ngoài top 150) */
+    const nhom = (p) => (p == null ? 'Trang 3+' : p <= 15 ? 'Top 1–15' : p <= 30 ? 'Top 16–30' : p <= 48 ? 'Top 31–48' : p <= 96 ? 'Trang 2' : p <= 144 ? 'Trang 3' : 'Trang 3+');
     const p1 = iMoi >= 0 ? b.kw.filter((k) => k.pos[iMoi] != null && k.pos[iMoi] <= 48).length : 0;
     return { co: true, ngay: iMoi >= 0 ? ngay[iMoi] : null, moi: totMoi, tot, nhom: iMoi >= 0 ? nhom(totMoi?.pos) : 'Chưa check', so_kw: b.kw.length, kw_trang1: p1 };
   }
@@ -92,7 +93,7 @@ dash.calc('dg_bang', {
         du_bao_units: kh?.du_bao_units ?? null, du_bao_thap: kh?.du_bao_thap ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
         du_bao_rev: kh?.du_bao_units != null && gia ? kh.du_bao_units * gia : null,
         di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, mua_ngay: o.mua_ngay, ads_rep: o.ads_rep, anh: o.anh || '', anh_v: o.anh_v || 0,
-        danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '',
+        danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '', nhom_tay: o.tay.nhom_tay ?? '',
       };
     });
   },
@@ -226,7 +227,13 @@ dash.calc('dg_trang1', {
   put('dg-cr-ads', T, (r) => (r.co_ads ? NB.fP(r.cr_ads) : 'chưa có file ads'));
   put('dg-lai', T, (r) => NB.fUSD(r.loi_nhuan));
   put('dg-co-ban', T, (r) => `${NB.fN(r.co_ban)} / ${NB.fN(r.so_mau)}`);
-  const TR = () => { const d = dash.data('dg_trang1'); return d.status === 'ok' && d.data?.[0] ? d.data[0] : null; };
+  const TR = () => {
+    const d = dash.data('dg_trang1');
+    if (d.status !== 'ok' || !d.data?.length) return null;
+    const acc = dash.params().acc ?? '630PM';
+    return acc === 'Tất cả' ? d.data[0] : d.data.find((r) => r.acc === acc) ?? d.data[0];
+  };
+  put('tr1-acc-ten', TR, (r) => (r.acc === 'Tổng 3 acc' ? 'cả 3 acc' : r.acc));
   put('tr1-so', TR, (r) => NB.fN(r.so));
   put('tr1-ngay', TR, (r) => dmy(r.ngay));
   dash.draw('tr1-acc', (el) => {
@@ -250,7 +257,7 @@ dash.calc('dg_trang1', {
     el.className = 'tr1-chenh';
     if (!r) { el.textContent = 'chưa đọc được tab Ranking'; return; }
     if (r.chenh == null) { el.textContent = 'chưa có ngày check trước để so'; return; }
-    el.textContent = 'So với ' + dmy(r.ngay_truoc) + ': ' + (r.chenh > 0 ? '▲ +' : r.chenh < 0 ? '▼ ' : '= ') + r.chenh + ` (${NB.fN(r.so_truoc)} → ${NB.fN(r.so)}; ${r.vao.length} vào, ${r.ra.length} rớt)`;
+    el.textContent = (r.chenh > 0 ? '▲ +' : r.chenh < 0 ? '▼ ' : '= ') + r.chenh + ' so với ' + dmy(r.ngay_truoc) + ` (${NB.fN(r.so_truoc)})`;
     el.classList.add(r.chenh > 0 ? 'tang' : r.chenh < 0 ? 'giam' : 'bang');
   });
   dash.draw('tr1-doi', (el) => {
@@ -268,6 +275,29 @@ dash.calc('dg_trang1', {
   put('mt-du-kien', MT, (r) => NB.fUSD(r.du_kien) + (r.du_kien_ty_le == null ? '' : ' (' + NB.fP(r.du_kien_ty_le) + ' mục tiêu)'));
   put('mt-can', MT, (r) => (r.can_moi_ngay == null ? '—' : NB.fUSD(r.can_moi_ngay) + '/ngày trong ' + r.con_ngay + ' ngày còn lại'));
   put('mt-khoang', MT, (r) => `${dmy(r.tu)}/${r.tu.slice(0, 4)} → ${dmy(r.den)}/${r.den.slice(0, 4)}`);
+  /* Hành trình mùa: 01/11 → 24/12 là ngày kết thúc làm việc */
+  const HT_TU = '2026-11-01', HT_DEN = '2026-12-24';
+  const homNayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+  dash.draw('hanh-trinh', (el) => {
+    const nay = homNayVN();
+    const tong = Math.round((Date.parse(HT_DEN) - Date.parse(HT_TU)) / 864e5) + 1;
+    const thu = Math.min(tong, Math.max(0, Math.round((Date.parse(nay) - Date.parse(HT_TU)) / 864e5) + 1));
+    const con = Math.max(0, Math.round((Date.parse(HT_DEN) - Date.parse(nay)) / 864e5));
+    el.replaceChildren();
+    const chu = document.createElement('div'); chu.className = 'ht-chu';
+    const b = document.createElement('b'); b.textContent = 'Hành trình 01/11 → 24/12';
+    const s = document.createElement('span');
+    s.textContent = nay > HT_DEN ? ' · đã kết thúc làm việc (24/12)' : ` · hôm nay ${dmy(nay)}, ngày ${thu}/${tong} · còn ${con} ngày đến 24/12 (kết thúc làm việc)`;
+    chu.append(b, s);
+    const thanh = document.createElement('div'); thanh.className = 'ht-thanh'; thanh.setAttribute('role', 'img'); thanh.setAttribute('aria-label', `Đã đi ${thu}/${tong} ngày của hành trình`);
+    const da = document.createElement('span'); da.className = 'ht-da'; da.style.width = (thu / tong) * 100 + '%';
+    thanh.append(da);
+    for (const [d, t, ten] of [['2026-11-27', 'BF', 'Black Friday'], ['2026-11-30', 'CM', 'Cyber Monday'], ['2026-12-24', '24/12', 'Kết thúc làm việc']]) {
+      const m = document.createElement('i'); m.className = 'ht-moc'; m.style.left = ((Math.round((Date.parse(d) - Date.parse(HT_TU)) / 864e5) + 0.5) / tong) * 100 + '%'; m.title = ten + ' ' + dmy(d); m.dataset.t = t; thanh.append(m);
+    }
+    el.append(chu, thanh);
+  });
+  setInterval(() => dash.draw('hanh-trinh'), 10 * 60 * 1000);
   dash.draw('mt-thanh', (el) => {
     const r = MT();
     el.replaceChildren();

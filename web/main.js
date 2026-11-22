@@ -85,6 +85,14 @@ function thongBao(t, loi) {
     if (d.status !== 'ok' || !d.data?.[0]) return;
     if (tu && document.activeElement !== tu) tu.value = d.data[0].tu;
     if (den && document.activeElement !== den) den.value = d.data[0].den;
+    /* Tô nút chọn nhanh đang khớp với khoảng ngày (Ngày mới nhất / 7 / 14 ngày / Cả mùa) */
+    const mh = dash.data('mo_hinh').data || [];
+    const cuoi = DG.khoang(mh).cuoi, t0 = d.data[0].tu, t1 = d.data[0].den;
+    const khop = { 1: t0 === cuoi, 7: t0 === DG.day(cuoi, -6), 14: t0 === DG.day(cuoi, -13), mua: t0 === '2026-11-01' };
+    for (const b of document.querySelectorAll('[data-nhanh]')) {
+      const on = t1 === cuoi && !!khop[b.dataset.nhanh];
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    }
   });
 })();
 

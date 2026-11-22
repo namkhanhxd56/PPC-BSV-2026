@@ -619,7 +619,7 @@ def them_mau(d: dict) -> dict:
     return {"acc": acc, "asin": asin}
 
 
-TRUONG_TAY = {"danh_gia", "ghi_chu_tay"}
+TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay"}
 
 
 def luu_danh_gia(d: dict, nguoi: str) -> None:

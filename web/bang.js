@@ -19,15 +19,39 @@
   const COT = [
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nhom', 'Nhóm', 'nhom', true],
+    ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
     ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd', true],
-    ['orders_ads_pct', 'Orders ads / Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR ads (orders ÷ click)', 'p', true],
+    ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
     ['loi_nhuan', 'Lãi', 'usd', true],
-    ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['rank_tot', 'Rank tốt nhất từ trước', 'rank2', true], ['nhom_rank', 'Nhóm rank', 's', true],
+    ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
     ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
-    ['danh_gia', 'Đánh giá', 'tay', true], ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
+    ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
+  const TEN_COT = Object.fromEntries(COT.map(([f, t]) => [f, t || (f === 'them' ? 'Nút đi hàng' : f === 'chon' ? 'Ô chọn' : f)]));
+
+  /* ---------- cấu hình cột: thứ tự, ẩn, cố định đến cột nào (lưu theo trình duyệt) ---------- */
+  const CFG = { thuTu: COT.map((c) => c[0]), an: new Set(), coDinh: 'ma' };
+  try {
+    const l = JSON.parse(localStorage.getItem('sale-orn-cot') || '{}');
+    if (Array.isArray(l.thuTu)) CFG.thuTu = [...l.thuTu.filter((f) => TEN_COT[f]), ...COT.map((c) => c[0]).filter((f) => !l.thuTu.includes(f))];
+    if (Array.isArray(l.an)) CFG.an = new Set(l.an.filter((f) => TEN_COT[f] && f !== 'chon'));
+    if (l.coDinh && TEN_COT[l.coDinh]) CFG.coDinh = l.coDinh;
+  } catch {}
+  const luuCot = () => { try { localStorage.setItem('sale-orn-cot', JSON.stringify({ thuTu: CFG.thuTu, an: [...CFG.an], coDinh: CFG.coDinh })); } catch {} };
+  /* Cột đang hiện theo thứ tự đã chọn; ô chọn luôn đứng đầu */
+  const cotHien = () => ['chon', ...CFG.thuTu.filter((f) => f !== 'chon')].filter((f) => !CFG.an.has(f)).map((f) => COT.find((c) => c[0] === f));
+  /* Các cột được cố định: từ đầu tới cột CFG.coDinh, dừng trước nhóm cột ngày */
+  function cotCoDinh() {
+    const out = [];
+    for (const [f, , kieu] of cotHien()) {
+      if (kieu === 'nhom-ngay') break;
+      out.push(f);
+      if (f === CFG.coDinh) return out;
+    }
+    return CFG.coDinh === 'chon' ? ['chon'] : out.length && !cotHien().some((c) => c[0] === CFG.coDinh) ? out.slice(0, 1) : out;
+  }
 
   /* ---------- lọc kiểu Excel ----------
      S.loc[f] = { vals: Set nhãn được giữ | null, dk: điều kiện số ">10", "10-20"… | '' } */
@@ -85,20 +109,20 @@
     const mo = () => S.moNgay;
     const coNgay = S.moNgay && ngay.length;
     const h1 = el('tr'), h2 = coNgay ? el('tr', 'nb-dong-ngay') : null;
-    for (const [f, t, kieu, loc] of COT) {
+    for (const [f, t, kieu, loc] of cotHien()) {
       const xuong = h2 ? 2 : 1;
       if (kieu === 'nhom-ngay') {
         const nut = el('button', 'nb-sap', (mo(f) ? '▾ ' : '▸ ') + t);
         nut.type = 'button'; nut.title = mo(f) ? 'Thu gọn các cột ngày' : 'Sổ ra từng ngày trong khoảng đang chọn';
         nut.addEventListener('click', () => { S.moNgay = !S.moNgay; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
-        const th = el('th', 'nb-ngay-dau'); th.append(nut);
+        const th = el('th', 'nb-ngay-dau k-' + f); th.append(nut); keoChuyen(th, f);
         if (mo(f)) { th.colSpan = ngay.length; for (const d of ngay) h2.append(el('th', 'nb-ngay', dmy(d))); } else th.rowSpan = xuong;
         h1.append(th);
         continue;
       }
-      const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay'].includes(kieu) ? ' trai' : ''));
+      const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
       th.rowSpan = xuong;
-      if (kieu !== 'chon') tayKeo(th, f);
+      if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
       if (kieu === 'chon') {
         const cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', 'Chọn tất cả mẫu đang hiện');
         const R = dong() || [];
@@ -225,7 +249,7 @@
       if (S.chon.has(key(r))) tr.classList.add('nb-chon');
       let fh = '';
       const td = (txt, cls) => { const c = el('td', ((cls || '') + ' k-' + fh).trim(), txt); tr.append(c); return c; };
-      for (const [f, , kieu] of COT) {
+      for (const [f, , kieu] of cotHien()) {
         const v = r[f];
         fh = f;
         if (kieu === 'chon') {
@@ -276,6 +300,20 @@
           const c = td(v ?? '—', 'trai nb-name');
           const kw = kieu === 'rank' ? r.rank_kw + (r.rank_sv ? ' (SV ' + NB.fN(r.rank_sv) + ')' : '') : r.rank_tot_kw + (r.rank_tot_ngay ? ' · ' + dmy(r.rank_tot_ngay) : '');
           if (kw.trim()) c.append(el('small', null, kw));
+          continue;
+        }
+        if (kieu === 'tay-nhom') {
+          const c = td(null, 'c-tay');
+          const o = el('input', 'nhom-o'); o.value = v || ''; o.setAttribute('list', 'ds-nhom-tay'); o.placeholder = 'tự điền…';
+          o.setAttribute('aria-label', 'Tự phân nhóm ' + r.ma); o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
+          o.addEventListener('change', () => luuTay(r, f, o.value.trim(), o));
+          o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); } });
+          c.append(o); continue;
+        }
+        if (kieu === 'nhomrank') {
+          const c = td(null, 'trai');
+          const lop = { 'Top 1–15': 'r1', 'Top 16–30': 'r2', 'Top 31–48': 'r3', 'Trang 2': 'r4', 'Trang 3': 'r5', 'Trang 3+': 'r6' }[v] || 'r0';
+          c.append(el('span', 'pill-rank ' + lop, v ?? '—'));
           continue;
         }
         if (kieu === 'tay') {
@@ -361,19 +399,84 @@
     th.append(h);
   }
 
+  /* ---------- giữ chuột ở tiêu đề rồi kéo để chuyển cột ---------- */
+  let dangKeo = null;
+  function keoChuyen(th, f) {
+    th.draggable = true;
+    th.title = (th.title ? th.title + ' · ' : '') + 'Giữ chuột và kéo để chuyển cột';
+    th.addEventListener('dragstart', (e) => {
+      if (e.target.closest('.keo-cot')) { e.preventDefault(); return; }
+      dangKeo = f; th.classList.add('dang-keo-cot');
+      e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', f);
+    });
+    th.addEventListener('dragend', () => { dangKeo = null; for (const x of document.querySelectorAll('.keo-den-trai, .keo-den-phai, .dang-keo-cot')) x.classList.remove('keo-den-trai', 'keo-den-phai', 'dang-keo-cot'); });
+    th.addEventListener('dragover', (e) => {
+      if (!dangKeo || dangKeo === f) return;
+      e.preventDefault();
+      const r = th.getBoundingClientRect(), phai = e.clientX > r.left + r.width / 2;
+      th.classList.toggle('keo-den-phai', phai); th.classList.toggle('keo-den-trai', !phai);
+    });
+    th.addEventListener('dragleave', () => th.classList.remove('keo-den-trai', 'keo-den-phai'));
+    th.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const tu = dangKeo; if (!tu || tu === f) return;
+      const r = th.getBoundingClientRect(), phai = e.clientX > r.left + r.width / 2;
+      const ds = CFG.thuTu.filter((x) => x !== tu);
+      ds.splice(ds.indexOf(f) + (phai ? 1 : 0), 0, tu);
+      CFG.thuTu = ds; luuCot(); veLai();
+    });
+  }
+  /* Bảng chọn cột: hiện/ẩn từng cột, cố định đến cột nào, về mặc định */
+  let popCot = null;
+  const dongCot = () => { popCot?.remove(); popCot = null; };
+  document.addEventListener('mousedown', (e) => { if (popCot && !popCot.contains(e.target) && e.target.id !== 'dg-cot-nut') dongCot(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dongCot(); });
+  for (const nut of document.querySelectorAll('#dg-cot-nut')) nut.addEventListener('click', () => {
+    if (popCot) { dongCot(); return; }
+    popCot = el('div', 'cot-pop'); popCot.setAttribute('role', 'dialog'); popCot.setAttribute('aria-label', 'Chọn cột');
+    const r0 = nut.getBoundingClientRect();
+    popCot.style.top = r0.bottom + window.scrollY + 4 + 'px';
+    popCot.style.left = Math.max(8, Math.min(window.innerWidth - 316, r0.left + window.scrollX)) + 'px';
+    const lbF = el('label', 'loc-dk', 'Cố định đến cột ');
+    const sel = el('select', 'dash-select');
+    const ve = () => {
+      sel.replaceChildren();
+      for (const [f, , kieu] of cotHien()) { if (kieu === 'nhom-ngay') break; const o = new Option(TEN_COT[f], f); sel.append(o); }
+      sel.value = cotCoDinh().at(-1) || 'chon';
+    };
+    sel.addEventListener('change', () => { CFG.coDinh = sel.value; luuCot(); coDinh(document.querySelector('.nb-bang-chinh')); });
+    lbF.append(sel); popCot.append(lbF);
+    popCot.append(el('p', 'nb-sub', 'Tích để hiện cột, bỏ tích để ẩn. Đổi thứ tự: giữ chuột ở tiêu đề cột trên bảng rồi kéo sang trái/phải.'));
+    const ds = el('div', 'cot-ds');
+    for (const f of CFG.thuTu) {
+      if (f === 'chon') continue;
+      const lb = el('label', 'cot-muc'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !CFG.an.has(f);
+      cb.addEventListener('change', () => { cb.checked ? CFG.an.delete(f) : CFG.an.add(f); luuCot(); veLai(); ve(); });
+      lb.append(cb, el('span', null, TEN_COT[f])); ds.append(lb);
+    }
+    popCot.append(ds);
+    const md = el('button', 'nb-btn-sm', 'Về mặc định (hiện hết, thứ tự gốc, cố định đến Mã)'); md.type = 'button';
+    md.addEventListener('click', () => { CFG.thuTu = COT.map((c) => c[0]); CFG.an = new Set(); CFG.coDinh = 'ma'; luuCot(); dongCot(); veLai(); });
+    popCot.append(md);
+    ve();
+    document.body.append(popCot);
+  });
+
   /* Cố định 3 cột đầu (chọn, ảnh, mã) + hàng tiêu đề: đo độ rộng thật rồi đặt left/top,
      để tiêu đề và thân bảng luôn thẳng hàng khi cuộn ngang và dọc. */
   function coDinh(table) {
     if (!table) return;
     const h1 = table.tHead?.rows[0];
     if (!h1) return;
+    for (const c of table.querySelectorAll('.co-dinh')) { c.classList.remove('co-dinh', 'co-dinh-cuoi'); c.style.left = ''; }
     let left = 0;
-    for (const f of ['chon', 'anh', 'ma']) {
-      const th = h1.querySelector('th.c-' + f);
-      if (!th) break;
-      for (const c of table.querySelectorAll('th.c-' + f + ', td.c-' + f)) { c.style.left = left + 'px'; c.classList.add('co-dinh'); }
+    const ds = cotCoDinh();
+    ds.forEach((f, i) => {
+      const th = h1.querySelector('th.k-' + f);
+      if (!th) return;
+      for (const c of table.querySelectorAll('th.k-' + f + ', td.k-' + f)) { c.style.left = left + 'px'; c.classList.add('co-dinh'); if (i === ds.length - 1) c.classList.add('co-dinh-cuoi'); }
       left += th.getBoundingClientRect().width;
-    }
+    });
     const h2 = table.tHead.rows[1];
     if (h2) { const top = h1.getBoundingClientRect().height; for (const th of h2.cells) th.style.top = top + 'px'; }
   }
