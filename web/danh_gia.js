@@ -86,7 +86,7 @@ dash.calc('dg_bang', {
         mua_units: o.mua_units, gia_tb: gia,
         du_bao_units: kh?.du_bao_units ?? null, du_bao_thap: kh?.du_bao_thap ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
         du_bao_rev: kh?.du_bao_units != null && gia ? kh.du_bao_units * gia : null,
-        di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, anh: o.anh || '',
+        di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, anh: o.anh || '', anh_v: o.anh_v || 0,
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '',
       };
     });

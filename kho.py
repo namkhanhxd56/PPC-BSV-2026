@@ -433,9 +433,103 @@ def cap_nhat_anh() -> dict:
     return {"them_anh": n, "co_anh": co, "doc_duoc": len(theo_asin)}
 
 
+def dem_mau() -> int:
+    with ket_noi() as c:
+        return c.execute("SELECT COUNT(*) FROM mau").fetchone()[0]
+
+
 def thieu_anh() -> int:
     with ket_noi() as c:
         return c.execute("SELECT COUNT(*) FROM mau WHERE COALESCE(anh,'')=''").fetchone()[0]
+
+
+# ------------------------------------------------------------------ ảnh lưu trên Volume
+# Ảnh mẫu nằm ở DATA_DIR/anh/<acc>_<asin>.<đuôi>. Tool phục vụ ảnh từ đây, không phụ thuộc Drive/Sheet.
+ANH_DIR = DATA_DIR / "anh"
+DUOI = {b"\xff\xd8\xff": "jpg", b"\x89PNG": "png", b"RIFF": "webp", b"GIF8": "gif"}
+
+
+def _duoi_anh(data: bytes) -> str | None:
+    for k, v in DUOI.items():
+        if data.startswith(k):
+            return v
+    return None
+
+
+def file_anh(acc: str, asin: str) -> Path | None:
+    if acc not in ACCS or not re.fullmatch(r"B0[A-Z0-9]{8}", asin or ""):
+        return None
+    for d in ("jpg", "png", "webp", "gif"):
+        f = ANH_DIR / f"{acc}_{asin}.{d}"
+        if f.exists():
+            return f
+    return None
+
+
+def luu_anh(acc: str, asin: str, data: bytes) -> dict:
+    if acc not in ACCS or not re.fullmatch(r"B0[A-Z0-9]{8}", asin or ""):
+        raise LoiNhap("acc / ASIN không hợp lệ")
+    d = _duoi_anh(data[:12])
+    if not d:
+        raise LoiNhap("chỉ nhận ảnh JPG, PNG, WEBP hoặc GIF")
+    if len(data) > 8 * 1024 * 1024:
+        raise LoiNhap("ảnh lớn hơn 8 MB")
+    ANH_DIR.mkdir(parents=True, exist_ok=True)
+    cu = file_anh(acc, asin)
+    if cu:
+        cu.unlink()
+    (ANH_DIR / f"{acc}_{asin}.{d}").write_bytes(data)
+    return {"acc": acc, "asin": asin, "kb": round(len(data) / 1024)}
+
+
+_tai_anh = {"dang_chay": False, "xong": 0, "tong": 0, "loi": 0}
+
+
+def tai_anh_ve() -> dict:
+    """Chép ảnh Drive (ID ở cột anh) về Volume cho mẫu chưa có file. Chạy ngầm; gọi lại an toàn."""
+    if _tai_anh["dang_chay"]:
+        return dict(_tai_anh)
+    with ket_noi() as c:
+        ds = [(r["acc"], r["asin"], r["anh"]) for r in c.execute("SELECT acc, asin, anh FROM mau WHERE COALESCE(anh,'')<>''")]
+    ds = [x for x in ds if not file_anh(x[0], x[1])]
+    _tai_anh.update(dang_chay=True, xong=0, tong=len(ds), loi=0)
+    def mot(x):
+        acc, asin, gid = x
+        try:
+            req = urllib.request.Request(f"https://lh3.googleusercontent.com/d/{gid}=w500", headers={"User-Agent": "Mozilla/5.0"})
+            luu_anh(acc, asin, urllib.request.urlopen(req, timeout=40).read())
+            _tai_anh["xong"] += 1
+        except Exception:
+            _tai_anh["loi"] += 1
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as ex:
+            list(ex.map(mot, ds))
+    finally:
+        _tai_anh["dang_chay"] = False
+    return dict(_tai_anh)
+
+
+def trang_thai_anh() -> dict:
+    with ket_noi() as c:
+        tong = c.execute("SELECT COUNT(*) FROM mau").fetchone()[0]
+        ds = [(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau")]
+    return {**_tai_anh, "so_mau": tong, "co_file": sum(1 for a, s in ds if file_anh(a, s))}
+
+
+SUA_DUOC = {"ma", "sku", "niche"}
+
+
+def sua_mau(d: dict) -> dict:
+    acc, asin, truong = str(d.get("acc", "")), str(d.get("asin", "")), str(d.get("truong", ""))
+    if acc not in ACCS or not asin.startswith("B0") or truong not in SUA_DUOC:
+        raise LoiNhap("chỉ sửa được Mã, SKU, Niche")
+    v = str(d.get("gia_tri") or "").strip()[:200]
+    with _khoa, ket_noi() as c:
+        n = c.execute(f"UPDATE mau SET {truong}=? WHERE acc=? AND asin=?", (v, acc, asin)).rowcount
+    if not n:
+        raise LoiNhap("không thấy mẫu này trong danh sách")
+    return {"ok": True}
 
 
 def xoa_mau(items: list) -> int:
@@ -570,6 +664,9 @@ def du_lieu() -> dict:
     """Mọi thứ giao diện cần. Chỉ giữ mẫu có Name chứa 'ornament' hoặc nằm trong danh sách quản lý."""
     with ket_noi() as c:
         mau = [dict(r) for r in c.execute("SELECT * FROM mau ORDER BY acc, ma")]
+        for m in mau:
+            f = file_anh(m["acc"], m["asin"])
+            m["anh_v"] = int(f.stat().st_mtime) if f else 0
         ql = {(m["acc"], m["asin"]) for m in mau}
         ten = {}
         for r in c.execute("SELECT acc, asin, sku, ten, MAX(ngay) n FROM sb WHERE ten<>'' GROUP BY acc, asin"):

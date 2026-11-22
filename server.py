@@ -75,9 +75,26 @@ class H(BaseHTTPRequestHandler):
         if p in TINH:
             f, ct = TINH[p]
             return self._gui(200, (WEB / f).read_bytes(), ct)
+        if p.startswith("/anh/"):
+            parts = p.split("/")
+            f = kho.file_anh(parts[2], parts[3]) if len(parts) == 4 else None
+            if not f:
+                return self._loi(404, "chưa có ảnh")
+            ct = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}[f.suffix[1:]]
+            body = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ct)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=604800")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
         try:
             if p == "/api/du-lieu":
                 return self._gui(200, _json(kho.du_lieu()))
+            if p == "/api/anh-trang-thai":
+                return self._gui(200, _json(kho.trang_thai_anh()))
             if p == "/api/rank":
                 return self._gui(200, _json(kho.ranking("tai-lai" in self.path)))
         except Exception as e:
@@ -112,9 +129,20 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.nhap_file(data, ten, acc, ngay, self._nguoi(), int(nam) if nam else kho.NAM_NAY)))
             if p == "/api/mau/anh":
                 return self._gui(200, _json(kho.cap_nhat_anh()))
+            if p == "/api/mau/anh-len":
+                data = self._body()
+                acc = unquote(self.headers.get("X-Acc") or "").strip()
+                asin = unquote(self.headers.get("X-Asin") or "").strip()
+                return self._gui(200, _json(kho.luu_anh(acc, asin, data)))
+            if p == "/api/mau/tai-anh":
+                import threading
+                threading.Thread(target=kho.tai_anh_ve, daemon=True).start()
+                return self._gui(202, _json(kho.trang_thai_anh()))
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
             d = json.loads(self._body() or b"{}")
+            if p == "/api/mau/sua":
+                return self._gui(200, _json(kho.sua_mau(d)))
             if p == "/api/mau/xoa":
                 return self._gui(200, _json({"so_mau": kho.xoa_mau(d.get("items"))}))
             if p == "/api/mau/them":
@@ -145,14 +173,19 @@ class H(BaseHTTPRequestHandler):
 
 def main():
     kho.khoi_tao()
-    if kho.SHEET_ID and kho.thieu_anh():
-        import threading
-        def _anh():
-            try:
-                print("  ảnh mẫu: tự điền ảnh còn thiếu từ Sheet1 —", kho.cap_nhat_anh())
-            except Exception as e:
-                print("  ảnh mẫu: lỗi —", e)
-        threading.Thread(target=_anh, daemon=True).start()
+    import threading
+    def _chuyen_mot_lan():
+        """Từ 22/11/2026 thông tin mẫu + ảnh sống trên tool (Volume); sheet chỉ còn dùng cho Ranking.
+        Lúc khởi động: kho chưa có mẫu → chép Sheet1 một lần; mẫu có ID ảnh mà chưa có file → chép ảnh về Volume."""
+        try:
+            if kho.SHEET_ID and not kho.dem_mau():
+                print("  mẫu    : kho trống — chép danh sách từ Sheet1 một lần:", kho.nhap_mau_tu_sheet())
+            elif kho.SHEET_ID and kho.thieu_anh():
+                print("  ảnh mẫu: điền ID ảnh còn thiếu từ Sheet1:", kho.cap_nhat_anh())
+            print("  ảnh mẫu: chép ảnh về Volume:", kho.tai_anh_ve())
+        except Exception as e:
+            print("  khởi động: lỗi chép mẫu/ảnh —", e)
+    threading.Thread(target=_chuyen_mot_lan, daemon=True).start()
     host = os.environ.get("HOST", "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     auth.init(host)
     print(f"Sale Ornament 2026: http://{host}:{PORT}  kho={kho.DB_PATH}")

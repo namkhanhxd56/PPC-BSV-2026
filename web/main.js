@@ -131,22 +131,26 @@ function thongBao(t, loi) {
       tb.append(tr);
     }
   });
-  const nut = document.getElementById('nhap-mau');
-  if (nut) nut.addEventListener('click', async () => {
-    nut.disabled = true;
+  const ca = document.getElementById('chep-anh');
+  if (ca) ca.addEventListener('click', async () => {
+    ca.disabled = true;
     try {
-      const r = await API.post('/api/mau/nhap-sheet', {});
-      thongBao(`Đã nhập: ${r.so_mau} mẫu, ${r.co_anh ?? 0} mẫu có ảnh` + (r.bo_qua_da_xoa ? `, bỏ qua ${r.bo_qua_da_xoa} mẫu đã xoá` : '') + (r.co_anh ? '.' : ' — không đọc được ảnh từ Sheet1 (sheet phải để "ai có link đều xem").'), !r.co_anh);
+      let r = await API.post('/api/mau/tai-anh', {});
+      thongBao('Đang chép ảnh về tool…');
+      for (let k = 0; k < 120; k++) { await new Promise((x) => setTimeout(x, 2000)); r = await (await fetch('/api/anh-trang-thai')).json(); if (!r.dang_chay) break; }
+      thongBao(`Ảnh trên tool: ${r.co_file}/${r.so_mau} mẫu` + (r.loi ? ` (lỗi ${r.loi} ảnh)` : '') + '.');
       await API.napLai();
-    }
-    catch (e) { thongBao('Không nhập được danh sách: ' + e.message, true); }
-    nut.disabled = false;
+    } catch (e) { thongBao('Không chép được ảnh: ' + e.message, true); }
+    ca.disabled = false;
   });
+  dash.draw('dl-anh', (el) => { const d = dash.data('mau_quan_ly'); el.textContent = d.status === 'ok' ? `${NB.fN(d.data.filter((m) => m.anh_v).length)} mẫu có ảnh trên tool` : '—'; });
   const ft = document.getElementById('form-them-mau');
   if (ft) ft.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const r = await API.post('/api/mau/them', Object.fromEntries(new FormData(ft).entries()));
+      const fd = new FormData(ft), anh = fd.get('anh_file'); fd.delete('anh_file');
+      const r = await API.post('/api/mau/them', Object.fromEntries(fd.entries()));
+      if (anh && anh.size) await API.post('/api/mau/anh-len', anh, { 'X-Acc': encodeURIComponent(r.acc), 'X-Asin': r.asin });
       thongBao(`Đã thêm ${r.asin} (${r.acc}) vào danh sách quản lý.`); ft.reset(); await API.napLai();
     } catch (er) { thongBao('Không thêm được: ' + er.message, true); }
   });

@@ -44,7 +44,7 @@ Mở http://127.0.0.1:8796. Ở máy (bind 127.0.0.1) không cần đăng nhập
 1. New Project → Deploy from GitHub repo → chọn repo này.
 2. Gắn **Volume**, mount `/data`, đặt biến `DATA_DIR=/data` (không có Volume thì mỗi lần deploy mất hết số).
 3. Biến môi trường:
-   - `SHEET_PPC_ID` — ID sheet PPC-10K3D BSV-BOH (Sheet1 = danh sách mẫu, tab Ranking = rank). Sheet phải để "ai có link đều xem được".
+   - `SHEET_PPC_ID` — ID sheet PPC-10K3D BSV-BOH. Từ 22/11/2026 sheet chỉ còn dùng cho tab Ranking; danh sách mẫu + ảnh nằm trên Volume (lần khởi động đầu, kho trống thì tự chép Sheet1 một lần và chép ảnh Drive về `DATA_DIR/anh/`). Sheet phải để "ai có link đều xem được".
    - (tuỳ chọn) `BRO_AUTH_URL`, `BRO_AUTH_API_KEY` — bật đăng nhập bro-auth. **Mặc định không đặt: tool chạy công khai**, ai có link đều xem, tải file, ghi đi hàng và đổi mục tiêu được.
    - (tuỳ chọn) `SHEET_PPC_GID_MAU` (mặc định 0), `SHEET_PPC_GID_RANK` (mặc định 2076978018).
 4. Lần đầu: tab Dữ liệu → "Nhập lại từ Sheet1", rồi kéo thả file Sellerboard 2026. Ô tải chỉ nhận số năm 2026 (biến `NAM_NAY`). Bộ 2025 không tải trên giao diện: nạp một lần bằng `POST /api/tai-len` kèm header `X-Nam: 2025`.

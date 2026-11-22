@@ -3,7 +3,8 @@
 (() => {
   const dmy = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—');
   const key = (r) => r.acc + '|' + r.asin;
-  const anhUrl = (id, w) => (id ? `https://lh3.googleusercontent.com/d/${id}=w${w}` : '');
+  /* Ảnh lưu trên Volume của tool (/anh/acc/asin); chưa chép xong thì tạm lấy từ Drive. */
+  const anhUrl = (r, w) => (r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? `https://lh3.googleusercontent.com/d/${r.anh}=w${w}` : '');
   const NHOM_CLS = { 'Ngôi sao': 'sao', 'Bò sữa': 'bo', 'Câu hỏi': 'hoi', 'Con chó': 'cho' };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const T = () => { const d = dash.data('dg_tong'); return d.status === 'ok' && d.data?.[0] ? d.data[0] : null; };
@@ -17,7 +18,7 @@
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true],
-    ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['chay_ads', 'Chạy ads', 's', true], ['nhom', 'Nhóm', 'nhom', true],
+    ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['sales', 'Doanh thu', 'usd', true], ['units', 'Đơn', 'n', true], ['don_ngay', 'Đơn/ngày', 'n1', true],
     ['NGAY_DON', 'Đơn mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd', true],
@@ -96,8 +97,9 @@
         h1.append(th);
         continue;
       }
-      const th = el('th', 'c-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay'].includes(kieu) ? ' trai' : ''));
+      const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay'].includes(kieu) ? ' trai' : ''));
       th.rowSpan = xuong;
+      if (kieu !== 'chon') tayKeo(th, f);
       if (kieu === 'chon') {
         const cb = el('input'); cb.type = 'checkbox'; cb.setAttribute('aria-label', 'Chọn tất cả mẫu đang hiện');
         const R = dong() || [];
@@ -222,9 +224,11 @@
     for (const r of R) {
       const tr = el('tr');
       if (S.chon.has(key(r))) tr.classList.add('nb-chon');
-      const td = (txt, cls) => { const c = el('td', cls, txt); tr.append(c); return c; };
+      let fh = '';
+      const td = (txt, cls) => { const c = el('td', ((cls || '') + ' k-' + fh).trim(), txt); tr.append(c); return c; };
       for (const [f, , kieu] of COT) {
         const v = r[f];
+        fh = f;
         if (kieu === 'chon') {
           const cb = el('input'); cb.type = 'checkbox'; cb.checked = S.chon.has(key(r)); cb.setAttribute('aria-label', 'Chọn ' + r.ma);
           cb.addEventListener('change', () => { cb.checked ? S.chon.add(key(r)) : S.chon.delete(key(r)); tr.classList.toggle('nb-chon', cb.checked); dash.draw('dg-chon'); });
@@ -232,7 +236,21 @@
         }
         if (kieu === 'anh') {
           const c = td(null, 'c-anh');
-          if (r.anh) { const a = el('a'); a.href = anhUrl(r.anh, 900); a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.src = anhUrl(r.anh, 140); im.loading = 'lazy'; im.alt = r.ma; im.width = 56; im.height = 56; im.addEventListener('error', () => { a.replaceWith(el('span', 'nb-khong-anh', 'lỗi ảnh')); }); a.append(im); c.append(a); }
+          const khung = el('div', 'anh-khung');
+          if (r.anh_v || r.anh) { const a = el('a'); a.href = anhUrl(r, 900); a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.src = anhUrl(r, 140); im.loading = 'lazy'; im.alt = r.ma; im.width = 56; im.height = 56; im.addEventListener('error', () => { a.replaceWith(el('span', 'nb-khong-anh', 'lỗi ảnh')); }); a.append(im); khung.append(a); }
+          else khung.append(el('span', 'nb-khong-anh', 'chưa có ảnh'));
+          const doi = el('label', 'anh-doi', 'Đổi ảnh'); doi.title = 'Tải ảnh mới cho mẫu này (JPG/PNG/WEBP)'; doi.dataset.cap = 'sale.upload'; doi.dataset.need = 'edit';
+          const fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true; doi.append(fi);
+          fi.addEventListener('change', async () => {
+            const f0 = fi.files[0]; if (!f0) return;
+            try {
+              await API.post('/api/mau/anh-len', f0, { 'X-Acc': encodeURIComponent(r.acc), 'X-Asin': r.asin });
+              const v = Math.floor(Date.now() / 1000);
+              r.anh_v = v; const m = dash.data('mau_quan_ly').data.find((x) => x.acc === r.acc && x.asin === r.asin); if (m) m.anh_v = v;
+              giuCuonChinh(() => dash.draw('dg-bang')); thongBao(`Đã đổi ảnh ${r.ma}.`);
+            } catch (e) { thongBao('Không đổi được ảnh: ' + e.message, true); }
+          });
+          khung.append(doi); c.append(khung);
           continue;
         }
         if (kieu === 'asin') { const c = td(null, 'trai'); const a = el('a', 'nb-asin', r.asin); a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon'; c.append(a); continue; }
@@ -272,6 +290,11 @@
           if (lan.length) c.title = lan.map(([l, n]) => `Lần ${l}: ${NB.fN(n)}`).join('\n');
           continue;
         }
+        if (f === 'ma' || f === 'niche') {
+          const c = td(v || '—', 'trai c-' + f + ' sua-duoc'); c.title = 'Bấm đúp để sửa';
+          c.addEventListener('dblclick', () => suaTaiCho(c, r, f));
+          continue;
+        }
         if (kieu === 's') { td(v || '—', 'trai c-' + f); continue; }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
@@ -283,6 +306,55 @@
     if (window.AUTHUI) AUTHUI.apply(tb);
     coDinh(tb.closest('table'));
   });
+  function giuCuonChinh(fn) {
+    const w = document.querySelector('#dg-tung-mau .nb-table-wrap'); const t = w?.scrollTop, l = w?.scrollLeft, y = window.scrollY;
+    fn(); if (w) { w.scrollTop = t; w.scrollLeft = l; } window.scrollTo(window.scrollX, y);
+  }
+  function suaTaiCho(c, r, f) {
+    if (c.querySelector('input')) return;
+    const cu = r[f] || '';
+    const i = el('input', 'sua-o'); i.value = cu; c.textContent = ''; c.append(i); i.focus(); i.select();
+    let xong = false;
+    const ket = async (luu) => {
+      if (xong) return; xong = true;
+      const v = i.value.trim();
+      if (!luu || v === cu) { c.textContent = cu || '—'; return; }
+      try {
+        await API.post('/api/mau/sua', { acc: r.acc, asin: r.asin, truong: f, gia_tri: v });
+        r[f] = v; const m = dash.data('mau_quan_ly').data.find((x) => x.acc === r.acc && x.asin === r.asin); if (m) m[f] = v;
+        c.textContent = v || '—'; thongBao(`Đã lưu ${f === 'ma' ? 'Mã' : 'Niche'} cho ${r.asin}.`);
+      } catch (e) { c.textContent = cu || '—'; thongBao('Không lưu được: ' + e.message, true); }
+    };
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ket(true); } else if (e.key === 'Escape') ket(false); });
+    i.addEventListener('blur', () => ket(true));
+  }
+
+  /* ---------- co kéo độ rộng cột: lưu theo trình duyệt ---------- */
+  try { S.rong = JSON.parse(localStorage.getItem('sale-orn-rong') || '{}'); } catch { S.rong = {}; }
+  const theRong = (() => { const st = document.createElement('style'); st.id = 'do-rong-cot'; document.head.append(st); return st; })();
+  function apRong() {
+    theRong.textContent = Object.entries(S.rong).map(([f, w]) => `.nb-bang-chinh .k-${f}{box-sizing:border-box;width:${w}px;min-width:${w}px;max-width:${w}px;overflow:hidden;text-overflow:ellipsis;white-space:normal;overflow-wrap:anywhere}`).join('\n');
+  }
+  apRong();
+  function tayKeo(th, f) {
+    const h = el('span', 'keo-cot'); h.title = 'Kéo để đổi độ rộng · bấm đúp để về mặc định';
+    h.addEventListener('click', (e) => e.stopPropagation());
+    h.addEventListener('dblclick', (e) => { e.stopPropagation(); delete S.rong[f]; apRong(); try { localStorage.setItem('sale-orn-rong', JSON.stringify(S.rong)); } catch {} coDinh(th.closest('table')); });
+    h.addEventListener('mousedown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+      document.body.classList.add('dang-keo');
+      const mv = (ev) => { S.rong[f] = Math.max(36, Math.round(w0 + ev.clientX - x0)); apRong(); };
+      const up = () => {
+        document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); document.body.classList.remove('dang-keo');
+        try { localStorage.setItem('sale-orn-rong', JSON.stringify(S.rong)); } catch {}
+        coDinh(th.closest('table'));
+      };
+      document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+    });
+    th.append(h);
+  }
+
   /* Cố định 3 cột đầu (chọn, ảnh, mã) + hàng tiêu đề: đo độ rộng thật rồi đặt left/top,
      để tiêu đề và thân bảng luôn thẳng hàng khi cuộn ngang và dọc. */
   function coDinh(table) {
