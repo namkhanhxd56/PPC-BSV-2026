@@ -80,6 +80,7 @@ ROUTES = {
     "/danh_gia.js": ("sale.view", "view"),
     "/bang.js": ("sale.view", "view"),
     "/chi_tiet.js": ("sale.view", "view"),
+    "/nhac.js": ("sale.view", "view"),
     "/main.js": ("sale.view", "view"),
     "/api/du-lieu": ("sale.view", "view"),
     "/api/rank": ("sale.view", "view"),

@@ -176,6 +176,9 @@ td.sua-duoc { cursor: text; }
 .ct-khoi { display: grid; gap: 4px; }
 .ct-chart { min-height: 150px; }
 .ct-bang { max-height: 300px; }
+.nhac-cap-nhat { margin: 0 0 16px; padding: 12px 16px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--color-warn) 55%, transparent); border-left: 5px solid var(--color-warn); background: color-mix(in srgb, var(--color-warn) 12%, var(--color-bg)); display: grid; gap: 6px; justify-items: start; }
+.nhac-cap-nhat b { font-size: 15px; }
+.nhac-cap-nhat ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
 .nb-th { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nb-loc-nut { font: inherit; font-size: 11px; line-height: 1; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--color-fg-muted); cursor: pointer; }
 .nb-loc-nut:hover { border-color: var(--color-border-line); color: var(--color-fg); }
@@ -247,6 +250,7 @@ td.sua-duoc { cursor: text; }
 </div></div>
 <main>
   <p id="thong-bao" hidden></p>
+  <div class="nhac-cap-nhat" id="nhac-cap-nhat" data-draw="nhac-cap-nhat" role="status" hidden></div>
   <section id="tab-danh-gia" hidden>
 <div class="nb" lang="vi">
   <header>
@@ -655,6 +659,7 @@ td.sua-duoc { cursor: text; }
 <script src="/bang.js"></script>
 <script src="/chi_tiet.js"></script>
 <script src="/authui.js"></script>
+<script src="/nhac.js"></script>
 <script src="/main.js"></script>
 </body>
 </html>
