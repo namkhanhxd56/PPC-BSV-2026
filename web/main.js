@@ -13,7 +13,9 @@ window.API = (() => {
       const d = await json(await fetch('/api/du-lieu'));
       dash.setSources({
         ngay: doiObj(d.cot.ngay, d.ngay), asin_ngay: doiObj(d.cot.asin_ngay, d.asin_ngay), ads_ngay: doiObj(d.cot.ads_ngay, d.ads_ngay),
-        san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_quan_ly: d.mau_quan_ly, di_hang: d.di_hang, cai_dat: d.cai_dat || {},
+        san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_quan_ly: d.mau_quan_ly, cai_dat: d.cai_dat || {},
+        dot_di: d.dot_di || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
+        danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
         tai_len: d.tai_len, pham_vi: d.pham_vi,
       }, 'ok');
     } catch (e) {
@@ -131,6 +133,14 @@ function thongBao(t, loi) {
     catch (e) { thongBao('Không nhập được danh sách: ' + e.message, true); }
     nut.disabled = false;
   });
+  const ft = document.getElementById('form-them-mau');
+  if (ft) ft.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await API.post('/api/mau/them', Object.fromEntries(new FormData(ft).entries()));
+      thongBao(`Đã thêm ${r.asin} (${r.acc}) vào danh sách quản lý.`); ft.reset(); await API.napLai();
+    } catch (er) { thongBao('Không thêm được: ' + er.message, true); }
+  });
   const nr = document.getElementById('tai-lai-rank');
   if (nr) nr.addEventListener('click', async () => { nr.disabled = true; await API.napRank(true); nr.disabled = false; thongBao('Đã đọc lại tab Ranking.'); });
 
@@ -149,17 +159,6 @@ function thongBao(t, loi) {
       const el = fm.elements[k];
       if (el && document.activeElement !== el && !el.dataset.daSua) el.value = c.data[k] ?? mac;
     }
-  });
-  const fd = document.getElementById('form-di-hang');
-  if (fd) fd.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const o = Object.fromEntries(new FormData(fd).entries());
-    try {
-      await API.post('/api/di-hang', o);
-      thongBao(`Đã ghi đi thêm ${o.so_luong} cái cho ${o.asin}.`);
-      fd.elements.so_luong.value = ''; fd.elements.ghi_chu.value = '';
-      await API.napLai();
-    } catch (er) { thongBao('Không ghi được: ' + er.message, true); }
   });
 
   dash.draw('dl-pham-vi', (tb) => {

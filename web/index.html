@@ -136,6 +136,53 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
 .nb details li { margin-bottom: 6px; }
 @media print { .nb-table-wrap { max-height: none; overflow: visible; } }
 
+.nb-bang-chinh th, .nb-bang-chinh td { padding: 10px 12px; font-size: 13px; vertical-align: middle; }
+.nb-bang-chinh thead tr:first-child th { position: sticky; top: 0; z-index: 3; }
+.nb-bang-chinh thead tr.nb-loc th { position: sticky; top: 38px; z-index: 3; padding: 4px 6px; background: var(--color-panel); }
+.nb-bang-chinh .nb-loc input::placeholder { color: var(--color-fg-muted); opacity: .55; font-style: italic; }
+.nb-khong-anh { display: grid; place-items: center; width: 56px; height: 56px; font-size: 10px; color: var(--color-fg-muted); border: 1px dashed var(--color-border-line); border-radius: 6px; }
+.nb-bang-chinh .nb-loc input { width: 100%; min-width: 56px; box-sizing: border-box; font: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); }
+.nb-bang-chinh td.c-chon, .nb-bang-chinh th.c-chon { position: sticky; left: 0; z-index: 2; width: 34px; min-width: 34px; background: var(--color-bg); }
+.nb-bang-chinh td.c-anh, .nb-bang-chinh th.c-anh { position: sticky; left: 34px; z-index: 2; width: 64px; min-width: 64px; padding: 4px; background: var(--color-bg); }
+.nb-bang-chinh td.c-ma, .nb-bang-chinh th.c-ma { position: sticky; left: 98px; z-index: 2; background: var(--color-bg); }
+.nb-bang-chinh thead th.c-chon, .nb-bang-chinh thead th.c-anh, .nb-bang-chinh thead th.c-ma { z-index: 4; background: var(--color-panel); }
+.nb-bang-chinh td:nth-child(3) { position: sticky; left: 98px; z-index: 2; background: var(--color-bg); font-weight: 600; }
+.nb-bang-chinh td.c-anh img { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--color-border-line); background: #fff; }
+.nb-bang-chinh tr.nb-chon td { background: color-mix(in srgb, var(--c1) 10%, var(--color-bg)); }
+.nb-bang-chinh input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+.nb-sap { font: inherit; font-weight: 600; color: var(--color-fg-muted); background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+.nb-sap:hover { color: var(--color-fg); }
+.nb-sync { font: inherit; margin-left: 6px; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--c1); border-radius: 6px; padding: 0 6px; cursor: pointer; }
+.nb-sync.quay { animation: quay 1s linear infinite; }
+@keyframes quay { to { transform: rotate(360deg); } }
+.nb-asin { color: var(--c1); text-decoration: none; font-family: ui-monospace, Menlo, monospace; }
+.nb-asin:hover { text-decoration: underline; }
+.nb-ngay-dau { text-align: left !important; background: color-mix(in srgb, var(--c1) 8%, var(--color-panel)) !important; }
+.nb-bang-chinh th.nb-ngay, .nb-bang-chinh td.nb-ngay { min-width: 46px; text-align: right; font-size: 12px; background: color-mix(in srgb, var(--c1) 4%, var(--color-bg)); }
+.nb-bang-chinh td.nb-ngay.rong { color: var(--color-fg-muted); }
+.nb-bang-chinh td.c-tay { min-width: 180px; padding: 4px 6px; }
+.nb-bang-chinh td.c-tay textarea { width: 100%; box-sizing: border-box; min-height: 34px; font: inherit; font-size: 13px; resize: vertical; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--color-panel); color: var(--color-fg); }
+.nb-bang-chinh td.c-tay textarea:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
+.nb-bang-chinh td.c-tay textarea.da-luu { border-color: var(--color-ok); }
+.nb-bang-chinh td.c-tay textarea.loi { border-color: var(--color-bad); }
+.nb-chon-bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--c1) 10%, var(--color-panel)); }
+.nb-nguy { color: var(--color-bad); border-color: var(--color-bad); }
+.luoi { user-select: none; outline: none; }
+.luoi:focus { box-shadow: inset 0 0 0 1px var(--c1); }
+.luoi th, .luoi td { padding: 7px 10px; font-size: 13px; border-right: 1px solid var(--color-border-line); }
+.luoi thead tr:first-child th { position: sticky; top: 0; z-index: 2; }
+.luoi thead tr.luoi-ngay th { position: sticky; top: 33px; z-index: 2; background: var(--color-panel); padding: 3px 4px; font-weight: 400; font-size: 11px; }
+.luoi .luoi-ngay input { font: inherit; font-size: 12px; width: 128px; padding: 2px 4px; border: 1px solid var(--color-border-line); border-radius: 5px; background: var(--color-bg); color: var(--color-fg); }
+.luoi th.luoi-cot { cursor: pointer; }
+.luoi th.luoi-cot:hover { color: var(--c1); }
+.luoi td.sua { min-width: 72px; text-align: right; background: var(--color-bg); cursor: cell; }
+.luoi td.mo { color: var(--color-fg-muted); }
+.luoi td.tong, .luoi tfoot td { font-weight: 600; text-align: right; }
+.luoi td.trai { text-align: left; }
+.luoi td.chon { background: color-mix(in srgb, var(--c1) 16%, var(--color-bg)) !important; }
+.luoi td.dau { box-shadow: inset 0 0 0 2px var(--c1); }
+.luoi .luoi-sua { width: 100%; box-sizing: border-box; font: inherit; text-align: right; border: 0; outline: none; background: transparent; color: var(--color-fg); padding: 0; }
+.luoi tfoot td { position: sticky; bottom: 0; background: var(--color-panel); }
 </style>
 </head>
 <body>
@@ -210,36 +257,37 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
   <section class="nb-section" id="dg-tung-mau">
     <h2>Từng mẫu</h2>
     <div class="nb-controls">
-      <label class="nb-field" for="dg-tim">Tìm mã, ASIN, niche, keyword <input id="dg-tim" type="search" class="nb-search" placeholder="BSV076, B0H…, beer"></label>
+      <label class="nb-field" for="dg-tim">Tìm mã, ASIN, niche, keyword, đánh giá <input id="dg-tim" type="search" class="nb-search" placeholder="BSV076, B0H…, beer"></label>
       <label class="nb-field">Nhóm
         <select class="dash-select" id="dg-nhom" aria-label="Nhóm">
-          <option value="">Tất cả</option><option>Ngôi sao</option><option>Bò sữa</option><option>Câu hỏi</option><option>Con chó</option><option>Chưa đủ số</option><option>Chưa bán</option>
+          <option value="">Tất cả</option><option>Ngôi sao</option><option>Bò sữa</option><option>Câu hỏi</option><option>Con chó</option><option>Chưa đủ số</option>
         </select>
       </label>
+      <button type="button" class="nb-btn-sm" id="dg-xoa-loc">Bỏ mọi bộ lọc</button>
+    </div>
+    <div class="nb-chon-bar" data-draw="dg-chon" hidden>
+      <span>Đã chọn <b data-so>0</b> mẫu</span>
+      <button type="button" class="nb-btn-sm nb-nguy" id="dg-xoa-chon" data-cap="sale.upload" data-need="edit">Xoá khỏi danh sách quản lý</button>
+      <button type="button" class="nb-btn-sm" id="dg-bo-chon">Bỏ chọn</button>
     </div>
     <div class="nb-table-wrap tall">
-      <table class="nb-table"><thead><tr id="dg-bang-head"></tr></thead><tbody data-draw="dg-bang"></tbody></table>
+      <table class="nb-table nb-bang-chinh"><thead data-draw="dg-bang-head"></thead><tbody data-draw="dg-bang"></tbody></table>
     </div>
     <p class="nb-sub" data-draw="dg-bang-note"></p>
   </section>
 
   <section class="nb-section" id="di-hang">
     <h2>Đi thêm hàng</h2>
-    <p class="nb-sub" id="di-hang-mau">Bấm “+ Đi hàng” ở một dòng trên bảng, hoặc nhập ASIN ở đây.</p>
-    <form id="form-di-hang" class="nb-controls" data-cap="sale.edit" data-need="edit">
-      <label class="nb-field">Acc
-        <select class="dash-select" name="acc" aria-label="Acc"><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
-      </label>
-      <label class="nb-field">ASIN <input name="asin" required pattern="B0[A-Z0-9]{8}" class="nb-search" placeholder="B0…"></label>
-      <label class="nb-field">Ngày đi <input name="ngay" type="date" required></label>
-      <label class="nb-field">Số lượng <input name="so_luong" type="number" step="1" required></label>
-      <label class="nb-field">Ghi chú <input name="ghi_chu" class="nb-search" placeholder="Đợt 2, kho…"></label>
-      <button type="submit" class="nb-btn">Ghi đi hàng</button>
-    </form>
-    <div class="nb-table-wrap">
-      <table class="nb-table"><thead><tr><th>Ngày</th><th>Mã</th><th>ASIN</th><th>Acc</th><th>Số lượng</th><th>Ghi chú</th><th>Người ghi</th><th></th></tr></thead>
-      <tbody data-draw="dg-di-hang-log"></tbody></table>
+    <p class="nb-sub">Mỗi lần đi hàng là một cột; dòng trên cùng là ngày chọn đi hàng của lần đó. Bảng giống sheet: bấm hoặc kéo để chọn ô, bấm tiêu đề để chọn cả cột, Cmd/Ctrl+C copy, Cmd/Ctrl+V dán (dán được cả khối từ Google Sheets/Excel), gõ số để sửa, Delete để xoá, Enter/Tab để đi tiếp. Lưu ngay khi sửa. Dòng theo cùng bộ lọc và thứ tự của bảng trên; cột "Đã đi thêm" ở bảng trên là tổng các lần.</p>
+    <div class="nb-controls">
+      <button type="button" class="nb-btn-sm" id="di-them-lan" data-cap="sale.edit" data-need="edit">+ Thêm lần đi hàng</button>
+      <button type="button" class="nb-btn-sm" id="di-copy-het">Copy cả bảng</button>
     </div>
+    <div class="nb-table-wrap tall">
+      <table class="nb-table luoi" id="di-luoi" data-draw="di-luoi" aria-label="Bảng đi hàng theo lần"></table>
+    </div>
+  </section>
+</div>
   </section>
 </div>
   </section>
@@ -247,9 +295,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
 <div class="nb" lang="vi" id="khung-du-bao">
   <header id="tieu-de">
     <h1>Mùa Noel 2026 vs 2025</h1>
-    <p class="nb-sub">Chỉ tính các mẫu có tên (Name) chứa “Ornament”, cộng các mẫu trong danh sách quản lý (đều là ornament dù tên có thể thiếu chữ này). Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
+    <p class="nb-sub">Năm 2026 chỉ tính các mẫu trong danh sách quản lý (thêm/xoá ở tab Đánh giá và tab Dữ liệu). Năm 2025 là tập mẫu ornament dùng để so nhịp mùa và khớp đường. Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
     <p class="nb-lead" data-read lang="vi">
-      <b data-draw="tk-acc">—</b> đã bán <b data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</b> <span data-draw="tk-do">—</span> từ 01/11 đến <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span><span data-draw="tk-chon"></span><span class="cau-co">, <b data-draw="tk-tang" data-source="tong_ket" data-field="tang" data-row="0">—</b> so với cùng kỳ 2025 (chỉ tính acc có số năm trước)</span><span class="cau-khong">; acc này chưa có số 2025 nên dự báo mượn hình dạng mùa của 630PM 2025</span>.
+      <b data-draw="tk-acc">—</b> đã bán <b data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</b> <span data-draw="tk-do">—</span> từ 01/11 đến <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span><span data-draw="tk-chon"></span><span class="cau-co">, <b data-draw="tk-tang" data-source="tong_ket" data-field="tang" data-row="0">—</b> so với tổng tập mẫu ornament 2025 cùng kỳ (hai tập mẫu khác nhau: năm nay chỉ tính mẫu bạn quản lý, nên con số này chỉ để xem nhịp mùa)</span><span class="cau-khong">; acc này chưa có số 2025 nên dự báo mượn hình dạng mùa của 630PM 2025</span>.
       Dự báo cơ sở còn bán thêm <b data-draw="tk-con-lai" data-source="tong_ket" data-field="con_lai" data-row="0">—</b> đến <span data-draw="tk-het" data-source="tong_ket" data-field="het" data-row="0">—</span>, trong khoảng <span data-draw="tk-thap" data-source="tong_ket" data-field="con_lai_thap" data-row="0">—</span> – <span data-draw="tk-cao" data-source="tong_ket" data-field="con_lai_cao" data-row="0">—</span>.
     </p>
   </header>
@@ -282,7 +330,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
     <div class="nb-card">
       <span class="nb-card-label">Đã bán mùa này (01/11 → <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span>)</span>
       <span class="nb-big" data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</span>
-      <span class="nb-card-note">Cùng kỳ 2025: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
+      <span class="nb-card-note">Tập mẫu ornament 2025 cùng kỳ: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
     </div>
     <div class="nb-card">
       <span class="nb-card-label">Ads spend mùa này</span>
@@ -528,11 +576,19 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
   </section>
   <section class="nb-section">
     <h2>Danh sách mẫu quản lý</h2>
-    <p class="nb-sub">Đang có <b data-draw="dl-so-mau">—</b> mẫu. Nhập lại từ Sheet1 của sheet PPC (cột Mã nội bộ, Acc, ASIN, SKU, Niche, Chạy ads, Ghi chú) khi bạn thêm đợt mới. Nhập lại sẽ thay toàn bộ danh sách.</p>
+    <p class="nb-sub">Đang có <b data-draw="dl-so-mau">—</b> mẫu. Nhập lại từ Sheet1 của sheet PPC (cột Mã nội bộ, Acc, ASIN, SKU, Niche, Chạy ads, Ghi chú) khi bạn thêm đợt mới. Nhập lại sẽ cập nhật theo Sheet1, giữ các mẫu thêm tay và bỏ qua các mẫu đã xoá.</p>
     <div class="nb-controls">
       <button type="button" class="nb-btn" id="nhap-mau" data-cap="sale.upload" data-need="edit">Nhập lại từ Sheet1</button>
       <button type="button" class="nb-btn-sm" id="tai-lai-rank">Đọc lại tab Ranking</button>
     </div>
+    <p class="nb-sub">Mẫu xoá ở tab Đánh giá sẽ không được thêm lại khi nhập từ Sheet1. Muốn theo dõi lại một mẫu, hoặc thêm mẫu chưa có trong Sheet1, thêm tay ở đây:</p>
+    <form id="form-them-mau" class="nb-controls" data-cap="sale.upload" data-need="edit">
+      <label class="nb-field">Acc <select class="dash-select" name="acc" aria-label="Acc"><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select></label>
+      <label class="nb-field">ASIN <input name="asin" required pattern="[Bb]0[A-Za-z0-9]{8}" class="nb-search" placeholder="B0…"></label>
+      <label class="nb-field">Mã nội bộ <input name="ma" class="nb-search" placeholder="BSV…"></label>
+      <label class="nb-field">Niche <input name="niche" class="nb-search"></label>
+      <button type="submit" class="nb-btn">Thêm mẫu</button>
+    </form>
   </section>
   <section class="nb-section">
     <h2>Mục tiêu rev cá nhân</h2>
@@ -550,6 +606,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
 <script src="/shim.js"></script>
 <script src="/app.js"></script>
 <script src="/danh_gia.js"></script>
+<script src="/bang.js"></script>
 <script src="/authui.js"></script>
 <script src="/main.js"></script>
 </body>

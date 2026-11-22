@@ -72,7 +72,20 @@ def khoi_tao() -> None:
           id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, asin TEXT, ngay TEXT, so_luong INTEGER,
           ghi_chu TEXT, nguoi TEXT, luc TEXT);
         CREATE TABLE IF NOT EXISTS cai_dat (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS mau_xoa (acc TEXT, asin TEXT, luc TEXT, PRIMARY KEY (acc, asin));
+        CREATE TABLE IF NOT EXISTS danh_gia_tay (
+          acc TEXT, asin TEXT, truong TEXT, gia_tri TEXT, nguoi TEXT, luc TEXT, PRIMARY KEY (acc, asin, truong));
+        CREATE TABLE IF NOT EXISTS dot_di (lan INTEGER PRIMARY KEY, ngay TEXT);
+        CREATE TABLE IF NOT EXISTS di_sl (
+          acc TEXT, asin TEXT, lan INTEGER, so_luong INTEGER, nguoi TEXT, luc TEXT, PRIMARY KEY (acc, asin, lan));
         """)
+        cot = {r[1] for r in c.execute("PRAGMA table_info(mau)")}
+        if "anh" not in cot:
+            c.execute("ALTER TABLE mau ADD COLUMN anh TEXT DEFAULT ''")
+        if "them_tay" not in cot:
+            c.execute("ALTER TABLE mau ADD COLUMN them_tay INTEGER DEFAULT 0")
+        if not c.execute("SELECT 1 FROM dot_di LIMIT 1").fetchone():
+            c.executemany("INSERT INTO dot_di (lan, ngay) VALUES (?, '')", [(i,) for i in range(1, 7)])
 
 
 # ------------------------------------------------------------------ tiện ích
@@ -346,20 +359,132 @@ def _tai_csv(gid: str) -> list[list[str]]:
     return list(csv.reader(io.StringIO(txt)))
 
 
+def _anh_sheet1() -> dict[int, str]:
+    """Đọc ID ảnh Drive trong công thức =IMAGE(...) cột H của Sheet1 (bản xlsx giữ công thức, CSV thì mất).
+    Trả {số dòng: id}. Lỗi thì trả rỗng — ảnh không được làm hỏng việc nhập danh sách."""
+    try:
+        import html as _h, zipfile as _z
+        url = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=xlsx"
+        data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=120).read()
+        z = _z.ZipFile(io.BytesIO(data))
+        wb = z.read("xl/workbook.xml").decode("utf-8", "replace")
+        rels = z.read("xl/_rels/workbook.xml.rels").decode("utf-8", "replace")
+        ten = os.environ.get("SHEET_PPC_TEN_MAU", "Sheet1")
+        m = re.search(r'<sheet\b[^>]*name="' + re.escape(ten) + r'"[^>]*r:id="([^"]+)"', wb)
+        if not m:
+            return {}
+        t = re.search(r'<Relationship\b[^>]*Id="' + m.group(1) + r'"[^>]*Target="([^"]+)"', rels) or \
+            re.search(r'<Relationship\b[^>]*Target="([^"]+)"[^>]*Id="' + m.group(1) + '"', rels)
+        path = t.group(1).lstrip("/")
+        path = path if path.startswith("xl/") else "xl/" + path
+        xml = z.read(path).decode("utf-8", "replace")
+        out = {}
+        for cm in re.finditer(r'<c r="H(\d+)"[^>]*>(.*?)</c>', xml, re.S):
+            f = re.search(r"<f[^>]*>(.*?)</f>", cm.group(2), re.S)
+            if not f:
+                continue
+            k = re.search(r"(?:[?&]id=|/d/)([A-Za-z0-9_-]{20,})", _h.unescape(f.group(1)))
+            if k:
+                out[int(cm.group(1))] = k.group(1)
+        return out
+    except Exception as e:
+        print("  ảnh Sheet1: không đọc được —", e)
+        return {}
+
+
 def nhap_mau_tu_sheet() -> dict:
-    rows = _tai_csv(GID_MAU)[1:]
+    """Nhập lại danh sách từ Sheet1. Giữ mẫu thêm tay; bỏ qua mẫu đã xoá trên tool."""
+    rows = _tai_csv(GID_MAU)
+    anh = _anh_sheet1()
     out = []
-    for r in rows:
+    for i, r in enumerate(rows[1:], start=2):
         r = r + [""] * 20
         asin, acc = r[4].strip(), r[3].strip()
         if asin.startswith("B0") and acc in ACCS:
-            out.append((acc, asin, r[1].strip(), r[5].strip(), r[10].strip(), r[15].strip(), r[2].strip()))
+            out.append((acc, asin, r[1].strip(), r[5].strip(), r[10].strip(), r[15].strip(), r[2].strip(), anh.get(i, "")))
     if not out:
         raise LoiNhap("Sheet1 không có dòng nào có Acc + ASIN")
     with _khoa, ket_noi() as c:
-        c.execute("DELETE FROM mau")
-        c.executemany("INSERT OR REPLACE INTO mau VALUES (?,?,?,?,?,?,?)", out)
-    return {"so_mau": len(out)}
+        xoa = {(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau_xoa")}
+        giu = [o for o in out if (o[0], o[1]) not in xoa]
+        c.execute("DELETE FROM mau WHERE COALESCE(them_tay, 0) = 0")
+        c.executemany("INSERT OR REPLACE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay) "
+                      "VALUES (?,?,?,?,?,?,?,?,0)", giu)
+        tong = c.execute("SELECT COUNT(*) FROM mau").fetchone()[0]
+    return {"so_mau": tong, "tu_sheet": len(giu), "bo_qua_da_xoa": len(out) - len(giu), "co_anh": sum(1 for o in giu if o[7])}
+
+
+def xoa_mau(items: list) -> int:
+    """Xoá mẫu khỏi danh sách quản lý (nhớ lại để lần nhập Sheet1 sau không thêm lại)."""
+    ds = [(str(x.get("acc", "")), str(x.get("asin", ""))) for x in items or []]
+    ds = [(a, s) for a, s in ds if a in ACCS and s.startswith("B0")]
+    if not ds:
+        raise LoiNhap("chưa chọn mẫu nào")
+    luc = dt.datetime.now().isoformat(timespec="seconds")
+    with _khoa, ket_noi() as c:
+        c.executemany("DELETE FROM mau WHERE acc=? AND asin=?", ds)
+        c.executemany("INSERT OR REPLACE INTO mau_xoa VALUES (?,?,?)", [(a, s, luc) for a, s in ds])
+    return len(ds)
+
+
+def them_mau(d: dict) -> dict:
+    acc, asin = str(d.get("acc", "")).strip(), str(d.get("asin", "")).strip().upper()
+    if acc not in ACCS or not re.fullmatch(r"B0[A-Z0-9]{8}", asin):
+        raise LoiNhap("cần acc và ASIN dạng B0XXXXXXXX")
+    with _khoa, ket_noi() as c:
+        c.execute("DELETE FROM mau_xoa WHERE acc=? AND asin=?", (acc, asin))
+        c.execute("INSERT OR REPLACE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay) VALUES (?,?,?,?,?,?,?,?,1)",
+                  (acc, asin, str(d.get("ma") or "").strip(), str(d.get("sku") or "").strip(), str(d.get("niche") or "").strip(),
+                   str(d.get("chay_ads") or "").strip(), "", str(d.get("anh") or "").strip()))
+    return {"acc": acc, "asin": asin}
+
+
+TRUONG_TAY = {"danh_gia", "ghi_chu_tay"}
+
+
+def luu_danh_gia(d: dict, nguoi: str) -> None:
+    acc, asin, truong = str(d.get("acc", "")), str(d.get("asin", "")), str(d.get("truong", ""))
+    if acc not in ACCS or not asin.startswith("B0") or truong not in TRUONG_TAY:
+        raise LoiNhap("thiếu acc / ASIN / trường")
+    v = str(d.get("gia_tri") or "")[:2000]
+    with _khoa, ket_noi() as c:
+        if v.strip():
+            c.execute("INSERT OR REPLACE INTO danh_gia_tay VALUES (?,?,?,?,?,?)",
+                      (acc, asin, truong, v, nguoi, dt.datetime.now().isoformat(timespec="seconds")))
+        else:
+            c.execute("DELETE FROM danh_gia_tay WHERE acc=? AND asin=? AND truong=?", (acc, asin, truong))
+
+
+def luu_di_sl(items: list, nguoi: str) -> int:
+    """Ghi nhiều ô đi hàng một lúc: [{acc, asin, lan, so_luong}] — so_luong rỗng/None = xoá ô."""
+    luc = dt.datetime.now().isoformat(timespec="seconds")
+    n = 0
+    with _khoa, ket_noi() as c:
+        for x in items or []:
+            acc, asin, lan = str(x.get("acc", "")), str(x.get("asin", "")), int(x.get("lan") or 0)
+            if acc not in ACCS or not asin.startswith("B0") or not (1 <= lan <= 50):
+                continue
+            v = x.get("so_luong")
+            v = None if v in (None, "") else int(round(float(str(v).replace(",", ""))))
+            if v is None:
+                c.execute("DELETE FROM di_sl WHERE acc=? AND asin=? AND lan=?", (acc, asin, lan))
+            else:
+                c.execute("INSERT OR REPLACE INTO di_sl VALUES (?,?,?,?,?,?)", (acc, asin, lan, v, nguoi, luc))
+            if not c.execute("SELECT 1 FROM dot_di WHERE lan=?", (lan,)).fetchone():
+                c.execute("INSERT INTO dot_di (lan, ngay) VALUES (?, '')", (lan,))
+            n += 1
+    return n
+
+
+def luu_dot(d: dict) -> None:
+    lan = int(d.get("lan") or 0)
+    if not (1 <= lan <= 50):
+        raise LoiNhap("lần đi hàng 1–50")
+    ngay = str(d.get("ngay") or "")
+    if ngay:
+        dt.date.fromisoformat(ngay)
+    with _khoa, ket_noi() as c:
+        c.execute("INSERT OR REPLACE INTO dot_di (lan, ngay) VALUES (?, ?)", (lan, ngay))
 
 
 _rank_cache = {"luc": 0, "data": None, "loi": ""}
@@ -417,24 +542,6 @@ def luu_cai_dat(d: dict) -> dict:
     return cai_dat()
 
 
-def them_di_hang(d: dict, nguoi: str) -> int:
-    acc, asin = str(d.get("acc", "")).strip(), str(d.get("asin", "")).strip()
-    sl = int(float(d.get("so_luong") or 0))
-    ngay = str(d.get("ngay") or dt.date.today().isoformat())
-    dt.date.fromisoformat(ngay)
-    if acc not in ACCS or not asin.startswith("B0") or sl == 0:
-        raise LoiNhap("cần acc, ASIN và số lượng khác 0")
-    with _khoa, ket_noi() as c:
-        cur = c.execute("INSERT INTO di_hang (acc, asin, ngay, so_luong, ghi_chu, nguoi, luc) VALUES (?,?,?,?,?,?,?)",
-                        (acc, asin, ngay, sl, str(d.get("ghi_chu") or "")[:300], nguoi, dt.datetime.now().isoformat(timespec="seconds")))
-        return cur.lastrowid
-
-
-def xoa_di_hang(i: int) -> None:
-    with _khoa, ket_noi() as c:
-        c.execute("DELETE FROM di_hang WHERE id=?", (int(i),))
-
-
 def du_lieu() -> dict:
     """Mọi thứ giao diện cần. Chỉ giữ mẫu có Name chứa 'ornament' hoặc nằm trong danh sách quản lý."""
     with ket_noi() as c:
@@ -445,11 +552,13 @@ def du_lieu() -> dict:
             ten[(r["acc"], r["asin"])] = (r["sku"], r["ten"])
         orn = {k for k, (_, t) in ten.items() if TU_LOC in t.lower()}
         giu = orn | ql
+        # Năm nay chỉ hiện mẫu đang quản lý; năm trước giữ cả bộ ornament làm tập mẫu để khớp.
+        nam_nay = str(NAM_NAY)
         asin_ngay = []
         tong = {}
         for r in c.execute("SELECT * FROM sb ORDER BY ngay"):
             k = (r["acc"], r["asin"])
-            if k not in giu:
+            if k not in (ql if r["ngay"][:4] == nam_nay else giu):
                 continue
             nam = int(r["ngay"][:4])
             d = dt.date.fromisoformat(r["ngay"])
@@ -462,8 +571,10 @@ def du_lieu() -> dict:
                 t[i] += r[f] or 0
         ngay = [[a, n, d, k, *[round(x, 2) for x in v]] for (a, n, d, k), v in sorted(tong.items(), key=lambda x: (x[0][2], x[0][0]))]
         ads = [[r["acc"], r["ngay"], r["asin"], r["impressions"], r["clicks"], r["spend"], r["sales"], r["orders"], r["units"]]
-               for r in c.execute("SELECT * FROM ads ORDER BY ngay") if (r["acc"], r["asin"]) in giu]
-        di = [dict(r) for r in c.execute("SELECT * FROM di_hang ORDER BY ngay DESC, id DESC")]
+               for r in c.execute("SELECT * FROM ads ORDER BY ngay") if (r["acc"], r["asin"]) in ql]
+        dot = [dict(r) for r in c.execute("SELECT * FROM dot_di ORDER BY lan")]
+        di_sl = [[r["acc"], r["asin"], r["lan"], r["so_luong"]] for r in c.execute("SELECT * FROM di_sl")]
+        tay = [[r["acc"], r["asin"], r["truong"], r["gia_tri"]] for r in c.execute("SELECT * FROM danh_gia_tay")]
         tl = [dict(r) for r in c.execute("SELECT * FROM tai_len ORDER BY id DESC LIMIT 60")]
         phu = {}
         for r in c.execute("SELECT acc, substr(ngay,1,4) nam, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n, "
@@ -480,5 +591,5 @@ def du_lieu() -> dict:
             "san_pham": ["acc", "asin", "sku", "ten"],
         },
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
-        "mau_quan_ly": mau, "di_hang": di, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
+        "mau_quan_ly": mau, "dot_di": dot, "di_sl": di_sl, "danh_gia_tay": tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
     }

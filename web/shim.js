@@ -37,7 +37,7 @@ window.dash = (() => {
     const fn = draws.get(name);
     if (!fn) return;
     for (const el of document.querySelectorAll(`[data-draw="${name}"]`)) {
-      if (el.closest('[hidden]')) continue;
+      if (el.parentElement?.closest('[hidden]')) continue; /* bản thân phần tử được tự ẩn/hiện */
       try { fn(el); } catch (e) { console.error('draw', name, e); }
     }
   }

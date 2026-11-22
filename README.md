@@ -11,10 +11,11 @@ Chỉ dùng thư viện chuẩn Python 3.10+, không cần `pip install`. Giao d
 - CTR = click ÷ hiển thị, CR ads = đơn ÷ click (từ file Ads); CR = đơn ÷ session (Sellerboard)
 - Rank tốt nhất ở ngày check mới nhất (kèm keyword và SV), rank tốt nhất từ trước tới nay, nhóm rank (Top 1–15 / 16–30 / 31–48 / Trang 2 / Trang 3 / Ngoài top 150) — đọc trực tiếp tab Ranking của sheet PPC, cache 10 phút
 - 4 nhóm Ngôi sao / Bò sữa / Câu hỏi / Con chó (ngưỡng chỉnh ở tab Dự báo)
-- Đi thêm hàng: ghi số lượng theo ngày cho từng mẫu, lưu trên tool
+- Bảng từng mẫu: ảnh (từ =IMAGE cột H Sheet1), ASIN mở trang Amazon, hàng lọc dưới tiêu đề (">10", "10-20", chữ, "!" loại, "-" ô trống), tích chọn để xoá khỏi danh sách, cột "Đơn mỗi ngày" và "Ads mỗi ngày" sổ ra/đóng lại, cột Đánh giá + Ghi chú điền tay, nút ⟳ đồng bộ rank
+- Đi thêm hàng: bảng kiểu sheet Lần 1..N (thêm lần được), mỗi lần có ngày chọn đi hàng; chọn vùng, copy/dán TSV với Google Sheets/Excel, gõ số, Delete
 - Mục tiêu rev cá nhân: đã đạt, dự kiến cuối mùa, cần mỗi ngày
 
-**Dự báo** — chỉ mẫu có Name chứa "Ornament" (cộng các mẫu trong danh sách quản lý):
+**Dự báo** — năm 2026 chỉ tính mẫu trong danh sách quản lý; năm 2025 là tập mẫu ornament để so nhịp mùa và khớp đường:
 - Năm trước dời +364 ngày cho trùng thứ; tổng acc = đường năm trước × tỷ lệ năm nay ÷ năm trước (chỉ để tham khảo vì số mẫu mỗi năm khác nhau)
 - Từng mẫu: khớp đường đơn + spend với mọi mẫu ornament năm trước *khác* (không dùng chính ASIN đó), dự báo = trung vị các mẫu khớp
 - Mẫu quản lý: tổng cộng từ từng mẫu

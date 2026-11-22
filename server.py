@@ -32,7 +32,7 @@ PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
-        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8")}
+        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8")}
 
 
 def _json(o) -> bytes:
@@ -113,10 +113,17 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
             d = json.loads(self._body() or b"{}")
-            if p == "/api/di-hang":
-                return self._gui(200, _json({"id": kho.them_di_hang(d, self._nguoi())}))
-            if p == "/api/di-hang/xoa":
-                kho.xoa_di_hang(d.get("id"))
+            if p == "/api/mau/xoa":
+                return self._gui(200, _json({"so_mau": kho.xoa_mau(d.get("items"))}))
+            if p == "/api/mau/them":
+                return self._gui(200, _json(kho.them_mau(d)))
+            if p == "/api/danh-gia":
+                kho.luu_danh_gia(d, self._nguoi())
+                return self._gui(200, _json({"ok": True}))
+            if p == "/api/di-hang/o":
+                return self._gui(200, _json({"so_o": kho.luu_di_sl(d.get("items"), self._nguoi())}))
+            if p == "/api/di-hang/dot":
+                kho.luu_dot(d)
                 return self._gui(200, _json({"ok": True}))
             if p == "/api/cai-dat":
                 return self._gui(200, _json(kho.luu_cai_dat(d)))
