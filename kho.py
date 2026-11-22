@@ -295,10 +295,13 @@ def doan_acc(asins: set[str]) -> str | None:
 
 # ------------------------------------------------------------------ ghi
 
-def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, nguoi: str = "") -> dict:
+def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, nguoi: str = "", nam: int | None = None) -> dict:
+    """`nam` = chỉ nhận file có MỌI ngày thuộc năm đó (mục "Số liệu tham chiếu 2025")."""
     loai = nhan_dang(data)
     if not loai:
         raise LoiNhap("không nhận ra loại file (cần Sellerboard 'Dashboard by product' hoặc Ads 'Advertised product')")
+    if nam and loai != "sellerboard":
+        raise LoiNhap(f"mục tham chiếu {nam} chỉ nhận file Sellerboard 'Dashboard by product'")
     if loai == "sellerboard":
         g = doc_sellerboard(data, ten_file, ngay or None)
         acc = acc or acc_tu_ten(ten_file) or doan_acc({a for _, a in g})
@@ -308,6 +311,9 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
     if acc not in ACCS:
         raise LoiNhap("không xác định được acc — chọn acc khi tải lên")
     ngays = sorted({d for d, _ in g})
+    if nam and any(d[:4] != str(nam) for d in ngays):
+        sai = [d for d in ngays if d[:4] != str(nam)]
+        raise LoiNhap(f"file có ngày ngoài năm {nam} ({sai[0]}{'…' if len(sai) > 1 else ''}) — số năm nay tải ở mục Tải file phía trên")
     with _khoa, ket_noi() as c:
         if loai == "sellerboard":
             c.executemany("DELETE FROM sb WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
@@ -422,6 +428,22 @@ def them_di_hang(d: dict, nguoi: str) -> int:
         return cur.lastrowid
 
 
+def xoa_nam(nam: int, acc: str | None = None) -> int:
+    """Xoá toàn bộ số Sellerboard của một năm (tuỳ chọn 1 acc) — để nạp lại bộ tham chiếu từ đầu."""
+    if not (2000 <= int(nam) <= 2100):
+        raise LoiNhap("năm không hợp lệ")
+    with _khoa, ket_noi() as c:
+        q, a = "DELETE FROM sb WHERE substr(ngay,1,4)=?", [str(int(nam))]
+        if acc:
+            if acc not in ACCS:
+                raise LoiNhap("acc không hợp lệ")
+            q += " AND acc=?"; a.append(acc)
+        n = c.execute(q, a).rowcount
+        c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (dt.datetime.now().isoformat(timespec="seconds"), "", f"(xoá số {nam})", "xoa", acc or "tất cả", "", "", n, ""))
+    return n
+
+
 def xoa_di_hang(i: int) -> None:
     with _khoa, ket_noi() as c:
         c.execute("DELETE FROM di_hang WHERE id=?", (int(i),))
@@ -458,7 +480,8 @@ def du_lieu() -> dict:
         di = [dict(r) for r in c.execute("SELECT * FROM di_hang ORDER BY ngay DESC, id DESC")]
         tl = [dict(r) for r in c.execute("SELECT * FROM tai_len ORDER BY id DESC LIMIT 60")]
         phu = {}
-        for r in c.execute("SELECT acc, substr(ngay,1,4) nam, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n FROM sb GROUP BY acc, nam"):
+        for r in c.execute("SELECT acc, substr(ngay,1,4) nam, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n, "
+                           "COUNT(DISTINCT asin) so_asin, ROUND(SUM(sales), 2) sales, SUM(units) units FROM sb GROUP BY acc, nam"):
             phu.setdefault("sellerboard", []).append(dict(r))
         for r in c.execute("SELECT acc, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n FROM ads GROUP BY acc"):
             phu.setdefault("ads", []).append(dict(r))

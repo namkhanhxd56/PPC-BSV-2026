@@ -83,6 +83,7 @@ ROUTES = {
     "/api/rank": ("sale.view", "view"),
     "/api/tai-len": ("sale.upload", "edit"),
     "/api/mau/nhap-sheet": ("sale.upload", "edit"),
+    "/api/xoa-nam": ("sale.upload", "edit"),
     "/api/di-hang": ("sale.edit", "edit"),
     "/api/di-hang/xoa": ("sale.edit", "edit"),
     "/api/cai-dat": ("sale.edit", "edit"),

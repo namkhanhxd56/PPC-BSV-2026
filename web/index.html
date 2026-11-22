@@ -500,7 +500,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
     <p class="nb-sub">Tải file hằng ngày, nhập danh sách mẫu, đặt mục tiêu. Nạp lại cùng acc và ngày thì số cũ bị thay, không cộng dồn.</p>
   </header>
   <section class="nb-section" id="tai-file-sec">
-    <h2>Tải file</h2>
+    <h2>Tải file hằng ngày (năm nay)</h2>
     <p class="nb-sub">Nhận 2 loại, tự nhận theo tiêu đề cột: Sellerboard “Dashboard by product” (ngày và acc lấy từ tên file) và báo cáo sản phẩm của Ads (Advertised product, hoặc bản xuất trang Products có cột “ASIN-SKU”). File Ads không có cột ngày thì phải chọn ngày ở dưới. Acc của file Ads tự đoán theo ASIN.</p>
     <div class="nb-controls">
       <label class="nb-field">Acc
@@ -513,6 +513,22 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
       <span>Kéo thả file vào đây hoặc bấm để chọn (chọn được nhiều file cùng lúc)</span>
     </label>
     <ul class="tai-ds" id="tai-ds"></ul>
+  </section>
+  <section class="nb-section" id="tham-chieu-2025">
+    <h2>Số liệu tham chiếu 2025</h2>
+    <p class="nb-sub">Bộ Sellerboard “Dashboard by product” mùa 01/11–31/12/2025, dùng làm đường năm trước và tập mẫu để khớp dự báo. Chỉ nhận file Sellerboard có mọi ngày thuộc năm 2025; tải lại cùng ngày thì số cũ của ngày đó bị thay. Khi lọc lại bộ 2025 (ví dụ chỉ giữ ornament), nên xoá số 2025 rồi nạp lại để không còn sót mẫu cũ.</p>
+    <div class="nb-controls">
+      <label class="nb-field">Acc của file
+        <select class="dash-select" id="tc-acc" aria-label="Acc của file 2025"><option value="">Tự nhận theo tên file</option><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
+      </label>
+      <button type="button" class="nb-btn-sm" id="tc-xoa" data-cap="sale.upload" data-need="edit">Xoá số 2025 để nạp lại</button>
+    </div>
+    <label class="tai-vung" id="tc-vung" data-cap="sale.upload" data-need="edit">
+      <input type="file" id="tc-file" multiple accept=".xlsx,.csv" data-cap="sale.upload" data-need="edit">
+      <span>Kéo thả file Sellerboard 2025 vào đây (chọn cả thư mục 61 file một lần được)</span>
+    </label>
+    <ul class="tai-ds" id="tc-ds"></ul>
+    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Acc</th><th>Từ</th><th>Đến</th><th>Số ngày</th><th>Số mẫu</th><th>Đơn</th><th>Doanh thu</th></tr></thead><tbody data-draw="tc-tom-tat"></tbody></table></div>
   </section>
   <section class="nb-section">
     <h2>Đã có số</h2>

@@ -83,31 +83,57 @@ function thongBao(t, loi) {
 
 /* ---------- Tab Dữ liệu ---------- */
 (() => {
-  const ds = document.getElementById('tai-ds');
-  const chon = document.getElementById('tai-file');
-  const vung = document.getElementById('tai-vung');
-  async function taiLen(files) {
-    const acc = document.getElementById('tai-acc').value, ngay = document.getElementById('tai-ngay').value;
+  /* Một hàm tải cho cả 2 vùng: vùng chính (năm nay + ads) và vùng tham chiếu 2025 (X-Nam = 2025). */
+  async function taiLen(files, o) {
+    const acc = document.getElementById(o.acc).value, ngay = o.ngay ? document.getElementById(o.ngay).value : '';
+    const dsEl = document.getElementById(o.ds);
     const list = [...files].filter((f) => /\.(xlsx|csv|txt|tsv)$/i.test(f.name) && !f.name.startsWith('~$'));
     if (!list.length) return;
     let ok = 0;
     for (const f of list) {
-      const li = document.createElement('li'); li.textContent = f.name + ' — đang đọc…'; ds.prepend(li);
+      const li = document.createElement('li'); li.textContent = f.name + ' — đang đọc…'; dsEl.prepend(li);
       try {
-        const r = await API.post('/api/tai-len', f, { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(acc), 'X-Ngay': encodeURIComponent(ngay) });
+        const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(acc), 'X-Ngay': encodeURIComponent(ngay) };
+        if (o.nam) h['X-Nam'] = String(o.nam);
+        const r = await API.post('/api/tai-len', f, h);
         li.textContent = `${f.name} — ${r.loai} · ${r.acc} · ${r.tu === r.den ? r.tu : r.tu + ' → ' + r.den} · ${r.so_dong} dòng ASIN`;
         li.className = 'ok'; ok++;
       } catch (e) { li.textContent = `${f.name} — KHÔNG nhận: ${e.message}`; li.className = 'loi'; }
     }
-    thongBao(`Đã nhận ${ok}/${list.length} file.`, ok < list.length);
+    thongBao(`Đã nhận ${ok}/${list.length} file${o.nam ? ' tham chiếu ' + o.nam : ''}.`, ok < list.length);
     await API.napLai();
   }
-  if (chon) chon.addEventListener('change', () => { taiLen(chon.files); chon.value = ''; });
-  if (vung) {
-    vung.addEventListener('dragover', (e) => { e.preventDefault(); vung.classList.add('keo'); });
-    vung.addEventListener('dragleave', () => vung.classList.remove('keo'));
-    vung.addEventListener('drop', (e) => { e.preventDefault(); vung.classList.remove('keo'); taiLen(e.dataTransfer.files); });
+  function noiVung(vungId, inputId, o) {
+    const v = document.getElementById(vungId), inp = document.getElementById(inputId);
+    if (inp) inp.addEventListener('change', () => { taiLen(inp.files, o); inp.value = ''; });
+    if (!v) return;
+    v.addEventListener('dragover', (e) => { e.preventDefault(); v.classList.add('keo'); });
+    v.addEventListener('dragleave', () => v.classList.remove('keo'));
+    v.addEventListener('drop', (e) => { e.preventDefault(); v.classList.remove('keo'); taiLen(e.dataTransfer.files, o); });
   }
+  noiVung('tai-vung', 'tai-file', { acc: 'tai-acc', ngay: 'tai-ngay', ds: 'tai-ds' });
+  noiVung('tc-vung', 'tc-file', { acc: 'tc-acc', ds: 'tc-ds', nam: 2025 });
+  const xoa = document.getElementById('tc-xoa');
+  if (xoa) xoa.addEventListener('click', async () => {
+    const acc = document.getElementById('tc-acc').value;
+    if (!xoa.dataset.chac) { xoa.dataset.chac = '1'; xoa.textContent = `Bấm lần nữa để xoá số 2025 của ${acc || 'mọi acc'}`; setTimeout(() => { delete xoa.dataset.chac; xoa.textContent = 'Xoá số 2025 để nạp lại'; }, 4000); return; }
+    delete xoa.dataset.chac; xoa.disabled = true;
+    try { const r = await API.post('/api/xoa-nam', { nam: 2025, acc }); thongBao(`Đã xoá ${r.so_dong} dòng số 2025${acc ? ' của ' + acc : ''}.`); await API.napLai(); }
+    catch (e) { thongBao('Không xoá được: ' + e.message, true); }
+    xoa.disabled = false; xoa.textContent = 'Xoá số 2025 để nạp lại';
+  });
+  dash.draw('tc-tom-tat', (tb) => {
+    const d = dash.data('pham_vi');
+    tb.replaceChildren();
+    if (d.status !== 'ok') return;
+    const R = (d.data.sellerboard || []).filter((r) => r.nam === '2025');
+    if (!R.length) { const tr = document.createElement('tr'); const c = document.createElement('td'); c.colSpan = 7; c.textContent = 'Chưa có số 2025 — tab Dự báo cần bộ này để có đường năm trước và tập mẫu khớp.'; tr.append(c); tb.append(tr); return; }
+    for (const r of R) {
+      const tr = document.createElement('tr');
+      for (const t of [r.acc, r.tu, r.den, r.n, NB.fN(r.so_asin), NB.fN(r.units), NB.fUSD(r.sales)]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
+      tb.append(tr);
+    }
+  });
   const nut = document.getElementById('nhap-mau');
   if (nut) nut.addEventListener('click', async () => {
     nut.disabled = true;

@@ -108,12 +108,15 @@ class H(BaseHTTPRequestHandler):
                 ten = os.path.basename(unquote(self.headers.get("X-Filename") or "").replace("\\", "/")).strip()
                 acc = unquote(self.headers.get("X-Acc") or "").strip() or None
                 ngay = unquote(self.headers.get("X-Ngay") or "").strip() or None
-                return self._gui(200, _json(kho.nhap_file(data, ten, acc, ngay, self._nguoi())))
+                nam = unquote(self.headers.get("X-Nam") or "").strip()
+                return self._gui(200, _json(kho.nhap_file(data, ten, acc, ngay, self._nguoi(), int(nam) if nam else None)))
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
             d = json.loads(self._body() or b"{}")
             if p == "/api/di-hang":
                 return self._gui(200, _json({"id": kho.them_di_hang(d, self._nguoi())}))
+            if p == "/api/xoa-nam":
+                return self._gui(200, _json({"so_dong": kho.xoa_nam(int(d.get("nam")), d.get("acc") or None)}))
             if p == "/api/di-hang/xoa":
                 kho.xoa_di_hang(d.get("id"))
                 return self._gui(200, _json({"ok": True}))

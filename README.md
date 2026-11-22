@@ -27,6 +27,8 @@ Chỉ dùng thư viện chuẩn Python 3.10+, không cần `pip install`. Giao d
 | Ads "Advertised product" | cột `Advertised ASIN` | cột Date; không có thì chọn ở ô Ngày | đoán theo ASIN |
 | Ads console, trang Products | cột `Products` = `ASIN-SKU` + `Impressions` + `Spend(USD)` | **phải chọn ở ô Ngày** (file không ghi ngày) | đoán theo ASIN |
 
+Mục **Số liệu tham chiếu 2025** (cùng tab) là vùng tải riêng cho bộ Sellerboard mùa 2025: chỉ nhận file Sellerboard có mọi ngày thuộc 2025, có nút xoá số 2025 (theo acc hoặc tất cả) để nạp lại bộ đã lọc, và bảng tóm tắt số ngày / số mẫu / đơn / doanh thu.
+
 Nạp lại cùng acc + ngày thì số cũ bị thay, không cộng dồn. Sellerboard cộng mọi marketplace theo ASIN.
 
 ## Chạy ở máy
