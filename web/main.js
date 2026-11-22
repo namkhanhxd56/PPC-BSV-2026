@@ -103,7 +103,7 @@ function thongBao(t, loi) {
       b.disabled = true;
       try {
         const x = await API.post('/api/tai-len/xoa', { id: r.id });
-        thongBao(`Đã xoá ${x.so_dong} dòng ${x.loai} của ${x.acc}, ngày ${x.tu === x.den ? x.tu : x.tu + ' → ' + x.den}. Tải lại file đúng nếu cần.`);
+        thongBao(`Đã xoá ${x.so_dong} dòng ${x.loai} của ${x.acc}, ngày ${x.tu === x.den ? x.tu : x.tu + ' → ' + x.den}. Những ngày này giờ trống — tải lại file đúng.`);
         b.remove();
         if (xong) xong();
         await API.napLai();
@@ -116,19 +116,24 @@ function thongBao(t, loi) {
     const dsEl = document.getElementById(o.ds);
     const list = [...files].filter((f) => /\.(xlsx|csv|txt|tsv)$/i.test(f.name) && !f.name.startsWith('~$'));
     if (!list.length) return;
-    let ok = 0;
+    let ok = 0, trung = 0, thay = 0;
     for (const f of list) {
       const li = document.createElement('li'); li.textContent = f.name + ' — đang đọc…'; dsEl.prepend(li);
       try {
         const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(acc), 'X-Ngay': encodeURIComponent(ngay) };
         if (o.nam) h['X-Nam'] = String(o.nam);
         const r = await API.post('/api/tai-len', f, h);
-        li.textContent = `${f.name} — ${r.loai} · ${r.acc} · ${r.tu === r.den ? r.tu : r.tu + ' → ' + r.den} · ${r.so_dong} dòng ASIN `;
-        li.className = 'ok'; ok++;
+        const kn = r.tu === r.den ? r.tu : r.tu + ' → ' + r.den;
+        const gio = (x) => x.replace('T', ' ').slice(0, 16);
+        let ghi = '';
+        if (r.trung) { ghi = ` — TRÙNG dữ liệu với lần tải lúc ${gio(r.trung.luc)} (${r.trung.ten_file}): số giữ nguyên, không cộng đôi`; trung++; }
+        else if (r.thay.length) { ghi = ` — ĐÃ THAY số cũ ngày ${kn} (tải lúc ${gio(r.thay[0].luc)}: ${r.thay[0].ten_file})`; thay++; }
+        li.textContent = `${f.name} — ${r.loai} · ${r.acc} · ${kn} · ${r.so_dong} dòng ASIN${ghi} `;
+        li.className = r.trung || r.thay.length ? 'canh' : 'ok'; ok++;
         li.append(nutXoa({ id: r.id, ten_file: f.name, loai: r.loai, acc: r.acc, tu: r.tu, den: r.den }, () => { li.className = 'loi'; li.firstChild.textContent = `${f.name} — đã xoá số của file này `; }));
       } catch (e) { li.textContent = `${f.name} — KHÔNG nhận: ${e.message}`; li.className = 'loi'; }
     }
-    thongBao(`Đã nhận ${ok}/${list.length} file${o.nam ? ' tham chiếu ' + o.nam : ''}.`, ok < list.length);
+    thongBao(`Đã nhận ${ok}/${list.length} file${o.nam ? ' tham chiếu ' + o.nam : ''}.` + (trung ? ` ${trung} file trùng dữ liệu đã có (số giữ nguyên).` : '') + (thay ? ` ${thay} file thay số cũ của ngày đã có — kiểm tra lại nếu tải nhầm.` : ''), ok < list.length || thay > 0);
     await API.napLai();
   }
   function noiVung(vungId, inputId, o) {
@@ -218,7 +223,11 @@ function thongBao(t, loi) {
         const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c);
       }
       const cx = document.createElement('td');
-      if ((r.loai === 'ads' || r.loai === 'sellerboard') && !String(r.tu).startsWith('2025')) cx.append(nutXoa(r));
+      if (r.bi_thay) {
+        cx.textContent = `đã bị thay lúc ${r.bi_thay.luc.replace('T', ' ').slice(5, 16)}`;
+        cx.title = `Số của những ngày này đang lấy từ lần tải sau: ${r.bi_thay.ten_file}. Muốn gỡ thì xoá ở dòng đó.`;
+        tr.classList.add('mo');
+      } else if ((r.loai === 'ads' || r.loai === 'sellerboard') && !String(r.tu).startsWith('2025')) cx.append(nutXoa(r));
       tr.append(cx);
       if (r.loai === 'xoa') tr.classList.add('mo');
       tb.append(tr);

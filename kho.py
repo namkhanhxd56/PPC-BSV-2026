@@ -41,6 +41,11 @@ class LoiNhap(Exception):
     pass
 
 
+def bay_gio() -> str:
+    """Giờ Việt Nam (UTC+7) dạng 2026-11-23T16:30:00 — server Railway chạy giờ UTC."""
+    return dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
 # ------------------------------------------------------------------ SQLite
 
 def ket_noi() -> sqlite3.Connection:
@@ -79,6 +84,8 @@ def khoi_tao() -> None:
         CREATE TABLE IF NOT EXISTS di_sl (
           acc TEXT, asin TEXT, lan INTEGER, so_luong INTEGER, nguoi TEXT, luc TEXT, PRIMARY KEY (acc, asin, lan));
         """)
+        if "van_tay" not in {r[1] for r in c.execute("PRAGMA table_info(tai_len)")}:
+            c.execute("ALTER TABLE tai_len ADD COLUMN van_tay TEXT DEFAULT ''")
         cot = {r[1] for r in c.execute("PRAGMA table_info(mau)")}
         if "anh" not in cot:
             c.execute("ALTER TABLE mau ADD COLUMN anh TEXT DEFAULT ''")
@@ -306,6 +313,14 @@ def doc_ads(data: bytes, ten_file: str, ngay_chon: str | None = None):
     return g
 
 
+def bi_thay_boi(c, r) -> dict | None:
+    if r["loai"] not in ("sellerboard", "ads"):
+        return None
+    m = c.execute("SELECT id, luc, ten_file FROM tai_len WHERE loai=? AND acc=? AND id>? AND tu<=? AND den>=? ORDER BY id LIMIT 1",
+                  (r["loai"], r["acc"], r["id"], r["den"], r["tu"])).fetchone()
+    return dict(m) if m else None
+
+
 def xoa_tai_len(i: int, nguoi: str = "") -> dict:
     """Xoá số của một lần tải lên: mọi dòng cùng loại, cùng acc, trong khoảng ngày của file đó.
     Không xoá bộ 2025 (bộ tham chiếu không tải lại được trên giao diện)."""
@@ -315,11 +330,18 @@ def xoa_tai_len(i: int, nguoi: str = "") -> dict:
             raise LoiNhap("không thấy lần tải lên này")
         if str(r["tu"]).startswith(str(NAM_NAY - 1)) or str(r["den"]).startswith(str(NAM_NAY - 1)):
             raise LoiNhap("không xoá số năm trước trên giao diện")
+        sau = bi_thay_boi(c, r)
+        if sau:
+            raise LoiNhap(f"lần tải này đã bị lần tải lúc {sau['luc'].replace('T', ' ')[:16]} ({sau['ten_file']}) thay — số đang dùng là của lần đó; muốn gỡ thì xoá ở dòng đó")
         bang = "sb" if r["loai"] == "sellerboard" else "ads"
         n = c.execute(f"DELETE FROM {bang} WHERE acc=? AND ngay BETWEEN ? AND ?", (r["acc"], r["tu"], r["den"])).rowcount
+        # Các lần tải TRƯỚC có ngày chồng lên đã bị lần này thay, số của chúng không còn → ghi lại cho nhật ký đúng sự thật
+        c.execute("UPDATE tai_len SET loai='xoa', ghi_chu=?, ten_file='(đã bị thay rồi xoá) ' || ten_file "
+                  "WHERE loai=? AND acc=? AND id<? AND tu<=? AND den>=?",
+                  ("Sellerboard" if bang == "sb" else "Advertised product", r["loai"], r["acc"], r["id"], r["den"], r["tu"]))
         c.execute("DELETE FROM tai_len WHERE id=?", (int(i),))
         c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
-                  (dt.datetime.now().isoformat(timespec="seconds"), nguoi, "(đã xoá) " + r["ten_file"], "xoa", r["acc"], r["tu"], r["den"], n,
+                  (bay_gio(), nguoi, "(đã xoá) " + r["ten_file"], "xoa", r["acc"], r["tu"], r["den"], n,
                    "Sellerboard" if bang == "sb" else "Advertised product"))
     return {"so_dong": n, "loai": "Sellerboard" if bang == "sb" else "Advertised product", "acc": r["acc"], "tu": r["tu"], "den": r["den"]}
 
@@ -359,7 +381,13 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
     if nam and any(d[:4] != str(nam) for d in ngays):
         sai = [d for d in ngays if d[:4] != str(nam)]
         raise LoiNhap(f"file có ngày ngoài năm {nam} ({sai[0]}{'…' if len(sai) > 1 else ''}) — chỉ nhận số năm {nam}; bộ 2025 đã nạp sẵn, không tải lại ở đây")
+    import hashlib
+    van_tay = hashlib.sha1(json.dumps(sorted((k, sorted(v.items())) for k, v in g.items()), default=str).encode()).hexdigest()[:20]
     with _khoa, ket_noi() as c:
+        truoc = [dict(r) for r in c.execute(
+            "SELECT id, luc, ten_file, tu, den, van_tay FROM tai_len WHERE loai=? AND acc=? AND tu<=? AND den>=? ORDER BY id DESC",
+            (loai, acc, ngays[-1], ngays[0]))]
+        trung = next((r for r in truoc if r["van_tay"] and r["van_tay"] == van_tay), None)
         if loai == "sellerboard":
             c.executemany("DELETE FROM sb WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
             c.executemany("INSERT INTO sb VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
@@ -372,11 +400,14 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
             c.executemany("INSERT INTO ads VALUES (?,?,?,?,?,?,?,?,?)", [
                 (acc, d, a, int(o["impressions"]), int(o["clicks"]), round(o["spend"], 2), round(o["sales"], 2),
                  int(o["orders"]), int(o["units"])) for (d, a), o in g.items()])
-        cur = c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
-                        (dt.datetime.now().isoformat(timespec="seconds"), nguoi, ten_file, loai, acc, ngays[0], ngays[-1], len(g), ""))
+        cur = c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu, van_tay) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (bay_gio(), nguoi, ten_file, loai, acc, ngays[0], ngays[-1], len(g), "", van_tay))
         id_tl = cur.lastrowid
     return {"id": id_tl, "loai": "Sellerboard" if loai == "sellerboard" else "Advertised product", "acc": acc,
-            "tu": ngays[0], "den": ngays[-1], "so_ngay": len(ngays), "so_dong": len(g)}
+            "tu": ngays[0], "den": ngays[-1], "so_ngay": len(ngays), "so_dong": len(g),
+            # trùng: dữ liệu giống hệt một lần tải trước → số không đổi; thay: các lần tải trước có ngày bị số mới thay
+            "trung": {"luc": trung["luc"], "ten_file": trung["ten_file"]} if trung else None,
+            "thay": [] if trung else [{"luc": r["luc"], "ten_file": r["ten_file"], "tu": r["tu"], "den": r["den"]} for r in truoc[:5]]}
 
 
 # ------------------------------------------------------------------ sheet PPC
@@ -569,7 +600,7 @@ def xoa_mau(items: list) -> int:
     ds = [(a, s) for a, s in ds if a in ACCS and s.startswith("B0")]
     if not ds:
         raise LoiNhap("chưa chọn mẫu nào")
-    luc = dt.datetime.now().isoformat(timespec="seconds")
+    luc = bay_gio()
     with _khoa, ket_noi() as c:
         c.executemany("DELETE FROM mau WHERE acc=? AND asin=?", ds)
         c.executemany("INSERT OR REPLACE INTO mau_xoa VALUES (?,?,?)", [(a, s, luc) for a, s in ds])
@@ -599,14 +630,14 @@ def luu_danh_gia(d: dict, nguoi: str) -> None:
     with _khoa, ket_noi() as c:
         if v.strip():
             c.execute("INSERT OR REPLACE INTO danh_gia_tay VALUES (?,?,?,?,?,?)",
-                      (acc, asin, truong, v, nguoi, dt.datetime.now().isoformat(timespec="seconds")))
+                      (acc, asin, truong, v, nguoi, bay_gio()))
         else:
             c.execute("DELETE FROM danh_gia_tay WHERE acc=? AND asin=? AND truong=?", (acc, asin, truong))
 
 
 def luu_di_sl(items: list, nguoi: str) -> int:
     """Ghi nhiều ô đi hàng một lúc: [{acc, asin, lan, so_luong}] — so_luong rỗng/None = xoá ô."""
-    luc = dt.datetime.now().isoformat(timespec="seconds")
+    luc = bay_gio()
     n = 0
     with _khoa, ket_noi() as c:
         for x in items or []:
@@ -670,7 +701,7 @@ def ranking(tai_lai: bool = False) -> dict:
         sv = _so(r[6]) if r[6].strip() else None
         cur["kw"].append({"keyword": r[5].strip(), "sv": sv, "pos": [_pos(r[i]) for i in cot],
                           "raw": [r[i].strip() for i in cot]})
-    data = {"cot_ngay": ngay, "asin": out, "luc": dt.datetime.now().isoformat(timespec="seconds")}
+    data = {"cot_ngay": ngay, "asin": out, "luc": bay_gio()}
     _rank_cache.update(luc=time.time(), data=data, loi="")
     return data
 
@@ -728,6 +759,10 @@ def du_lieu() -> dict:
         di_sl = [[r["acc"], r["asin"], r["lan"], r["so_luong"]] for r in c.execute("SELECT * FROM di_sl")]
         tay = [[r["acc"], r["asin"], r["truong"], r["gia_tri"]] for r in c.execute("SELECT * FROM danh_gia_tay")]
         tl = [dict(r) for r in c.execute("SELECT * FROM tai_len ORDER BY id DESC LIMIT 60")]
+        for r in tl:
+            b = bi_thay_boi(c, r)
+            r["bi_thay"] = {"luc": b["luc"], "ten_file": b["ten_file"]} if b else None
+            r.pop("van_tay", None)
         phu = {}
         for r in c.execute("SELECT acc, substr(ngay,1,4) nam, MIN(ngay) tu, MAX(ngay) den, COUNT(DISTINCT ngay) n, "
                            "COUNT(DISTINCT asin) so_asin, ROUND(SUM(sales), 2) sales, SUM(units) units FROM sb GROUP BY acc, nam"):
