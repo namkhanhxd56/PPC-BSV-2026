@@ -43,11 +43,11 @@ Mở http://127.0.0.1:8796. Ở máy (bind 127.0.0.1) không cần đăng nhập
 2. Gắn **Volume**, mount `/data`, đặt biến `DATA_DIR=/data` (không có Volume thì mỗi lần deploy mất hết số).
 3. Biến môi trường:
    - `SHEET_PPC_ID` — ID sheet PPC-10K3D BSV-BOH (Sheet1 = danh sách mẫu, tab Ranking = rank). Sheet phải để "ai có link đều xem được".
-   - `BRO_AUTH_URL`, `BRO_AUTH_API_KEY` — đăng nhập bro-auth. Thiếu hai biến này thì server **từ chối chạy** khi bind ra ngoài.
+   - (tuỳ chọn) `BRO_AUTH_URL`, `BRO_AUTH_API_KEY` — bật đăng nhập bro-auth. **Mặc định không đặt: tool chạy công khai**, ai có link đều xem, tải file, ghi đi hàng và đổi mục tiêu được.
    - (tuỳ chọn) `SHEET_PPC_GID_MAU` (mặc định 0), `SHEET_PPC_GID_RANK` (mặc định 2076978018).
 4. Lần đầu: tab Dữ liệu → "Nhập lại từ Sheet1", rồi kéo thả toàn bộ file Sellerboard 2025 (01/11–31/12) và 2026.
 
-Quyền (bro-auth): `sale.view` xem; `sale.upload` tải file + nhập danh sách; `sale.edit` đi hàng + mục tiêu. VIEWER chỉ xem.
+Khi bật bro-auth, quyền: `sale.view` xem; `sale.upload` tải file + nhập danh sách; `sale.edit` đi hàng + mục tiêu. VIEWER chỉ xem.
 
 ## Cấu trúc
 

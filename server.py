@@ -138,7 +138,7 @@ def main():
     host = os.environ.get("HOST", "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     auth.init(host)
     print(f"Sale Ornament 2026: http://{host}:{PORT}  kho={kho.DB_PATH}")
-    print(f"  auth    : {'bro-auth ' + auth.BASE_URL if auth.enabled() else 'TẮT (chỉ chạy ở máy)'}")
+    print(f"  auth    : {'bro-auth ' + auth.BASE_URL if auth.enabled() else 'TẮT — công khai, không đăng nhập'}")
     ThreadingHTTPServer((host, PORT), H).serve_forever()
 
 

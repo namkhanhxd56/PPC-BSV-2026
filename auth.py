@@ -103,15 +103,12 @@ def configured() -> bool:
 
 
 def init(bind_host: str) -> None:
-    """Dựng client. Bind ra ngoài mà chưa cấu hình auth thì thoát hẳn."""
+    """Dựng client. Chưa cấu hình bro-auth thì chạy CÔNG KHAI (người dùng chốt 22/11/2026:
+    tool để public, không khoá). Muốn khoá lại chỉ cần đặt BRO_AUTH_URL + BRO_AUTH_API_KEY."""
     global _auth
     if not configured():
         if bind_host not in ("127.0.0.1", "localhost", "::1"):
-            sys.exit(
-                f"\n  DỪNG: đang bind {bind_host} (ra ngoài) mà chưa cấu hình bro-auth.\n"
-                f"  Đặt BRO_AUTH_URL + BRO_AUTH_API_KEY, hoặc bind 127.0.0.1.\n"
-                f"  Không đẩy tool không khoá ra mạng.\n"
-            )
+            print(f"  auth    : CHẠY CÔNG KHAI — bind {bind_host}, không có đăng nhập; ai có link đều xem, tải file và sửa được")
         if BASE_URL and not API_KEY:
             print("  auth    : có BRO_AUTH_URL nhưng THIẾU BRO_AUTH_API_KEY → tắt auth")
         return
