@@ -141,6 +141,8 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
             d = json.loads(self._body() or b"{}")
+            if p == "/api/tai-len/xoa":
+                return self._gui(200, _json(kho.xoa_tai_len(d.get("id"), self._nguoi())))
             if p == "/api/mau/sua":
                 return self._gui(200, _json(kho.sua_mau(d)))
             if p == "/api/mau/xoa":

@@ -68,6 +68,8 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
 .tai-vung.keo { border-color: var(--c1); background: var(--color-panel); }
 .tai-vung input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .tai-ds { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 12px; }
+.nb-table tr.mo td { color: var(--color-fg-muted); }
+.tai-ds li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tai-ds li.ok { color: var(--color-ok); } .tai-ds li.loi { color: var(--color-bad); }
 
 .nb { display: grid; gap: var(--cds-gap-xl); font-variant-numeric: tabular-nums; }
@@ -577,12 +579,12 @@ td.sua-duoc { cursor: text; }
   </header>
   <section class="nb-section" id="tai-file-sec">
     <h2>Tải file hằng ngày (năm nay)</h2>
-    <p class="nb-sub">Nhận 2 loại, tự nhận theo tiêu đề cột: Sellerboard “Dashboard by product” (ngày và acc lấy từ tên file) và báo cáo sản phẩm của Ads (Advertised product, hoặc bản xuất trang Products có cột “ASIN-SKU”). File Ads không có cột ngày thì phải chọn ngày ở dưới. Acc của file Ads tự đoán theo ASIN.</p>
+    <p class="nb-sub">Nhận 2 loại, tự nhận theo tiêu đề cột: Sellerboard “Dashboard by product” (ngày và acc lấy từ tên file) và báo cáo sản phẩm của Ads (Advertised product, hoặc bản xuất trang Products có cột “ASIN-SKU”). File Ads không có cột ngày thì lấy ngày theo tên file (Products_Nov_2_2026 = 02/11/2026). Acc của file Ads tự đoán theo ASIN.</p>
     <div class="nb-controls">
       <label class="nb-field">Acc
         <select class="dash-select" id="tai-acc" aria-label="Acc của file"><option value="">Tự nhận</option><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
       </label>
-      <label class="nb-field" for="tai-ngay">Ngày của số liệu (nếu file không ghi) <input id="tai-ngay" type="date"></label>
+      <label class="nb-field" for="tai-ngay">Ngày của số liệu (chỉ khi file và tên file đều không ghi ngày) <input id="tai-ngay" type="date"></label>
     </div>
     <label class="tai-vung" id="tai-vung" data-cap="sale.upload" data-need="edit">
       <input type="file" id="tai-file" multiple accept=".xlsx,.csv,.txt,.tsv" data-cap="sale.upload" data-need="edit">
@@ -598,8 +600,8 @@ td.sua-duoc { cursor: text; }
   <section class="nb-section">
     <h2>Đã có số</h2>
     <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Loại</th><th>Acc</th><th>Năm</th><th>Từ</th><th>Đến</th><th>Số ngày</th></tr></thead><tbody data-draw="dl-pham-vi"></tbody></table></div>
-    <details><summary>Nhật ký tải lên</summary>
-      <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Lúc</th><th>File</th><th>Loại</th><th>Acc</th><th>Ngày</th><th>Dòng</th><th>Người</th></tr></thead><tbody data-draw="dl-nhat-ky"></tbody></table></div>
+    <details open><summary>Nhật ký tải lên — bấm Xoá để gỡ số của file tải nhầm</summary>
+      <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Lúc</th><th>File</th><th>Loại</th><th>Acc</th><th>Ngày</th><th>Dòng</th><th>Người</th><th></th></tr></thead><tbody data-draw="dl-nhat-ky"></tbody></table></div>
     </details>
   </section>
   <section class="nb-section">

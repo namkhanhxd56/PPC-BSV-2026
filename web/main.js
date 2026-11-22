@@ -91,6 +91,26 @@ function thongBao(t, loi) {
 /* ---------- Tab Dữ liệu ---------- */
 (() => {
   /* Một hàm tải cho cả 2 vùng: vùng chính (năm nay + ads) và vùng tham chiếu 2025 (X-Nam = 2025). */
+  /* Nút xoá số của một lần tải lên (bấm 2 lần để chắc). Xoá mọi dòng cùng loại, cùng acc, trong khoảng ngày của file. */
+  function nutXoa(r, xong) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'nb-btn-sm nb-nguy'; b.textContent = 'Xoá';
+    b.dataset.cap = 'sale.upload'; b.dataset.need = 'edit';
+    const ngay = r.tu === r.den ? r.tu : r.tu + ' → ' + r.den;
+    b.title = `Xoá số ${r.loai === 'ads' ? 'Advertised product' : r.loai === 'sellerboard' ? 'Sellerboard' : r.loai} của ${r.acc}, ngày ${ngay}`;
+    b.addEventListener('click', async () => {
+      if (!b.dataset.chac) { b.dataset.chac = '1'; b.textContent = 'Bấm lần nữa để xoá'; setTimeout(() => { delete b.dataset.chac; b.textContent = 'Xoá'; }, 4000); return; }
+      b.disabled = true;
+      try {
+        const x = await API.post('/api/tai-len/xoa', { id: r.id });
+        thongBao(`Đã xoá ${x.so_dong} dòng ${x.loai} của ${x.acc}, ngày ${x.tu === x.den ? x.tu : x.tu + ' → ' + x.den}. Tải lại file đúng nếu cần.`);
+        b.remove();
+        if (xong) xong();
+        await API.napLai();
+      } catch (e) { b.disabled = false; thongBao('Không xoá được: ' + e.message, true); }
+    });
+    return b;
+  }
   async function taiLen(files, o) {
     const acc = document.getElementById(o.acc).value, ngay = o.ngay ? document.getElementById(o.ngay).value : '';
     const dsEl = document.getElementById(o.ds);
@@ -103,8 +123,9 @@ function thongBao(t, loi) {
         const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(acc), 'X-Ngay': encodeURIComponent(ngay) };
         if (o.nam) h['X-Nam'] = String(o.nam);
         const r = await API.post('/api/tai-len', f, h);
-        li.textContent = `${f.name} — ${r.loai} · ${r.acc} · ${r.tu === r.den ? r.tu : r.tu + ' → ' + r.den} · ${r.so_dong} dòng ASIN`;
+        li.textContent = `${f.name} — ${r.loai} · ${r.acc} · ${r.tu === r.den ? r.tu : r.tu + ' → ' + r.den} · ${r.so_dong} dòng ASIN `;
         li.className = 'ok'; ok++;
+        li.append(nutXoa({ id: r.id, ten_file: f.name, loai: r.loai, acc: r.acc, tu: r.tu, den: r.den }, () => { li.className = 'loi'; li.firstChild.textContent = `${f.name} — đã xoá số của file này `; }));
       } catch (e) { li.textContent = `${f.name} — KHÔNG nhận: ${e.message}`; li.className = 'loi'; }
     }
     thongBao(`Đã nhận ${ok}/${list.length} file${o.nam ? ' tham chiếu ' + o.nam : ''}.`, ok < list.length);
@@ -192,9 +213,14 @@ function thongBao(t, loi) {
     if (d.status !== 'ok') return;
     for (const r of d.data.slice(0, 40)) {
       const tr = document.createElement('tr');
-      for (const t of [r.luc.replace('T', ' ').slice(0, 16), r.ten_file, r.loai === 'ads' ? 'Advertised product' : 'Sellerboard', r.acc, r.tu === r.den ? r.tu : r.tu + ' → ' + r.den, r.so_dong, (r.nguoi || '').split('@')[0]]) {
+      const loai = r.loai === 'ads' ? 'Advertised product' : r.loai === 'sellerboard' ? 'Sellerboard' : r.loai === 'xoa' ? 'Đã xoá ' + (r.ghi_chu || '') : r.loai;
+      for (const t of [r.luc.replace('T', ' ').slice(0, 16), r.ten_file, loai, r.acc, r.tu === r.den ? r.tu : (r.tu || '') + ' → ' + (r.den || ''), r.so_dong, (r.nguoi || '').split('@')[0]]) {
         const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c);
       }
+      const cx = document.createElement('td');
+      if ((r.loai === 'ads' || r.loai === 'sellerboard') && !String(r.tu).startsWith('2025')) cx.append(nutXoa(r));
+      tr.append(cx);
+      if (r.loai === 'xoa') tr.classList.add('mo');
       tb.append(tr);
     }
   });

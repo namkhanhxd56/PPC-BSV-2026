@@ -26,10 +26,10 @@ Chỉ dùng thư viện chuẩn Python 3.10+, không cần `pip install`. Giao d
 |---|---|---|---|
 | Sellerboard "Dashboard by product" (.xlsx/.csv) | cột `SalesOrganic` + `ASIN` | từ tên file `product_DD_MM_YYYY-…`, hoặc cột Date | tên file: `SHINAVIE_…`, `SHINEWIS_…`, `Summary_Dashboard…` = 630PM |
 | Ads "Advertised product" | cột `Advertised ASIN` | cột Date; không có thì chọn ở ô Ngày | đoán theo ASIN |
-| Ads console, trang Products | cột `Products` = `ASIN-SKU` + `Impressions` + `Spend(USD)` | **phải chọn ở ô Ngày** (file không ghi ngày) | đoán theo ASIN |
+| Ads console, trang Products | cột `Products` = `ASIN-SKU` + `Impressions` + `Spend(USD)` | **theo tên file**: `Products_Nov_2_2026…` = 02/11/2026 (không có thì chọn ô Ngày) | đoán theo ASIN |
 
 
-Nạp lại cùng acc + ngày thì số cũ bị thay, không cộng dồn. Sellerboard cộng mọi marketplace theo ASIN.
+Nạp lại cùng acc + ngày thì số cũ bị thay, không cộng dồn. Tải nhầm: bấm **Xoá** ở dòng file vừa tải hoặc ở Nhật ký tải lên — xoá mọi số cùng loại, cùng acc, trong các ngày của file đó (số năm trước không xoá được). Sellerboard cộng mọi marketplace theo ASIN.
 
 ## Chạy ở máy
 
