@@ -27,9 +27,11 @@ Chỉ dùng thư viện chuẩn Python 3.10+, không cần `pip install`. Giao d
 | Sellerboard "Dashboard by product" (.xlsx/.csv) | cột `SalesOrganic` + `ASIN` | từ tên file `product_DD_MM_YYYY-…`, hoặc cột Date | tên file: `SHINAVIE_…`, `SHINEWIS_…`, `Summary_Dashboard…` = 630PM |
 | Ads "Advertised product" | cột `Advertised ASIN` | cột Date; không có thì chọn ở ô Ngày | đoán theo ASIN |
 | Ads console, trang Products | cột `Products` = `ASIN-SKU` + `Impressions` + `Spend(USD)` | **theo tên file**: `Products_Nov_2_2026…` = 02/11/2026 (không có thì chọn ô Ngày) | đoán theo ASIN |
+| Sellerboard Advertising Performance Report | cột `Ad Spent` + `PPC ACOS` (số tổng cả acc, 1 ngày) | tên file `_DD_MM_YYYY-DD_MM_YYYY` (phải 1 ngày) | tiền tố tên file |
+| Sellerboard Stock history report | cột `FBA/FBM Stock` + `ASIN` | tên file `_DD_MM_YYYY_` | tiền tố tên file |
 
 
-Nạp lại cùng acc + ngày thì số cũ bị thay, không cộng dồn. Tải nhầm: bấm **Xoá** ở dòng file vừa tải hoặc ở Nhật ký tải lên — xoá mọi số cùng loại, cùng acc, trong các ngày của file đó (số năm trước không xoá được). Sellerboard cộng mọi marketplace theo ASIN.
+Từ 23/11/2026 mỗi ngày tải 3 file Sellerboard: Dashboard by product (orders, sale, ads spend theo ASIN), Advertising Performance (ads tổng acc), Stock history (Available = FBA/FBM Stock, Reserved, Inbound = Sent to FBA; chỉ lấy dòng Amazon.com vì dòng Amazon.com.mx là cùng kho Mỹ). File Ads console không cần nữa, số cũ vẫn giữ. Nạp lại cùng acc + ngày thì số cũ bị thay, không cộng dồn. Tải nhầm: bấm **Xoá** ở dòng file vừa tải hoặc ở Nhật ký tải lên — xoá mọi số cùng loại, cùng acc, trong các ngày của file đó (số năm trước không xoá được). Sellerboard cộng mọi marketplace theo ASIN.
 
 ## Chạy ở máy
 

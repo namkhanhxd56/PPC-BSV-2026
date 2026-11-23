@@ -208,6 +208,9 @@ td.sua-duoc { cursor: text; }
 .nb-bang-db td, .nb-bang-db th { padding: 6px 10px; }
 .nb-bang-db td.db-anh { padding: 2px 6px; width: 30px; }
 .nb-bang-db td.db-anh img { display: block; width: 26px; height: 26px; object-fit: cover; border-radius: 4px; border: 1px solid var(--color-border-line); background: #fff; }
+.nb-han-di { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--color-bad) 10%, var(--color-bg)); border-left: 4px solid var(--color-bad); font-weight: 600; }
+.nb-han-di.qua { background: var(--color-panel); border-left-color: var(--color-fg-muted); color: var(--color-fg-muted); font-weight: 400; }
+.nb-bang-chinh td.k-ton_av { font-weight: 600; }
 .nb-th { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nb-loc-nut { font: inherit; font-size: 11px; line-height: 1; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--color-fg-muted); cursor: pointer; }
 .nb-loc-nut:hover { border-color: var(--color-border-line); color: var(--color-fg); }
@@ -316,7 +319,8 @@ td.sua-duoc { cursor: text; }
   <div class="nb-kpis" id="dg-the">
     <div class="nb-card" id="the-trang-1"><span class="nb-card-label">Mẫu ở trang 1 · <span data-draw="tr1-acc-ten">—</span> · check <span data-draw="tr1-ngay">—</span></span><span><span class="nb-big" data-draw="tr1-so">—</span> <span class="nb-card-note">mẫu ở trang 1</span></span><span class="nb-card-note"><span data-draw="tr1-chenh">—</span></span></div>
     <div class="nb-card"><span class="nb-card-label">Tổng sale · <span data-draw="dg-khoang">—</span></span><span class="nb-big" data-draw="dg-sales">—</span><span class="nb-card-note"><span data-draw="dg-sales-ngay">—</span> · <span data-draw="dg-units">—</span></span></div>
-    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · Orders ads / Total <span data-draw="dg-ads-pct">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Tồn kho · <span data-draw="tk-ton-ngay">—</span></span><span class="nb-big" data-draw="tk-ton-av">—</span><span class="nb-card-note">Available · Reserved <span data-draw="tk-ton-res">—</span> · Inbound <span data-draw="tk-ton-in">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · Orders ads / Total <span data-draw="dg-ads-pct">—</span></span><span class="nb-card-note" data-draw="dg-ads-sb"></span></div>
     <div class="nb-card"><span class="nb-card-label">CTR (click ÷ hiển thị)</span><span class="nb-big" data-draw="dg-ctr">—</span><span class="nb-card-note">CR ads (orders ads ÷ click) <span data-draw="dg-cr-ads">—</span></span></div>
     <div class="nb-card"><span class="nb-card-label">Lãi (NetProfit)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có orders: <span data-draw="dg-co-ban">—</span></span></div>
   </div>
@@ -359,6 +363,7 @@ td.sua-duoc { cursor: text; }
 
   <section class="nb-section" id="di-hang">
     <h2>Đi thêm hàng</h2>
+    <p class="nb-han-di" data-draw="han-di-hang"></p>
     <p class="nb-sub">Mỗi lần đi hàng là một cột; dòng trên cùng là ngày chọn đi hàng của lần đó. Bảng giống sheet: bấm hoặc kéo để chọn ô, bấm tiêu đề để chọn cả cột, Cmd/Ctrl+C copy, Cmd/Ctrl+V dán (dán được cả khối từ Google Sheets/Excel), gõ số để sửa, Delete để xoá, Enter/Tab để đi tiếp. Lưu ngay khi sửa. Dòng theo cùng bộ lọc và thứ tự của bảng trên; cột "Đã đi thêm" ở bảng trên là tổng các lần.</p>
     <div class="nb-controls">
       <button type="button" class="nb-btn-sm" id="di-them-lan" data-cap="sale.edit" data-need="edit">+ Thêm lần đi hàng</button>
@@ -600,7 +605,7 @@ td.sua-duoc { cursor: text; }
   </header>
   <section class="nb-section" id="tai-file-sec">
     <h2>Tải file hằng ngày (năm nay)</h2>
-    <p class="nb-sub">Nhận 2 loại, tự nhận theo tiêu đề cột: Sellerboard “Dashboard by product” (ngày và acc lấy từ tên file) và báo cáo sản phẩm của Ads (Advertised product, hoặc bản xuất trang Products có cột “ASIN-SKU”). File Ads không có cột ngày thì lấy ngày theo tên file (Products_Nov_2_2026 = 02/11/2026). Acc của file Ads tự đoán theo ASIN.</p>
+    <p class="nb-sub">Mỗi ngày tải 3 file Sellerboard của từng acc (giữ nguyên tên file — ngày và acc lấy từ tên): <b>Dashboard by product</b> (orders, sale, ads spend theo ASIN), <b>Advertising Performance Report</b> (số ads tổng của acc, chọn đúng 1 ngày) và <b>Stock history report</b> (tồn kho: Available, Reserved, Inbound). File Ads console cũ vẫn nhận được nhưng không cần nữa; số đã nạp trước đây vẫn giữ.</p>
     <div class="nb-controls">
       <label class="nb-field">Acc
         <select class="dash-select" id="tai-acc" aria-label="Acc của file"><option value="">Tự nhận</option><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>

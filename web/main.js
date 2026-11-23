@@ -14,7 +14,8 @@ window.API = (() => {
       dash.setSources({
         ngay: doiObj(d.cot.ngay, d.ngay), asin_ngay: doiObj(d.cot.asin_ngay, d.asin_ngay), ads_ngay: doiObj(d.cot.ads_ngay, d.ads_ngay),
         san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_quan_ly: d.mau_quan_ly, cai_dat: d.cai_dat || {},
-        ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
+        ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
+        ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
         tai_len: d.tai_len, pham_vi: d.pham_vi,
       }, 'ok');
@@ -242,8 +243,10 @@ function thongBao(t, loi) {
       for (const t of [loai, r.acc, r.nam || (r.tu || '').slice(0, 4), r.tu, r.den, r.n]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
       tb.append(tr);
     };
-    for (const r of d.data.sellerboard || []) dong('Sellerboard', r);
-    for (const r of d.data.ads || []) dong('Advertised product', r);
+    for (const r of d.data.sellerboard || []) dong('Sellerboard Dashboard', r);
+    for (const r of d.data.ads_acc || []) dong('Advertising Performance', r);
+    for (const r of d.data.ton_kho || []) dong('Tồn kho', r);
+    for (const r of d.data.ads || []) dong('Advertised product (cũ)', r);
   });
   dash.draw('dl-nhat-ky', (tb) => {
     const d = dash.data('tai_len');
@@ -251,7 +254,8 @@ function thongBao(t, loi) {
     if (d.status !== 'ok') return;
     for (const r of d.data.slice(0, 40)) {
       const tr = document.createElement('tr');
-      const loai = r.loai === 'ads' ? 'Advertised product' : r.loai === 'sellerboard' ? 'Sellerboard' : r.loai === 'xoa' ? 'Đã xoá ' + (r.ghi_chu || '') : r.loai;
+      const TEN = { ads: 'Advertised product (cũ)', sellerboard: 'Sellerboard Dashboard', ton_kho: 'Tồn kho', ads_acc: 'Advertising Performance' };
+      const loai = r.loai === 'xoa' ? 'Đã xoá ' + (r.ghi_chu || '') : TEN[r.loai] || r.loai;
       for (const t of [r.luc.replace('T', ' ').slice(0, 16), r.ten_file, loai, r.acc, r.tu === r.den ? r.tu : (r.tu || '') + ' → ' + (r.den || ''), r.so_dong, (r.nguoi || '').split('@')[0]]) {
         const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c);
       }
@@ -260,7 +264,7 @@ function thongBao(t, loi) {
         cx.textContent = `đã bị thay lúc ${r.bi_thay.luc.replace('T', ' ').slice(5, 16)}`;
         cx.title = `Số của những ngày này đang lấy từ lần tải sau: ${r.bi_thay.ten_file}. Muốn gỡ thì xoá ở dòng đó.`;
         tr.classList.add('mo');
-      } else if ((r.loai === 'ads' || r.loai === 'sellerboard') && !String(r.tu).startsWith('2025')) cx.append(nutXoa(r));
+      } else if (['ads', 'sellerboard', 'ton_kho', 'ads_acc'].includes(r.loai) && !String(r.tu).startsWith('2025')) cx.append(nutXoa(r));
       tr.append(cx);
       if (r.loai === 'xoa') tr.classList.add('mo');
       tb.append(tr);

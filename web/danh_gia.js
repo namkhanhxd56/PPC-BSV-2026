@@ -40,8 +40,8 @@ const DG = (() => {
 
 dash.calc('dg_bang', {
   title: 'Đánh giá từng mẫu quản lý',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'ads_ngay', 'di_sl', 'danh_gia_tay', 'mo_hinh', 'khop', 'bcg'],
-  fn: (mau_quan_ly, asin_ngay, ads_ngay, di_sl, danh_gia_tay, mo_hinh, khop, bcg) => {
+  inputs: ['mau_quan_ly', 'asin_ngay', 'ads_ngay', 'di_sl', 'danh_gia_tay', 'mo_hinh', 'khop', 'bcg', 'ton_kho'],
+  fn: (mau_quan_ly, asin_ngay, ads_ngay, di_sl, danh_gia_tay, mo_hinh, khop, bcg, ton_kho) => {
     const K = DG.khoang(mo_hinh);
     const list = mau_quan_ly.filter((m) => K.acc === 'Tất cả' || m.acc === K.acc);
     const key = (a, s) => a + '|' + s;
@@ -74,6 +74,13 @@ dash.calc('dg_bang', {
     }
     for (const d of di_sl) { const o = R.get(key(d.acc, d.asin)); if (o) { o.di_hang += Number(d.so_luong); o.di_lan[d.lan] = Number(d.so_luong); } }
     for (const d of danh_gia_tay) { const o = R.get(key(d.acc, d.asin)); if (o) o.tay[d.truong] = d.gia_tri; }
+    /* Tồn kho: ngày tồn mới nhất của từng acc (không vượt ngày cuối khoảng đang xem) */
+    const ngayTon = {};
+    for (const t of ton_kho) if (t.ngay <= K.den && (!ngayTon[t.acc] || t.ngay > ngayTon[t.acc])) ngayTon[t.acc] = t.ngay;
+    for (const t of ton_kho) {
+      if (t.ngay !== ngayTon[t.acc]) continue;
+      const o = R.get(key(t.acc, t.asin)); if (o) o.ton = { av: t.av, res: t.res, inb: t.inb, ngay: t.ngay };
+    }
     const KH = new Map(khop.map((r) => [key(r.acc, r.asin), r]));
     const BC = new Map(bcg.map((r) => [key(r.acc, r.asin), r]));
     return [...R.values()].map((o) => {
@@ -93,6 +100,7 @@ dash.calc('dg_bang', {
         du_bao_units: kh?.du_bao_units ?? null, du_bao_thap: kh?.du_bao_thap ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
         du_bao_rev: kh?.du_bao_units != null && gia ? kh.du_bao_units * gia : null,
         di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, mua_ngay: o.mua_ngay, ads_rep: o.ads_rep, anh: o.anh || '', anh_v: o.anh_v || 0,
+        ton_av: o.ton?.av ?? null, ton_res: o.ton?.res ?? null, ton_in: o.ton?.inb ?? null, ton_ngay: o.ton?.ngay ?? null,
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '', nhom_tay: o.tay.nhom_tay ?? '',
       };
     });
@@ -126,9 +134,11 @@ dash.calc('dg_ngay', {
 
 dash.calc('dg_tong', {
   title: 'Tổng mẫu quản lý trong khoảng ngày',
-  inputs: ['dg_bang', 'mo_hinh'],
-  fn: (B, mo_hinh) => {
+  inputs: ['dg_bang', 'mo_hinh', 'ads_acc'],
+  fn: (B, mo_hinh, ads_acc) => {
     const K = DG.khoang(mo_hinh);
+    const AA = ads_acc.filter((r) => (K.acc === 'Tất cả' || r.acc === K.acc) && r.ngay >= K.tu && r.ngay <= K.den);
+    const sa = (f) => AA.reduce((t, r) => t + (Number(r[f]) || 0), 0);
     const s = (f) => DG.sum(B, f);
     const sales = s('sales');
     const sales_ppc = B.reduce((t, r) => t + (r.ads_sale_pct != null ? r.ads_sale_pct * r.sales : 0), 0);
@@ -138,6 +148,9 @@ dash.calc('dg_tong', {
       ads_sale_pct: DG.chia(sales_ppc, sales), units_ppc: s('units_ppc'), orders_ads_pct: DG.chia(s('units_ppc'), s('units')), tacos: DG.chia(s('ads'), sales),
       ctr: DG.chia(s('clicks'), s('impressions')), cr_ads: DG.chia(s('ads_orders'), s('clicks')), cr: DG.chia(s('units'), s('sessions')),
       co_ads: s('impressions') > 0, di_hang: s('di_hang'),
+      ton_av: B.some((r) => r.ton_av != null) ? s('ton_av') : null, ton_res: s('ton_res'), ton_in: s('ton_in'),
+      ton_ngay: B.map((r) => r.ton_ngay).filter(Boolean).sort().at(-1) ?? null,
+      sb_ngay: new Set(AA.map((r) => r.ngay)).size, sb_spent: sa('ad_spent'), sb_ppc: sa('ppc_sales'), sb_sales: sa('sales'),
     }];
   },
 });
@@ -227,6 +240,15 @@ dash.calc('dg_trang1', {
   put('dg-cr-ads', T, (r) => (r.co_ads ? NB.fP(r.cr_ads) : 'chưa có file ads'));
   put('dg-lai', T, (r) => NB.fUSD(r.loi_nhuan));
   put('dg-co-ban', T, (r) => `${NB.fN(r.co_ban)} / ${NB.fN(r.so_mau)}`);
+  put('tk-ton-av', T, (r) => (r.ton_av == null ? 'chưa có file tồn' : NB.fN(r.ton_av)));
+  put('tk-ton-res', T, (r) => NB.fN(r.ton_res));
+  put('tk-ton-in', T, (r) => NB.fN(r.ton_in));
+  put('tk-ton-ngay', T, (r) => (r.ton_ngay ? dmy(r.ton_ngay) : '—'));
+  dash.draw('dg-ads-sb', (el) => {
+    const r = T();
+    el.textContent = !r || !r.sb_ngay ? 'Chưa có Advertising Performance (Sellerboard) trong khoảng này'
+      : `Theo Advertising Performance (${r.sb_ngay}/${r.so_ngay} ngày): spend ${NB.fUSD(r.sb_spent)} · PPC sales ${NB.fUSD(r.sb_ppc)} · ACOS ${r.sb_ppc ? NB.fP(r.sb_spent / r.sb_ppc) : '—'} · TACoS ${r.sb_sales ? NB.fP(r.sb_spent / r.sb_sales) : '—'}`;
+  });
   const TR = () => {
     const d = dash.data('dg_trang1');
     if (d.status !== 'ok' || !d.data?.length) return null;
@@ -292,12 +314,19 @@ dash.calc('dg_trang1', {
     const thanh = document.createElement('div'); thanh.className = 'ht-thanh'; thanh.setAttribute('role', 'img'); thanh.setAttribute('aria-label', `Đã đi ${thu}/${tong} ngày của hành trình`);
     const da = document.createElement('span'); da.className = 'ht-da'; da.style.width = (thu / tong) * 100 + '%';
     thanh.append(da);
-    for (const [d, t, ten] of [['2026-11-27', 'BF', 'Black Friday'], ['2026-11-30', 'CM', 'Cyber Monday'], ['2026-12-24', '24/12', 'Kết thúc làm việc']]) {
+    for (const [d, t, ten] of [['2026-11-27', 'BF', 'Black Friday'], ['2026-11-30', 'CM · hạn đi hàng', 'Cyber Monday — hạn đi hàng muộn nhất'], ['2026-12-24', '24/12', 'Kết thúc làm việc']]) {
       const m = document.createElement('i'); m.className = 'ht-moc'; m.style.left = ((Math.round((Date.parse(d) - Date.parse(HT_TU)) / 864e5) + 0.5) / tong) * 100 + '%'; m.title = ten + ' ' + dmy(d); m.dataset.t = t; thanh.append(m);
     }
     el.append(chu, thanh);
   });
-  setInterval(() => dash.draw('hanh-trinh'), 10 * 60 * 1000);
+  setInterval(() => { dash.draw('hanh-trinh'); dash.draw('han-di-hang'); }, 10 * 60 * 1000);
+  /* Hạn đi hàng muộn nhất: 30/11 */
+  const HAN_DI = '2026-11-30';
+  dash.draw('han-di-hang', (el) => {
+    const nay = homNayVN(), con = Math.round((Date.parse(HAN_DI) - Date.parse(nay)) / 864e5);
+    el.classList.toggle('qua', con < 0);
+    el.textContent = con > 0 ? `Hạn đi hàng muộn nhất: 30/11 — còn ${con} ngày` : con === 0 ? 'Hôm nay (30/11) là hạn đi hàng muộn nhất' : 'Đã qua hạn đi hàng (30/11) — số dưới đây chỉ để ghi lại';
+  });
   dash.draw('mt-thanh', (el) => {
     const r = MT();
     el.replaceChildren();

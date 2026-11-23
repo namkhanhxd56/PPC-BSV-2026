@@ -16,22 +16,25 @@
   };
 
   function thieu() {
-    const ng = dash.data('ngay'), ad = dash.data('ads_ngay'), mq = dash.data('mau_quan_ly');
-    if (ng.status !== 'ok' || ad.status !== 'ok' || mq.status !== 'ok') return null;
+    const ng = dash.data('ngay'), ad = dash.data('ads_acc'), tk = dash.data('ton_kho'), mq = dash.data('mau_quan_ly');
+    if (ng.status !== 'ok' || ad.status !== 'ok' || tk.status !== 'ok' || mq.status !== 'ok') return null;
     const den = NHAC.ngayPhaiCo();
     const accs = [...new Set(mq.data.map((m) => m.acc))];
     const coSB = new Set(ng.data.filter((r) => r.nam === '2026').map((r) => r.acc + '|' + r.ngay));
     const coAds = new Set(ad.data.map((r) => r.acc + '|' + r.ngay));
-    const dauAds = {};
+    const coTon = new Set(tk.data.map((r) => r.acc + '|' + r.ngay));
+    const dauAds = {}, dauTon = {};
     for (const r of ad.data) if (!dauAds[r.acc] || r.ngay < dauAds[r.acc]) dauAds[r.acc] = r.ngay;
+    for (const r of tk.data) if (!dauTon[r.acc] || r.ngay < dauTon[r.acc]) dauTon[r.acc] = r.ngay;
     /* Xét 7 ngày tới ngày bắt buộc. Ads chỉ đòi từ ngày đầu tiên acc đó có file Ads (riêng ngày bắt buộc thì luôn đòi). */
     const ngays = []; for (let i = 6; i >= 0; i--) ngays.push(day(den, -i));
-    const out = { den, sb: {}, ads: {} };
+    const out = { den, sb: {}, ads: {}, ton: {} };
     for (const a of accs) {
       for (const d of ngays) {
         if (d < '2026-11-01') continue;
         if (!coSB.has(a + '|' + d)) (out.sb[d] ??= []).push(a);
         if (!coAds.has(a + '|' + d) && (d === den || (dauAds[a] && d >= dauAds[a]))) (out.ads[d] ??= []).push(a);
+        if (!coTon.has(a + '|' + d) && (d === den || (dauTon[a] && d >= dauTon[a]))) (out.ton[d] ??= []).push(a);
       }
     }
     return out;
@@ -40,20 +43,21 @@
   function ve(box) {
     const t = thieu();
     if (!t) { box.hidden = true; return; }
-    const ngays = [...new Set([...Object.keys(t.sb), ...Object.keys(t.ads)])].sort();
+    const ngays = [...new Set([...Object.keys(t.sb), ...Object.keys(t.ads), ...Object.keys(t.ton)])].sort();
     if (!ngays.length) { box.hidden = true; return; }
     box.hidden = false;
     box.replaceChildren();
-    const chinh = t.sb[t.den] || t.ads[t.den];
+    const chinh = t.sb[t.den] || t.ads[t.den] || t.ton[t.den];
     const tieu = document.createElement('b');
-    tieu.textContent = chinh ? `Cập nhật kết quả bán hàng ngày ${dmy(t.den)} (sale và ads)` : 'Còn thiếu kết quả bán hàng những ngày trước';
+    tieu.textContent = chinh ? `Cập nhật kết quả bán hàng ngày ${dmy(t.den)} (sale, ads, tồn kho)` : 'Còn thiếu kết quả bán hàng những ngày trước';
     box.append(tieu);
     const ul = document.createElement('ul');
     for (const d of ngays.reverse()) {
       const li = document.createElement('li');
       const phan = [];
-      if (t.sb[d]) phan.push(`Sale (Sellerboard): ${t.sb[d].join(', ')}`);
-      if (t.ads[d]) phan.push(`Ads: ${t.ads[d].join(', ')}`);
+      if (t.sb[d]) phan.push(`Dashboard (sale): ${t.sb[d].join(', ')}`);
+      if (t.ads[d]) phan.push(`Advertising Performance: ${t.ads[d].join(', ')}`);
+      if (t.ton[d]) phan.push(`Tồn kho: ${t.ton[d].join(', ')}`);
       li.textContent = `${dmy(d)} — thiếu ${phan.join(' · ')}`;
       ul.append(li);
     }

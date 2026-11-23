@@ -26,6 +26,7 @@
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
     ['loi_nhuan', 'Lãi', 'usd', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
+    ['ton_av', 'Available', 'n', true], ['ton_res', 'Reserved', 'n', true], ['ton_in', 'Inbound', 'n', true],
     ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
     ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
@@ -39,6 +40,8 @@
     if (Array.isArray(l.an)) CFG.an = new Set(l.an.filter((f) => TEN_COT[f] && f !== 'chon'));
     if (l.coDinh && TEN_COT[l.coDinh]) CFG.coDinh = l.coDinh;
   } catch {}
+  const LUON_HIEN = new Set(['ton_av']); /* Available luôn hiện, không cho ẩn */
+  for (const f of LUON_HIEN) CFG.an.delete(f);
   const luuCot = () => { try { localStorage.setItem('sale-orn-cot', JSON.stringify({ thuTu: CFG.thuTu, an: [...CFG.an], coDinh: CFG.coDinh })); } catch {} };
   /* Cột đang hiện theo thứ tự đã chọn; ô chọn luôn đứng đầu */
   const cotHien = () => ['chon', ...CFG.thuTu.filter((f) => f !== 'chon')].filter((f) => !CFG.an.has(f)).map((f) => COT.find((c) => c[0] === f));
@@ -451,6 +454,7 @@
     for (const f of CFG.thuTu) {
       if (f === 'chon') continue;
       const lb = el('label', 'cot-muc'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = !CFG.an.has(f);
+      if (LUON_HIEN.has(f)) { cb.checked = true; cb.disabled = true; lb.title = 'Cột này luôn hiện'; }
       cb.addEventListener('change', () => { cb.checked ? CFG.an.delete(f) : CFG.an.add(f); luuCot(); veLai(); ve(); });
       lb.append(cb, el('span', null, TEN_COT[f])); ds.append(lb);
     }
