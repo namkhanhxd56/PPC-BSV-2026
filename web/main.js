@@ -88,15 +88,13 @@ function thongBao(t, loi) {
 /* ---------- Khoảng ngày tab Đánh giá ---------- */
 (() => {
   const tu = document.getElementById('dg-tu'), den = document.getElementById('dg-den');
-  const nhan = (el, k) => el && el.addEventListener('change', () => { if (el.value && el.validity.valid) dash.setParams({ [k]: el.value }); });
+  const nhan = (el, k) => el && el.addEventListener('change', () => { if (el.value && el.validity.valid) dash.setParams({ [k]: el.value }); });  /* ngày chọn tay: chỉ giữ trong lần mở trang này */
   nhan(tu, 'dg_tu'); nhan(den, 'dg_den');
   for (const b of document.querySelectorAll('[data-nhanh]')) b.addEventListener('click', () => {
     const d = dash.data('dg_tong');
     const cuoi = (dash.data('mo_hinh').data || []).filter((r) => (dash.params().acc ?? '630PM') === 'Tất cả' || r.acc === (dash.params().acc ?? '630PM')).map((r) => r.ngay_cuoi).sort().at(-1);
     if (!cuoi) return;
-    const n = b.dataset.nhanh;
-    const tuMoi = n === 'mua' ? '2026-11-01' : DG.day(cuoi, -(Number(n) - 1));
-    dash.setParams({ dg_tu: tuMoi, dg_den: cuoi });
+    dash.setParams({ dg_nhanh: b.dataset.nhanh, dg_tu: null, dg_den: null });
     void d;
   });
   dash.onData(() => {

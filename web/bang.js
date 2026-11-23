@@ -17,7 +17,7 @@
 
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
-    ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true],
+    ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
@@ -36,7 +36,12 @@
   const CFG = { thuTu: COT.map((c) => c[0]), an: new Set(), coDinh: 'ma' };
   try {
     const l = JSON.parse(localStorage.getItem('sale-orn-cot') || '{}');
-    if (Array.isArray(l.thuTu)) CFG.thuTu = [...l.thuTu.filter((f) => TEN_COT[f]), ...COT.map((c) => c[0]).filter((f) => !l.thuTu.includes(f))];
+    if (Array.isArray(l.thuTu)) {
+      /* Cột mới thêm sau này: chèn ngay sau cột đứng trước nó trong COT (vd SKU cạnh ASIN), không dồn xuống cuối */
+      const tt = l.thuTu.filter((f) => TEN_COT[f]);
+      COT.forEach(([f], i) => { if (!tt.includes(f)) { const j = i ? tt.indexOf(COT[i - 1][0]) : -1; tt.splice(j + 1, 0, f); } });
+      CFG.thuTu = tt;
+    }
     if (Array.isArray(l.an)) CFG.an = new Set(l.an.filter((f) => TEN_COT[f] && f !== 'chon'));
     if (l.coDinh && TEN_COT[l.coDinh]) CFG.coDinh = l.coDinh;
   } catch {}

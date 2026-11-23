@@ -10,7 +10,9 @@ const DG = (() => {
     const acc = p.acc ?? '630PM';
     const M = mo_hinh.filter((r) => acc === 'Tất cả' || r.acc === acc);
     const cuoi = M.map((r) => r.ngay_cuoi).sort().at(-1) ?? '2026-11-01';
-    let den = p.dg_den || cuoi, tu = p.dg_tu || day(den, -6);
+    /* Nút chọn nhanh (dg_nhanh = 1 / 7 / 14 / mua) luôn bám ngày mới nhất; chọn ngày tay thì giữ đúng ngày đó. */
+    const n = p.dg_nhanh;
+    let den = p.dg_den || cuoi, tu = p.dg_tu || (n === 'mua' ? '2026-11-01' : day(den, -((Number(n) || 7) - 1)));
     if (tu > den) [tu, den] = [den, tu];
     if (tu < '2026-01-01') tu = '2026-01-01';
     return { acc, tu, den, cuoi, so_ngay: Math.round((Date.parse(den) - Date.parse(tu)) / 864e5) + 1 };
@@ -88,7 +90,7 @@ dash.calc('dg_bang', {
       const kh = KH.get(key(o.acc, o.asin)), rk = DG.rankCua(o.asin);
       const gia = o.mua_units ? o.mua_sales / o.mua_units : null;
       return {
-        ma: o.ma, acc: o.acc, asin: o.asin, sku: o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
+        ma: o.ma, acc: o.acc, asin: o.asin, sku: o.sku_amz || o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
         sales: Math.round(o.sales * 100) / 100, units: o.units, don_ngay: o.units / K.so_ngay, ads: Math.round(o.ads * 100) / 100,
         ads_sale_pct: DG.chia(o.sales_ppc, o.sales), units_ppc: o.units_ppc, orders_ads_pct: DG.chia(o.units_ppc, o.units), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100,
         impressions: o.impressions, clicks: o.clicks, ctr: DG.chia(o.clicks, o.impressions), cr_ads: DG.chia(o.ads_orders, o.clicks),

@@ -948,6 +948,8 @@ def du_lieu() -> dict:
         ten = {}
         for r in c.execute("SELECT acc, asin, sku, ten, MAX(ngay) n FROM sb WHERE ten<>'' GROUP BY acc, asin"):
             ten[(r["acc"], r["asin"])] = (r["sku"], r["ten"])
+        for m in mau:  # SKU Amazon thật (theo file Sellerboard mới nhất); chưa có thì dùng SKU đã lưu
+            m["sku_amz"] = (ten.get((m["acc"], m["asin"])) or ("", ""))[0] or m.get("sku") or ""
         orn = {k for k, (_, t) in ten.items() if TU_LOC in t.lower()}
         giu = orn | ql
         # Năm nay chỉ hiện mẫu đang quản lý; năm trước giữ cả bộ ornament làm tập mẫu để khớp.

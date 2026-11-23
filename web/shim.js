@@ -10,6 +10,8 @@ window.dash = (() => {
   let params = { ...MAC_DINH };
   try { Object.assign(params, JSON.parse(localStorage.getItem('sale-orn-params') || '{}')); } catch {}
   params.asin_xem = '';
+  /* Khoảng ngày chọn tay không lưu qua lần mở sau — để có số ngày mới là bảng tự chạy tới ngày đó */
+  delete params.dg_tu; delete params.dg_den;
   const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
 
   function data(id) {
@@ -57,7 +59,7 @@ window.dash = (() => {
     params: () => params,
     setParams(o) {
       for (const [k, v] of Object.entries(o)) { if (v === null || v === undefined) params[k] = MAC_DINH[k] ?? ''; else params[k] = v; }
-      try { const { asin_xem, ...luu } = params; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
+      try { const { asin_xem, dg_tu, dg_den, ...luu } = params; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
       cache = {}; veLai();
     },
     resetParams() { params = { ...MAC_DINH }; cache = {}; veLai(); },
