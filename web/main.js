@@ -17,7 +17,7 @@ window.API = (() => {
         ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
-        tai_len: d.tai_len, pham_vi: d.pham_vi,
+        tai_len: d.tai_len, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' } },
       }, 'ok');
     } catch (e) {
       dash.setStatus('error');
@@ -245,7 +245,15 @@ function thongBao(t, loi) {
     };
     for (const r of d.data.sellerboard || []) dong('Sellerboard Dashboard', r);
     for (const r of d.data.ads_acc || []) dong('Advertising Performance', r);
-    for (const r of d.data.ton_kho || []) dong('Tồn kho', r);
+    const nt = d.data.nguon_ton || {};
+    if (nt.loai === 'postgres') {
+      for (const [acc, luc] of Object.entries(nt.cap_nhat || {})) dong('Tồn kho (Postgres, tự động)', { acc, nam: '2026', tu: '—', den: luc ? luc.replace('T', ' ').slice(0, 16) : 'không rõ', n: '' });
+      if (!Object.keys(nt.cap_nhat || {}).length) dong('Tồn kho (Postgres, tự động)', { acc: 'tất cả', nam: '2026', tu: '—', den: 'đang dùng', n: nt.so_asin });
+      if (nt.loi_pg) dong('⚠ Postgres lỗi, đang dùng số đệm', { acc: '', tu: nt.loi_pg.slice(0, 80) });
+    } else {
+      if (nt.loi_pg) dong('⚠ Không nối được Postgres — dùng file Stock history', { acc: '', tu: nt.loi_pg.slice(0, 80) });
+      for (const r of d.data.ton_kho || []) dong('Tồn kho', r);
+    }
     for (const r of d.data.ads || []) dong('Advertised product (cũ)', r);
   });
   dash.draw('dl-nhat-ky', (tb) => {

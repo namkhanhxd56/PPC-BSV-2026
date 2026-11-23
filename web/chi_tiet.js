@@ -121,6 +121,20 @@ window.CT = (() => {
       for (const [t2, mau] of [['CTR', NB.C(2)], ['CR ads', NB.C(3)]]) { const li = el('li'); const sw = el('span', 'nb-sw line'); sw.style.background = mau; li.append(sw, t2); lg.append(li); }
       c3.parentElement.insertBefore(lg, c3);
     }
+    /* 4. Tồn kho theo ngày — chỉ có khi tool nối Postgres (FbaInventoryHistory) */
+    fetch(`/api/ton-lich-su?acc=${encodeURIComponent(r.acc)}&asin=${encodeURIComponent(r.asin)}`).then((x) => x.json()).then((d) => {
+      if (!nen || d.nguon !== 'postgres' || !d.dong?.length) return;
+      const T = d.dong.map((q) => ({ ...q, t: NB.parse(q.ngay) })).filter((q) => q.t >= x0 && q.t <= x1);
+      if (!T.length) return;
+      const c4 = khoi('Tồn kho FBA mỗi ngày (tự động từ Postgres)');
+      const mx = Math.max(1, ...T.map((q) => Math.max(q.onhand, q.inbound)));
+      const c = NB.chart(c4, { height: 150, x0, x1, yMax: mx, yFmt: NB.fN, ml: ML, mr: MR, label: 'Tồn kho mỗi ngày của ' + r.asin });
+      const cx = (q) => c.x(q.t) + c.slot / 2;
+      const ds = [['onhand', 'On hand', NB.C(0)], ['inbound', 'Inbound', NB.C(2)]];
+      for (const [f, , mau] of ds) c.svg.append('path').datum(T).attr('d', d3.line().x(cx).y((q) => c.y(q[f]))).style('fill', 'none').style('stroke', mau).style('stroke-width', 2);
+      NB.hover(c4, c, T, (q) => [[NB.fDL(q.t)], ['On hand', NB.fN(q.onhand), NB.C(0), 'line'], ['Reserved', NB.fN(q.reserved)], ['Inbound', NB.fN(q.inbound), NB.C(2), 'line']]);
+      chuGiai(c4, ds.map(([, t2, mau]) => [t2, mau, 'line']));
+    }).catch(() => {});
   }
   return { mo, dong };
 })();

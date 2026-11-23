@@ -30,9 +30,14 @@ def _lay_pool():
             raise RuntimeError("Chua dat bien SALES_DB_URL")
         _pool = ConnectionPool(
             DSN,
-            min_size=1,
-            max_size=5,
-            kwargs={"row_factory": dict_row},
+            min_size=0,
+            max_size=3,
+            open=True,
+            timeout=15,
+            # CHỈ ĐỌC: mọi phiên đều ở chế độ read-only — lỡ có câu lệnh ghi cũng bị Postgres từ chối.
+            # Database dùng chung với BOHcom; app này không bao giờ ghi / migrate.
+            kwargs={"row_factory": dict_row, "connect_timeout": 10,
+                    "options": "-c default_transaction_read_only=on -c statement_timeout=20000"},
         )
     return _pool
 

@@ -91,6 +91,8 @@ ROUTES = {
     "/main.js": ("sale.view", "view"),
     "/api/du-lieu": ("sale.view", "view"),
     "/api/rank": ("sale.view", "view"),
+    "/api/ton-lich-su": ("sale.view", "view"),
+    "/api/sao-luu": ("sale.upload", "edit"),
     "/api/tai-len": ("sale.upload", "edit"),
     "/api/mau/nhap-sheet": ("sale.upload", "edit"),
     "/api/tai-len/xoa": ("sale.upload", "edit"),

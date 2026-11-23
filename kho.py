@@ -24,6 +24,7 @@ import urllib.request
 from pathlib import Path
 
 import bang
+import nguon_pg
 
 DATA_DIR = Path(os.path.expanduser(os.environ.get("DATA_DIR", "").strip() or (Path(__file__).parent / "data")))
 DB_PATH = DATA_DIR / "kho.db"
@@ -42,10 +43,37 @@ def ds_acc() -> list:
     except Exception:
         them = []
     out = []
-    for a in ACC_GOC + list(them):
-        if a and a not in out:
+    pg = nguon_pg.du_lieu() if nguon_pg.bat() else None
+    for a in ACC_GOC + list(them) + (pg["ds"] if pg else []):
+        if a and a.lower() not in [x.lower() for x in out]:
             out.append(a)
     return out
+
+
+def _ten_acc_chuan(ten: str, ds: list) -> str:
+    """Tên acc Postgres ('shinavie') → đúng cách viết đang dùng trong tool ('Shinavie')."""
+    for a in ds:
+        if a.lower() == ten.lower():
+            return a
+    return ten
+
+
+def nguon_ton(ql=None) -> tuple:
+    """Tồn kho hiện tại từ Postgres nếu nối được: (dòng [acc, ngày, asin, av, res, inb], thông tin nguồn) — không thì (None, {...})."""
+    if not nguon_pg.bat():
+        return None, {"loai": "file"}
+    pg = nguon_pg.du_lieu()
+    if not pg:
+        return None, {"loai": "file", "loi_pg": nguon_pg._dem.get("loi") or "không nối được Postgres"}
+    ds = ds_acc()
+    hom_nay = bay_gio()[:10]
+    dong = []
+    for (a, asin), (av, res, inb) in sorted(pg["ton"].items()):
+        a = _ten_acc_chuan(a, ds)
+        if ql is None or (a, asin) in ql:
+            dong.append([a, hom_nay, asin, av, res, inb])
+    cap = {_ten_acc_chuan(a, ds): t for a, t in (pg.get("cap_nhat") or {}).items()}
+    return dong, {"loai": "postgres", "cap_nhat": cap, "loi_pg": pg.get("loi") or "", "so_asin": len(pg["ton"])}
 
 
 class _DsAcc:
@@ -945,6 +973,9 @@ def du_lieu() -> dict:
         dot = [dict(r) for r in c.execute("SELECT * FROM dot_di ORDER BY lan")]
         ton = [[r["acc"], r["ngay"], r["asin"], r["available"], r["reserved"], r["inbound"]]
                for r in c.execute("SELECT * FROM ton_kho ORDER BY ngay") if (r["acc"], r["asin"]) in ql]
+        ton_pg, nguon = nguon_ton(ql)
+        if ton_pg is not None:
+            ton = ton_pg
         ads_acc = [dict(r) for r in c.execute("SELECT * FROM ads_acc ORDER BY ngay")]
         di_sl = [[r["acc"], r["asin"], r["lan"], r["so_luong"]] for r in c.execute("SELECT * FROM di_sl")]
         tay = [[r["acc"], r["asin"], r["truong"], r["gia_tri"]] for r in c.execute("SELECT * FROM danh_gia_tay")]
@@ -973,4 +1004,79 @@ def du_lieu() -> dict:
         },
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
         "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
+        "nguon_ton": nguon,
     }
+
+
+# ---------------------------------------------------------------- sao lưu / khôi phục (chuyển sang service mới)
+
+def sao_luu() -> bytes:
+    """Zip gồm kho.db (chụp nhất quán bằng sqlite backup) + thư mục ảnh."""
+    import tempfile
+    import zipfile
+    with tempfile.TemporaryDirectory() as tmp:
+        ban = Path(tmp) / "kho.db"
+        with ket_noi() as c, sqlite3.connect(ban) as dich:
+            c.backup(dich)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.write(ban, "kho.db")
+            thu_muc = DATA_DIR / "anh"
+            if thu_muc.is_dir():
+                for f in sorted(thu_muc.iterdir()):
+                    if f.is_file():
+                        z.write(f, "anh/" + f.name, compress_type=zipfile.ZIP_STORED)
+        return buf.getvalue()
+
+
+def kho_trong() -> bool:
+    if not DB_PATH.exists():
+        return True
+    try:
+        with sqlite3.connect(DB_PATH) as c:
+            return not any(c.execute(f"SELECT 1 FROM {b} LIMIT 1").fetchone() for b in ("mau", "sb"))
+    except sqlite3.Error:
+        return True
+
+
+def khoi_phuc_tu(url: str) -> str:
+    """Kho đang trống → tải bản sao lưu từ service cũ và đặt vào DATA_DIR. Kho đã có dữ liệu thì không đụng."""
+    import zipfile
+    if not kho_trong():
+        return "bỏ qua — kho đã có dữ liệu"
+    req = urllib.request.Request(url, headers={"User-Agent": "ppc-bsv-2026-khoi-phuc"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        data = r.read()
+    z = zipfile.ZipFile(io.BytesIO(data))
+    ten = z.namelist()
+    if "kho.db" not in ten:
+        raise RuntimeError("bản sao lưu không có kho.db")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "anh").mkdir(exist_ok=True)
+    tam = DATA_DIR / "kho.db.khoi-phuc"
+    tam.write_bytes(z.read("kho.db"))
+    with sqlite3.connect(tam) as c:
+        if c.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+            raise RuntimeError("kho.db trong bản sao lưu bị hỏng")
+    for duoi in ("", "-wal", "-shm"):
+        p = Path(str(DB_PATH) + duoi)
+        if p.exists():
+            p.unlink()
+    tam.replace(DB_PATH)
+    so_anh = 0
+    for n in ten:
+        if n.startswith("anh/") and "/" not in n[4:] and n[4:] and ".." not in n:
+            (DATA_DIR / "anh" / n[4:]).write_bytes(z.read(n))
+            so_anh += 1
+    return f"đã khôi phục kho.db ({len(data) // 1024} KB zip) + {so_anh} ảnh"
+
+
+def lich_su_ton(acc: str, asin: str) -> dict:
+    """Tồn theo ngày của 1 mẫu từ Postgres (FbaInventoryHistory) — cho biểu đồ ở khung chi tiết."""
+    if not nguon_pg.bat():
+        return {"nguon": "file", "dong": []}
+    pg = nguon_pg.du_lieu() or {}
+    acc_id = next((v for k, v in (pg.get("id") or {}).items() if k.lower() == acc.lower()), None)
+    if not acc_id:
+        return {"nguon": "postgres", "dong": [], "loi": f"không thấy account {acc} trên Postgres"}
+    return {"nguon": "postgres", "dong": nguon_pg.lich_su_ton(acc_id, asin.upper())}

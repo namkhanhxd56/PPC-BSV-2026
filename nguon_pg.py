@@ -1,0 +1,114 @@
+"""Tồn kho + danh sách account đọc từ Postgres dùng chung với BOHcom (qua db_pg.py).
+
+- CHỈ ĐỌC (db_pg đặt default_transaction_read_only=on). Không bao giờ đọc clientSecret / refreshToken.
+- Chưa cài psycopg hoặc chưa đặt SALES_DB_URL → bat() = False, tool dùng tồn kho từ file Stock history (SQLite).
+- Kết quả giữ đệm 5 phút để mỗi lần mở trang không phải hỏi database.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+try:
+    import db_pg
+    _CO = bool(db_pg.DSN)
+except Exception:  # chưa cài psycopg (chạy ở máy) hoặc lỗi import
+    db_pg = None
+    _CO = False
+
+_dem = {"luc": 0.0, "thu": 0.0, "ton": None, "acc": None, "loi": ""}
+THU_LAI = 60  # Postgres lỗi thì 60 giây sau mới thử lại, không để mỗi lần mở trang chờ timeout
+_khoa = threading.Lock()
+GIU_DEM = 300
+
+
+def bat() -> bool:
+    return _CO
+
+
+def _ten_ngan(label: str) -> str:
+    nhan = label or ""
+    for dau in ("—", "–", "-"):
+        if dau in nhan:
+            return nhan.split(dau)[0].strip()
+    return nhan.strip()
+
+
+def _tai() -> None:
+    """Đọc 1 lần: account đang hoạt động + snapshot tồn kho (chỉ cột cần dùng)."""
+    accs = db_pg.truy_van("""
+        SELECT id, label, "countryCode", "isActive"
+        FROM "AmazonAccount"
+    """)
+    # Mỗi tên ngắn (630PM, Shinavie…) có thể có nhiều marketplace: ưu tiên account US đang hoạt động.
+    chon = {}
+    for a in accs:
+        ten = _ten_ngan(a["label"])
+        if not ten:
+            continue
+        diem = (bool(a.get("isActive")), (a.get("countryCode") or "").upper() == "US")
+        if ten.lower() not in chon or diem > chon[ten.lower()][0]:
+            chon[ten.lower()] = (diem, ten, a)
+    ds = sorted({v[1] for v in chon.values() if v[2].get("isActive")}, key=str.lower)
+    id_ten = {v[2]["id"]: v[1] for v in chon.values()}
+    dong = db_pg.truy_van("""
+        SELECT s."amazonAccountId" AS acc_id, s.asin, s."sellerSku" AS sku,
+               COALESCE(s.fulfillable, 0) AS available, COALESCE(s.reserved, 0) AS reserved,
+               COALESCE(s.inbound, 0) AS inbound
+        FROM "FbaInventorySnapshot" s
+        WHERE s."amazonAccountId" = ANY(%s)
+    """, (list(id_ten),))
+    gom = {}
+    for r in dong:
+        asin = (r.get("asin") or "").strip().upper()
+        if not asin.startswith("B0"):
+            continue
+        k = (id_ten[r["acc_id"]], asin)
+        o = gom.setdefault(k, [0, 0, 0])
+        o[0] += int(r["available"] or 0); o[1] += int(r["reserved"] or 0); o[2] += int(r["inbound"] or 0)
+    # Lần đồng bộ gần nhất: cột updatedAt của snapshot (Prisma @updatedAt). Không có cột đó thì bỏ qua.
+    cap_nhat = {}
+    try:
+        for r in db_pg.truy_van("""
+            SELECT "amazonAccountId" AS acc_id, max("updatedAt") AS luc
+            FROM "FbaInventorySnapshot" WHERE "amazonAccountId" = ANY(%s) GROUP BY 1
+        """, (list(id_ten),)):
+            t = r["luc"]
+            cap_nhat[id_ten[r["acc_id"]]] = t.isoformat(timespec="minutes") if hasattr(t, "isoformat") else (str(t) if t else None)
+    except Exception:
+        pass
+    _dem.update(luc=time.time(), acc={"ds": ds, "id": {v[1]: v[2]["id"] for v in chon.values()}, "cap_nhat": cap_nhat},
+                ton=gom, loi="")
+
+
+def du_lieu(ep: bool = False) -> dict | None:
+    """{'ds': [tên acc], 'id': {tên: id}, 'cap_nhat': {tên: lastSyncedAt}, 'ton': {(acc, asin): [av, res, inb]}} hoặc None."""
+    if not _CO:
+        return None
+    with _khoa:
+        bay = time.time()
+        if (ep or _dem["acc"] is None or bay - _dem["luc"] > GIU_DEM) and (ep or bay - _dem["thu"] > THU_LAI):
+            _dem["thu"] = bay
+            try:
+                _tai()
+            except Exception as e:  # database tạm không vào được → dùng đệm cũ nếu có
+                _dem["loi"] = str(e)[:300]
+        if _dem["acc"] is None:
+            return None
+        return {**_dem["acc"], "ton": _dem["ton"], "loi": _dem["loi"]}
+
+
+def lich_su_ton(acc_id: str, asin: str, tu: str = "2026-10-01") -> list[dict]:
+    """Tồn theo ngày của 1 ASIN (FbaInventoryHistory không có cột asin → lấy skuId của ASIN ở bảng snapshot)."""
+    if not _CO:
+        return []
+    rows = db_pg.truy_van("""
+        SELECT h.date::date AS ngay,
+               COALESCE(sum(h.onhand), 0) AS onhand, COALESCE(sum(h.reserved), 0) AS reserved,
+               COALESCE(sum(h.inbound), 0) AS inbound
+        FROM "FbaInventoryHistory" h
+        WHERE h."amazonAccountId" = %s AND h.date >= %s
+          AND h."skuId" IN (SELECT s."skuId" FROM "FbaInventorySnapshot" s WHERE s."amazonAccountId" = %s AND s.asin = %s)
+        GROUP BY 1 ORDER BY 1
+    """, (acc_id, tu, acc_id, asin))
+    return [{"ngay": str(r["ngay"]), "onhand": int(r["onhand"]), "reserved": int(r["reserved"]), "inbound": int(r["inbound"])} for r in rows]

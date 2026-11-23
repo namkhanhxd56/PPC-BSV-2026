@@ -10,6 +10,9 @@ Biến môi trường:
   SHEET_PPC_ID        sheet PPC-10K3D BSV-BOH (đọc Sheet1 = danh sách mẫu, tab Ranking = rank)
   SHEET_PPC_GID_MAU   gid Sheet1 (mặc định 0)
   SHEET_PPC_GID_RANK  gid tab Ranking (mặc định 2076978018)
+  SALES_DB_URL        Postgres dùng chung với BOHcom (chỉ đọc) → tồn kho + danh sách account tự động
+  SAO_LUU_KEY         (service cũ) mở /api/sao-luu?khoa=… để tải zip kho.db + ảnh; ≥16 ký tự
+  KHOI_PHUC_TU        (service mới) URL /api/sao-luu?khoa=… — kho trống lúc khởi động thì tự khôi phục
   PORT, HOST          cổng / địa chỉ bind
 Chỉ dùng thư viện chuẩn Python 3.10+.
 """
@@ -106,6 +109,26 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p == "/api/ton-lich-su":
+                from urllib.parse import parse_qs
+                q = parse_qs(self.path.partition("?")[2])
+                return self._gui(200, _json(kho.lich_su_ton(q.get("acc", [""])[0], q.get("asin", [""])[0])))
+            if p == "/api/sao-luu":
+                # Chỉ mở khi service có đặt SAO_LUU_KEY và gọi đúng ?khoa=… — tool đang chạy công khai.
+                from urllib.parse import parse_qs
+                import hmac
+                khoa = os.environ.get("SAO_LUU_KEY", "")
+                gui = parse_qs(self.path.partition("?")[2]).get("khoa", [""])[0]
+                if len(khoa) < 16 or not hmac.compare_digest(khoa, gui):
+                    return self._loi(404, "không có")
+                body = kho.sao_luu()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="ppc-bsv-2026-sao-luu.zip"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p == "/api/rank":
                 return self._gui(200, _json(kho.ranking("tai-lai" in self.path)))
         except Exception as e:
@@ -189,6 +212,12 @@ class H(BaseHTTPRequestHandler):
 
 
 def main():
+    url_kp = os.environ.get("KHOI_PHUC_TU", "").strip()
+    if url_kp:
+        try:
+            print("  khôi phục:", kho.khoi_phuc_tu(url_kp))
+        except Exception as e:
+            print("  khôi phục: LỖI —", e)
     kho.khoi_tao()
     import threading
     def _chuyen_mot_lan():
