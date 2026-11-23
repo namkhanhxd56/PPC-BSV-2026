@@ -211,6 +211,9 @@ td.sua-duoc { cursor: text; }
 .nb-han-di { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--color-bad) 10%, var(--color-bg)); border-left: 4px solid var(--color-bad); font-weight: 600; }
 .nb-han-di.qua { background: var(--color-panel); border-left-color: var(--color-fg-muted); color: var(--color-fg-muted); font-weight: 400; }
 .nb-bang-chinh td.k-ton_av { font-weight: 600; }
+.chon-o td.o-chon { background: color-mix(in srgb, var(--c1) 22%, var(--color-bg)) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c1) 60%, transparent); }
+.chon-o tbody td { cursor: cell; }
+.chon-o tbody td.nb-mo-ct { cursor: pointer; }
 .nb-th { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .nb-loc-nut { font: inherit; font-size: 11px; line-height: 1; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--color-fg-muted); cursor: pointer; }
 .nb-loc-nut:hover { border-color: var(--color-border-line); color: var(--color-fg); }
@@ -349,10 +352,12 @@ td.sua-duoc { cursor: text; }
       </label>
       <button type="button" class="nb-btn-sm" id="dg-xoa-loc">Bỏ mọi bộ lọc</button>
       <button type="button" class="nb-btn-sm" id="dg-cot-nut" aria-haspopup="dialog">Cột: ẩn / thứ tự / cố định ▾</button>
+      <button type="button" class="nb-btn-sm" id="dg-copy-bang" title="Copy mọi dòng đang hiện, kèm tiêu đề">Copy cả bảng</button>
     </div>
     <div class="nb-chon-bar" data-draw="dg-chon" hidden>
       <span>Đã chọn <b data-so>0</b> mẫu</span>
       <button type="button" class="nb-btn-sm nb-nguy" id="dg-xoa-chon" data-cap="sale.upload" data-need="edit">Xoá khỏi danh sách quản lý</button>
+      <button type="button" class="nb-btn-sm" id="dg-copy-dong">Copy dòng đã chọn</button>
       <button type="button" class="nb-btn-sm" id="dg-bo-chon">Bỏ chọn</button>
     </div>
     <div class="nb-table-wrap tall">
@@ -576,6 +581,7 @@ td.sua-duoc { cursor: text; }
       <h3 class="nb-h3">Spend mỗi ngày</h3>
       <div class="nb-chart small" data-draw="c-khop-spend" data-source="xem_khop" id="bieu-do-khop-spend"></div>
     </div>
+    <div class="nb-controls"><button type="button" class="nb-btn-sm" id="db-copy-bang" title="Copy mọi dòng đang hiện, kèm tiêu đề">Copy cả bảng</button><span class="nb-sub">Kéo chuột trên ô để chọn vùng · Cmd/Ctrl + bấm tiêu đề để chọn cột (thêm Shift để chọn nhiều cột) · Cmd/Ctrl + C để copy.</span></div>
     <div class="nb-table-wrap tall" id="bang-asin">
       <table class="nb-table nb-bang-db"><thead data-draw="db-head"></thead><tbody data-draw="bang"></tbody></table>
     </div>
@@ -677,6 +683,7 @@ td.sua-duoc { cursor: text; }
 <script src="/authui.js"></script>
 <script src="/nhac.js"></script>
 <script src="/hanh_trinh.js"></script>
+<script src="/chon_o.js"></script>
 <script src="/main.js"></script>
 </body>
 </html>

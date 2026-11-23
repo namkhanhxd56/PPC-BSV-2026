@@ -278,3 +278,16 @@ function thongBao(t, loi) {
   await API.napLai();
   API.napRank(false);
 })();
+
+/* Chọn ô + copy kiểu sheet cho bảng Đánh giá và bảng Dự báo */
+(() => {
+  const bangDG = document.querySelector('.nb-bang-chinh'), bangDB = document.querySelector('.nb-bang-db');
+  CHON.gan(bangDG); CHON.gan(bangDB);
+  for (const b of document.querySelectorAll('#dg-copy-bang')) b.addEventListener('click', () => CHON.copyBang(bangDG));
+  for (const b of document.querySelectorAll('#db-copy-bang')) b.addEventListener('click', () => CHON.copyBang(bangDB));
+  for (const b of document.querySelectorAll('#dg-copy-dong')) b.addEventListener('click', () => {
+    const trs = [...bangDG.querySelectorAll('tbody tr.nb-chon')];
+    if (!trs.length) { thongBao('Chưa tích dòng nào.', true); return; }
+    CHON.copyDong(bangDG, trs);
+  });
+})();

@@ -514,7 +514,7 @@
   dash.draw('dg-bang-note', (p) => {
     const R = dong();
     const n = Object.keys(S.loc).filter(dangLoc).length;
-    p.textContent = R ? `${NB.fN(R.length)} mẫu${n ? ` (đang lọc ${n} cột — nút ▼ đậm)` : ''}. Bấm ▾ cạnh tiêu đề để lọc như Excel (tích giá trị, cột số có ô điều kiện ">10", "10-20"); bấm tên cột để sắp xếp.` : '';
+    p.textContent = R ? `${NB.fN(R.length)} mẫu${n ? ` (đang lọc ${n} cột — nút ▼ đậm)` : ''}. Bấm ▾ cạnh tiêu đề để lọc như Excel (tích giá trị, cột số có ô điều kiện ">10", "10-20"); bấm tên cột để sắp xếp. Copy: kéo chuột chọn ô, Cmd/Ctrl + bấm tiêu đề chọn cột (Shift chọn nhiều cột), Cmd/Ctrl + C; tích dòng rồi bấm "Copy dòng đã chọn".` : '';
   });
 
   /* ---------- thanh chọn + xoá ---------- */
