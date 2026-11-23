@@ -142,6 +142,10 @@ def khoi_tao() -> None:
             c.execute("ALTER TABLE mau ADD COLUMN anh TEXT DEFAULT ''")
         if "them_tay" not in cot:
             c.execute("ALTER TABLE mau ADD COLUMN them_tay INTEGER DEFAULT 0")
+        for acc, moi in c.execute("SELECT acc, MAX(ngay) FROM ton_kho GROUP BY acc").fetchall():
+            if c.execute("DELETE FROM ton_kho WHERE acc=? AND ngay<?", (acc, moi)).rowcount:
+                c.execute("UPDATE tai_len SET loai='xoa', ghi_chu='Tồn kho', ten_file='(tự xoá — đã có tồn mới hơn) ' || ten_file "
+                          "WHERE loai='ton_kho' AND acc=? AND den<?", (acc, moi))
         if not c.execute("SELECT 1 FROM dot_di LIMIT 1").fetchone():
             c.executemany("INSERT INTO dot_di (lan, ngay) VALUES (?, '')", [(i,) for i in range(1, 7)])
 
@@ -527,9 +531,15 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
                  round(o["ads_sd"], 2), round(o["ads_sb"], 2), round(o["loi_nhuan"], 2), int(o["sessions"]), round(o["refunds"], 2))
                 for (d, a), o in g.items()])
         elif loai == "ton_kho":
-            c.executemany("DELETE FROM ton_kho WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
+            # Tồn kho chỉ giữ file MỚI NHẤT của mỗi acc (người dùng chốt 23/11/2026); orders và ads thì lưu cả lịch sử.
+            moi_nhat = c.execute("SELECT MAX(ngay) FROM ton_kho WHERE acc=?", (acc,)).fetchone()[0]
+            if moi_nhat and ngays[-1] < moi_nhat:
+                raise LoiNhap(f"đã có tồn kho {acc} ngày {moi_nhat[8:10]}/{moi_nhat[5:7]} mới hơn — tồn kho chỉ giữ file mới nhất, file ngày {ngays[-1][8:10]}/{ngays[-1][5:7]} không cần tải")
+            c.execute("DELETE FROM ton_kho WHERE acc=?", (acc,))
             c.executemany("INSERT INTO ton_kho VALUES (?,?,?,?,?,?,?,?,?)", [
                 (acc, d, a, o["sku"], o["fnsku"], o["available"], o["reserved"], o["inbound"], o["gia_tri"]) for (d, a), o in g.items()])
+            c.execute("UPDATE tai_len SET loai='xoa', ghi_chu='Tồn kho', ten_file='(tự xoá — đã có tồn mới hơn) ' || ten_file "
+                      "WHERE loai='ton_kho' AND acc=? AND den<?", (acc, ngays[-1]))
         elif loai == "ads_acc":
             c.executemany("DELETE FROM ads_acc WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
             c.executemany("INSERT INTO ads_acc VALUES (?,?,?,?,?,?,?,?,?,?,?)", [

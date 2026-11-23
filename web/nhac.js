@@ -22,10 +22,9 @@
     const accs = [...new Set(mq.data.map((m) => m.acc))];
     const coSB = new Set(ng.data.filter((r) => r.nam === '2026').map((r) => r.acc + '|' + r.ngay));
     const coAds = new Set(ad.data.map((r) => r.acc + '|' + r.ngay));
-    const coTon = new Set(tk.data.map((r) => r.acc + '|' + r.ngay));
-    const dauAds = {}, dauTon = {};
+    const dauAds = {}, tonMoi = {};
     for (const r of ad.data) if (!dauAds[r.acc] || r.ngay < dauAds[r.acc]) dauAds[r.acc] = r.ngay;
-    for (const r of tk.data) if (!dauTon[r.acc] || r.ngay < dauTon[r.acc]) dauTon[r.acc] = r.ngay;
+    for (const r of tk.data) if (!tonMoi[r.acc] || r.ngay > tonMoi[r.acc]) tonMoi[r.acc] = r.ngay;
     /* Xét 7 ngày tới ngày bắt buộc. Ads chỉ đòi từ ngày đầu tiên acc đó có file Ads (riêng ngày bắt buộc thì luôn đòi). */
     const ngays = []; for (let i = 6; i >= 0; i--) ngays.push(day(den, -i));
     const out = { den, sb: {}, ads: {}, ton: {} };
@@ -34,7 +33,7 @@
         if (d < '2026-11-01') continue;
         if (!coSB.has(a + '|' + d)) (out.sb[d] ??= []).push(a);
         if (!coAds.has(a + '|' + d) && (d === den || (dauAds[a] && d >= dauAds[a]))) (out.ads[d] ??= []).push(a);
-        if (!coTon.has(a + '|' + d) && (d === den || (dauTon[a] && d >= dauTon[a]))) (out.ton[d] ??= []).push(a);
+        if (d === den && (!tonMoi[a] || tonMoi[a] < den)) (out.ton[d] ??= []).push(a);  /* tồn chỉ giữ bản mới nhất: đòi bản ≥ ngày bắt buộc */
       }
     }
     return out;
