@@ -74,9 +74,10 @@ dash.calc('dg_bang', {
     }
     for (const d of di_sl) { const o = R.get(key(d.acc, d.asin)); if (o) { o.di_hang += Number(d.so_luong); o.di_lan[d.lan] = Number(d.so_luong); } }
     for (const d of danh_gia_tay) { const o = R.get(key(d.acc, d.asin)); if (o) o.tay[d.truong] = d.gia_tri; }
-    /* Tồn kho: ngày tồn mới nhất của từng acc (không vượt ngày cuối khoảng đang xem) */
+    /* Tồn kho: luôn lấy ngày tồn mới nhất của từng acc. File tồn thường là ngày hôm nay, đi trước
+       ngày Dashboard mới nhất (D-1) — không được giới hạn theo khoảng ngày đang xem, nếu không sẽ không hiện. */
     const ngayTon = {};
-    for (const t of ton_kho) if (t.ngay <= K.den && (!ngayTon[t.acc] || t.ngay > ngayTon[t.acc])) ngayTon[t.acc] = t.ngay;
+    for (const t of ton_kho) if (!ngayTon[t.acc] || t.ngay > ngayTon[t.acc]) ngayTon[t.acc] = t.ngay;
     for (const t of ton_kho) {
       if (t.ngay !== ngayTon[t.acc]) continue;
       const o = R.get(key(t.acc, t.asin)); if (o) o.ton = { av: t.av, res: t.res, inb: t.inb, ngay: t.ngay };
