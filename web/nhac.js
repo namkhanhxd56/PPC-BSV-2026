@@ -79,4 +79,13 @@
   dash.draw('nhac-cap-nhat', ve);
   /* Qua mốc 16:30 khi đang mở trang thì thanh nhắc tự hiện */
   setInterval(() => dash.draw('nhac-cap-nhat'), 60 * 1000);
+  /* Trang mở qua giờ đồng bộ (16:30): có lần đồng bộ mới thì tự nạp lại số → bảng tự có cột ngày mới */
+  setInterval(async () => {
+    const ns = dash.data('nguon_sale');
+    if (ns.status !== 'ok' || !Object.keys(ns.data.pham_vi || {}).length) return;
+    try {
+      const r = await (await fetch('/api/pg/trang-thai')).json();
+      if (r.luc && r.luc !== (ns.data.dong_bo || {}).luc) { await API.napLai(); thongBao(`Đã có số sale/ads mới (đồng bộ lúc ${r.luc.slice(11, 16)}).`); }
+    } catch {}
+  }, 5 * 60 * 1000);
 })();

@@ -93,6 +93,7 @@ ROUTES = {
     "/api/rank": ("sale.view", "view"),
     "/api/ton-lich-su": ("sale.view", "view"),
     "/api/pg/so-sanh": ("sale.view", "view"),
+    "/api/pg/trang-thai": ("sale.view", "view"),
     "/api/pg/dong-bo": ("sale.upload", "edit"),
     "/api/sao-luu": ("sale.upload", "edit"),
     "/khoi-phuc": ("sale.upload", "edit"),

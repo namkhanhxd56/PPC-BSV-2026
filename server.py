@@ -111,6 +111,8 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p == "/api/pg/trang-thai":
+                return self._gui(200, _json({"luc": dong_bo.trang_thai().get("luc")}))
             if p == "/api/pg/so-sanh":
                 return self._gui(200, _json(dong_bo.so_sanh()))
             if p == "/api/ton-lich-su":
