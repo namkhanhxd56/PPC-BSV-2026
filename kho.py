@@ -43,8 +43,8 @@ def ds_acc() -> list:
     except Exception:
         them = []
     out = []
-    pg = nguon_pg.du_lieu() if nguon_pg.bat() else None
-    for a in ACC_GOC + list(them) + (pg["ds"] if pg else []):
+    # Chỉ acc đang quản lý (3 acc gốc + acc thêm tay). Acc khác trong Postgres BOHcom KHÔNG tự thêm (người dùng chốt 25/11/2026).
+    for a in ACC_GOC + list(them):
         if a and a.lower() not in [x.lower() for x in out]:
             out.append(a)
     return out
@@ -72,7 +72,8 @@ def nguon_ton(ql=None) -> tuple:
         a = _ten_acc_chuan(a, ds)
         if ql is None or (a, asin) in ql:
             dong.append([a, hom_nay, asin, av, res, inb])
-    cap = {_ten_acc_chuan(a, ds): t for a, t in (pg.get("cap_nhat") or {}).items()}
+    ds_thap = {x.lower() for x in ds}
+    cap = {_ten_acc_chuan(a, ds): t for a, t in (pg.get("cap_nhat") or {}).items() if a.lower() in ds_thap}
     return dong, {"loai": "postgres", "cap_nhat": cap, "loi_pg": pg.get("loi") or "", "so_asin": len(pg["ton"])}
 
 
