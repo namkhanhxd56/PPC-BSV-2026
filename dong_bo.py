@@ -88,7 +88,7 @@ def dong_bo(ly_do: str = "tay") -> dict:
         _ghi_trang_thai(tt)
         return tt
     except Exception as e:
-        tt = {**trang_thai(), "luc_loi": kho.bay_gio(), "loi_chung": str(e)[:300], "ok": False}
+        tt = {**trang_thai(), "luc_loi": kho.bay_gio(), "loi_chung": nguon_pg._chan_doan(str(e))[:400], "ok": False}
         _ghi_trang_thai(tt)
         return tt
     finally:

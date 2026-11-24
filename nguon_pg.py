@@ -26,6 +26,22 @@ def bat() -> bool:
     return _CO
 
 
+def _chan_doan(loi: str) -> str:
+    """Pool chỉ báo "couldn't get a connection" — nối thẳng 1 lần để lấy lỗi thật của Postgres (giấu mật khẩu)."""
+    if "couldn't get a connection" not in loi:
+        return loi
+    import re
+    try:
+        import psycopg
+        with psycopg.connect(db_pg.DSN, connect_timeout=10) as c:
+            c.execute("SELECT 1")
+        return loi + " (nối thẳng thì được — thử lại sau)"
+    except Exception as e:
+        that = re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", str(e)).strip().replace("\n", " ")
+        dsn = re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", db_pg.DSN or "")
+        return f"{that[:250]} | URL: {dsn}"
+
+
 def _ten_ngan(label: str) -> str:
     nhan = label or ""
     for dau in ("—", "–", "-"):
@@ -92,7 +108,7 @@ def du_lieu(ep: bool = False) -> dict | None:
             try:
                 _tai()
             except Exception as e:  # database tạm không vào được → dùng đệm cũ nếu có
-                _dem["loi"] = str(e)[:300]
+                _dem["loi"] = _chan_doan(str(e))[:400]
         if _dem["acc"] is None:
             return None
         return {**_dem["acc"], "ton": _dem["ton"], "loi": _dem["loi"]}
