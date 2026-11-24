@@ -30,15 +30,19 @@ def _chan_doan(loi: str) -> str:
     """Pool chỉ báo "couldn't get a connection" — nối thẳng 1 lần để lấy lỗi thật của Postgres (giấu mật khẩu)."""
     if "couldn't get a connection" not in loi:
         return loi
-    import re
     try:
         import psycopg
         with psycopg.connect(db_pg.DSN, connect_timeout=10) as c:
             c.execute("SELECT 1")
         return loi + " (nối thẳng thì được — thử lại sau)"
     except Exception as e:
-        that = re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", str(e)).strip().replace("\n", " ")
-        dsn = re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", db_pg.DSN or "")
+        from urllib.parse import unquote, urlsplit
+        u = urlsplit(db_pg.DSN or "")
+        mk = u.password or ""
+        that = str(e).strip().replace("\n", " ")
+        for x in {mk, unquote(mk)} - {""}:  # mật khẩu ngắn hơn 4 ký tự thì khỏi thay (tránh thay nhầm chữ thường)
+            that = that.replace(x, "***") if len(x) >= 4 else that
+        dsn = f"{u.scheme}://{u.username or ''}:***@{u.hostname or ''}:{u.port or ''}{u.path}"
         return f"{that[:250]} | URL: {dsn}"
 
 
