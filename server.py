@@ -28,6 +28,7 @@ from urllib.parse import unquote
 
 import auth
 import kho
+import khoi_phuc
 
 GOC = Path(__file__).resolve().parent
 WEB = GOC / "web"
@@ -35,7 +36,7 @@ PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
-        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8")}
+        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
 
 
 def _json(o) -> bytes:
@@ -152,6 +153,13 @@ class H(BaseHTTPRequestHandler):
         if not ok:
             return
         try:
+            if p == "/api/khoi-phuc":
+                if not kho.kho_trong():
+                    return self._loi(409, "kho đã có số liệu — không khôi phục đè")
+                n = int(self.headers.get("Content-Length") or 0)
+                if not 0 < n <= 500 * 1024 * 1024:
+                    return self._loi(400, "file rỗng hoặc lớn hơn 500 MB")
+                return self._gui(200, _json(khoi_phuc.khoi_phuc_zip(self.rfile.read(n))))
             if p == "/api/tai-len":
                 data = self._body()
                 if not data:
