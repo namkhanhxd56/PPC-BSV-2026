@@ -12,7 +12,7 @@ GRANT SELECT (id, label, marketplace, "countryCode", "isActive") ON "AmazonAccou
 
 GRANT SELECT ("amazonAccountId", "skuId", "sellerSku", asin, onhand, fulfillable, reserved, inbound, researching, "snapshotAt")
   ON "FbaInventorySnapshot" TO ppc_reader;
-GRANT SELECT ("amazonAccountId", "skuId", date, onhand, reserved, inbound, researching, "snapshotAt")
+GRANT SELECT ("amazonAccountId", "skuId", date, onhand, reserved, inbound, researching)
   ON "FbaInventoryHistory" TO ppc_reader;
 
 -- Sau đó đặt trên service PPC-BSV-2026:
