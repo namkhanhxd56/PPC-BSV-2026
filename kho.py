@@ -1032,11 +1032,19 @@ def sao_luu() -> bytes:
 
 
 def kho_trong() -> bool:
+    """Chưa có gì do người dùng tạo: không có số Sellerboard, không có lần tải file, không có số đi hàng / đánh giá tay.
+    Danh sách mẫu chép tự động từ Sheet1 KHÔNG tính — bản sao lưu có đủ mẫu đó nên được phép ghi đè."""
     if not DB_PATH.exists():
         return True
     try:
         with sqlite3.connect(DB_PATH) as c:
-            return not any(c.execute(f"SELECT 1 FROM {b} LIMIT 1").fetchone() for b in ("mau", "sb"))
+            for b in ("sb", "tai_len", "di_sl", "danh_gia_tay"):
+                try:
+                    if c.execute(f"SELECT 1 FROM {b} LIMIT 1").fetchone():
+                        return False
+                except sqlite3.OperationalError:  # bảng chưa có
+                    pass
+            return True
     except sqlite3.Error:
         return True
 
