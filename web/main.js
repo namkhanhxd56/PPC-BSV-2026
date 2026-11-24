@@ -17,7 +17,8 @@ window.API = (() => {
         ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
-        tai_len: d.tai_len, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' } },
+        tai_len: d.tai_len, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' }, nguon_sale: d.nguon_sale || {} },
+        nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [],
       }, 'ok');
     } catch (e) {
       dash.setStatus('error');
@@ -241,7 +242,26 @@ function thongBao(t, loi) {
       for (const t of [loai, r.acc, r.nam || (r.tu || '').slice(0, 4), r.tu, r.den, r.n]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
       tb.append(tr);
     };
-    for (const r of d.data.sellerboard || []) dong('Sellerboard Dashboard', r);
+    const ns = d.data.nguon_sale || {}, db = ns.dong_bo || {};
+    for (const [acc, v] of Object.entries(ns.pham_vi || {})) dong('Sale + Ads (Postgres, tự động 16:30)', { acc, nam: '2026', tu: v.tu, den: v.den, n: '' });
+    {
+      const tr = document.createElement('tr'), c = document.createElement('td');
+      c.colSpan = 6;
+      const tin = document.createElement('span');
+      tin.textContent = db.luc ? `Lần đồng bộ sale/ads gần nhất: ${db.luc.replace('T', ' ').slice(0, 16)} (${db.ly_do || ''})` : 'Chưa đồng bộ sale/ads từ Postgres.';
+      if (db.ok === false) tin.textContent += ` — LỖI: ${db.loi_chung || Object.entries(db.loi || {}).map(([a, e]) => a + ': ' + e).join('; ')}`;
+      else if (db.loi && Object.keys(db.loi).length) tin.textContent += ` — ${Object.entries(db.loi).map(([a, e]) => a + ': ' + e).join('; ')}`;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'nb-btn-sm'; b.textContent = 'Đồng bộ ngay'; b.style.marginLeft = '8px';
+      b.dataset.cap = 'sale.upload'; b.dataset.need = 'edit';
+      b.addEventListener('click', async () => {
+        b.disabled = true; b.textContent = 'Đang đồng bộ…';
+        try { const k = await API.post('/api/pg/dong-bo', {}); thongBao(k.ok ? `Đã đồng bộ sale/ads tới ${k.den}.` : 'Đồng bộ lỗi: ' + (k.loi || k.loi_chung || JSON.stringify(k.loi)), !k.ok); await API.napLai(); }
+        catch (e) { thongBao('Đồng bộ lỗi: ' + e.message, true); b.disabled = false; b.textContent = 'Đồng bộ ngay'; }
+      });
+      c.append(tin, b); tr.append(c); tb.append(tr);
+    }
+    for (const r of d.data.sellerboard || []) dong(Object.keys(ns.pham_vi || {}).length ? 'Sellerboard Dashboard (lãi)' : 'Sellerboard Dashboard', r);
     for (const r of d.data.ads_acc || []) dong('Advertising Performance', r);
     const nt = d.data.nguon_ton || {};
     if (nt.loai === 'postgres') {

@@ -1,0 +1,147 @@
+"""Đồng bộ sale + ads theo ngày từ Postgres BOHcom vào kho SQLite (bảng pg_*), mỗi ngày lúc 16:30 giờ VN.
+
+- Kéo lại cả mùa (01/11 → hôm qua) mỗi lần: Amazon còn sửa số ads vài ngày sau (attribution 7 ngày).
+- Chỉ ĐỌC Postgres. Lãi + sessions vẫn lấy từ file Sellerboard Dashboard (người dùng tải).
+- Đồng bộ lỗi thì giữ nguyên số lần trước, ghi lỗi vào cai_dat 'pg_dong_bo'.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import threading
+import time
+
+import kho
+import nguon_pg
+
+TU_NGAY = "2026-11-01"
+GIO = (16, 30)
+_khoa = threading.Lock()
+
+
+def _vn() -> dt.datetime:
+    return dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).replace(tzinfo=None)
+
+
+def trang_thai() -> dict:
+    with kho.ket_noi() as c:
+        r = c.execute("SELECT v FROM cai_dat WHERE k='pg_dong_bo'").fetchone()
+    return json.loads(r[0]) if r else {}
+
+
+def _ghi_trang_thai(tt: dict) -> None:
+    with kho.ket_noi() as c:
+        c.execute("INSERT OR REPLACE INTO cai_dat (k, v) VALUES ('pg_dong_bo', ?)", (json.dumps(tt, ensure_ascii=False),))
+
+
+def dong_bo(ly_do: str = "tay") -> dict:
+    """Kéo sale + ads từ TU_NGAY tới hôm qua cho mọi acc đang quản lý có trên Postgres."""
+    if not nguon_pg.bat():
+        return {"ok": False, "loi": "chưa nối Postgres (thiếu SALES_DB_URL)"}
+    if not _khoa.acquire(blocking=False):
+        return {"ok": False, "loi": "đang đồng bộ, đợi chút"}
+    try:
+        bat_dau = time.time()
+        den = (_vn().date() - dt.timedelta(days=1)).isoformat()
+        pg = nguon_pg.du_lieu(ep=True)
+        if not pg:
+            raise RuntimeError(nguon_pg._dem.get("loi") or "không đọc được danh sách account")
+        id_theo_ten = {k.lower(): v for k, v in pg["id"].items()}
+        with kho.ket_noi() as c:
+            mau = [(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau")]
+        accs = sorted({a for a, _ in mau})
+        ket_qua, loi = {}, {}
+        for acc in accs:
+            acc_id = id_theo_ten.get(acc.lower())
+            if not acc_id:
+                loi[acc] = "không có trên Postgres"
+                continue
+            asins = sorted({s.upper() for a, s in mau if a == acc})
+            try:
+                d = nguon_pg.sale_ads(acc_id, TU_NGAY, den, asins)
+            except Exception as e:
+                loi[acc] = str(e)[:300]
+                continue
+            n = lambda x: str(x)[:10]
+            with kho._khoa, kho.ket_noi() as c:
+                for b in ("pg_sale", "pg_ads", "pg_acc"):
+                    c.execute(f"DELETE FROM {b} WHERE acc=? AND ngay BETWEEN ? AND ?", (acc, TU_NGAY, den))
+                c.executemany("INSERT OR REPLACE INTO pg_sale VALUES (?,?,?,?,?,?)",
+                              [(acc, n(r["ngay"]), r["asin"], float(r["sales"]), int(r["units"]), int(r["orders"])) for r in d["sale"]])
+                c.executemany("INSERT OR REPLACE INTO pg_ads VALUES (?,?,?,?,?,?,?,?,?,?)",
+                              [(acc, n(r["ngay"]), r["asin"], r["loai"] or "", int(r["impressions"]), int(r["clicks"]),
+                                float(r["spend"]), float(r["sales"]), int(r["orders"]), int(r["units"])) for r in d["ads"]])
+                tong = {}
+                for r in d["acc_sale"]:
+                    tong.setdefault(n(r["ngay"]), {})["sale"] = r
+                for r in d["acc_ads"]:
+                    tong.setdefault(n(r["ngay"]), {})["ads"] = r
+                c.executemany("INSERT OR REPLACE INTO pg_acc VALUES (?,?,?,?,?,?,?,?)", [
+                    (acc, ng, float(x.get("sale", {}).get("sales", 0)), int(x.get("sale", {}).get("units", 0)),
+                     float(x.get("ads", {}).get("sales", 0)), float(x.get("ads", {}).get("spend", 0)),
+                     int(x.get("ads", {}).get("clicks", 0)), int(x.get("ads", {}).get("orders", 0)))
+                    for ng, x in tong.items()])
+                c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, TU_NGAY, den))
+            ket_qua[acc] = {"dong_sale": len(d["sale"]), "dong_ads": len(d["ads"]), "ngay_acc": len(tong)}
+        tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "tu": TU_NGAY, "den": den, "ket_qua": ket_qua, "loi": loi,
+              "giay": round(time.time() - bat_dau, 1), "ok": bool(ket_qua)}
+        _ghi_trang_thai(tt)
+        return tt
+    except Exception as e:
+        tt = {**trang_thai(), "luc_loi": kho.bay_gio(), "loi_chung": str(e)[:300], "ok": False}
+        _ghi_trang_thai(tt)
+        return tt
+    finally:
+        _khoa.release()
+
+
+def _can_chay(bay: dt.datetime) -> bool:
+    """Đã qua 16:30 hôm nay mà lần đồng bộ thành công gần nhất trước mốc đó → chạy. Chưa từng chạy → chạy ngay."""
+    tt = trang_thai()
+    luc = tt.get("luc")
+    if not luc:
+        return True
+    moc = bay.replace(hour=GIO[0], minute=GIO[1], second=0, microsecond=0)
+    if bay < moc:
+        moc -= dt.timedelta(days=1)
+    return luc < moc.isoformat(timespec="seconds")
+
+
+def chay_nen() -> None:
+    """Luồng nền: mỗi phút xem có tới giờ đồng bộ chưa. Lỗi thì 30 phút sau thử lại."""
+    if not nguon_pg.bat():
+        print("  sale/ads: chưa nối Postgres — dùng file Sellerboard như cũ")
+        return
+    def vong():
+        thu_lai = 0.0
+        while True:
+            try:
+                if time.time() >= thu_lai and _can_chay(_vn()):
+                    kq = dong_bo("tự động 16:30")
+                    print("  sale/ads: đồng bộ Postgres —", {k: kq.get(k) for k in ("ok", "den", "ket_qua", "loi", "loi_chung", "giay")})
+                    if not kq.get("ok"):
+                        thu_lai = time.time() + 1800
+            except Exception as e:
+                print("  sale/ads: lỗi luồng đồng bộ —", e)
+                thu_lai = time.time() + 1800
+            time.sleep(60)
+    threading.Thread(target=vong, daemon=True).start()
+
+
+def so_sanh() -> dict:
+    """So từng acc × ngày: số Sellerboard (file) vs Postgres, chỉ các mẫu đang quản lý."""
+    with kho.ket_noi() as c:
+        sb = {(r[0], r[1]): r[2:] for r in c.execute(
+            "SELECT s.acc, s.ngay, SUM(s.sales), SUM(s.units), SUM(s.ads), SUM(s.sales_ppc), SUM(s.units_ppc) "
+            "FROM sb s JOIN mau m ON m.acc=s.acc AND m.asin=s.asin WHERE s.ngay >= ? GROUP BY 1, 2", (TU_NGAY,))}
+        ps = {(r[0], r[1]): r[2:] for r in c.execute(
+            "SELECT acc, ngay, SUM(sales), SUM(units) FROM pg_sale GROUP BY 1, 2")}
+        pa = {(r[0], r[1]): r[2:] for r in c.execute(
+            "SELECT acc, ngay, SUM(spend), SUM(sales), SUM(units) FROM pg_ads GROUP BY 1, 2")}
+    out = []
+    for k in sorted(set(sb) | set(ps) | set(pa), key=lambda x: (x[0], x[1])):
+        s = sb.get(k, (None,) * 5); p = ps.get(k, (0, 0)); a = pa.get(k, (0, 0, 0))
+        out.append({"acc": k[0], "ngay": k[1],
+                    "sb": {"sales": s[0], "units": s[1], "ads": s[2], "sales_ppc": s[3], "units_ppc": s[4]},
+                    "pg": {"sales": round(p[0], 2), "units": p[1], "ads": round(a[0], 2), "sales_ppc": round(a[1], 2), "units_ppc": a[2]}})
+    return {"trang_thai": trang_thai(), "ngay": out}

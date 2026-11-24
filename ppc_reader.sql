@@ -15,5 +15,11 @@ GRANT SELECT ("amazonAccountId", "skuId", "sellerSku", asin, onhand, fulfillable
 GRANT SELECT ("amazonAccountId", "skuId", date, onhand, reserved, inbound, researching)
   ON "FbaInventoryHistory" TO ppc_reader;
 
+-- Sale + ads theo ngày (đồng bộ 16:30).
+GRANT SELECT (id, asin) ON "Sku" TO ppc_reader;
+GRANT SELECT ("amazonAccountId", "skuId", date, "totalSales", units, "ordersCount") ON "SkuDailySales" TO ppc_reader;
+GRANT SELECT ("amazonAccountId", date, asin, "adProduct", impressions, clicks, cost, sales7d, orders7d, units7d)
+  ON "SpAdvertisedProductDailyMetric" TO ppc_reader;
+
 -- Sau đó đặt trên service PPC-BSV-2026:
 --   SALES_DB_URL = postgresql://ppc_reader:<mật khẩu>@postgres.railway.internal:5432/railway

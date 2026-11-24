@@ -112,3 +112,47 @@ def lich_su_ton(acc_id: str, asin: str, tu: str = "2026-10-01") -> list[dict]:
         GROUP BY 1 ORDER BY 1
     """, (acc_id, tu, acc_id, asin))
     return [{"ngay": str(r["ngay"]), "onhand": int(r["onhand"]), "reserved": int(r["reserved"]), "inbound": int(r["inbound"])} for r in rows]
+
+
+# ---------------------------------------------------------------- sale + ads theo ngày (đồng bộ 16:30)
+
+def sale_ads(acc_id: str, tu: str, den: str, asins: list[str]) -> dict:
+    """Số theo ngày của 1 account trong [tu, den] (chuỗi YYYY-MM-DD).
+
+    - sale: SkuDailySales (báo cáo Orders SP-API) gộp theo ASIN — chỉ các ASIN đang quản lý.
+    - ads : SpAdvertisedProductDailyMetric (Ads API, SP/SD/SB) gộp theo ASIN + loại ads — chỉ ASIN đang quản lý.
+    - acc : tổng cả account (mọi ASIN) để tính TACoS/ROAS/ACOS cấp account.
+    """
+    sale = db_pg.truy_van("""
+        SELECT d.date::date AS ngay, upper(k.asin) AS asin,
+               COALESCE(sum(d."totalSales"), 0) AS sales, COALESCE(sum(d.units), 0) AS units,
+               COALESCE(sum(d."ordersCount"), 0) AS orders
+        FROM "SkuDailySales" d JOIN "Sku" k ON k.id = d."skuId"
+        WHERE d."amazonAccountId" = %s AND d.date >= %s AND d.date < (%s::date + 1)
+          AND upper(k.asin) = ANY(%s)
+        GROUP BY 1, 2
+    """, (acc_id, tu, den, asins))
+    ads = db_pg.truy_van("""
+        SELECT m.date::date AS ngay, upper(m.asin) AS asin, m."adProduct"::text AS loai,
+               COALESCE(sum(m.impressions), 0) AS impressions, COALESCE(sum(m.clicks), 0) AS clicks,
+               COALESCE(sum(m.cost), 0) AS spend, COALESCE(sum(m.sales7d), 0) AS sales,
+               COALESCE(sum(m.orders7d), 0) AS orders, COALESCE(sum(m.units7d), 0) AS units
+        FROM "SpAdvertisedProductDailyMetric" m
+        WHERE m."amazonAccountId" = %s AND m.date >= %s AND m.date < (%s::date + 1)
+          AND upper(m.asin) = ANY(%s)
+        GROUP BY 1, 2, 3
+    """, (acc_id, tu, den, asins))
+    acc_sale = db_pg.truy_van("""
+        SELECT d.date::date AS ngay, COALESCE(sum(d."totalSales"), 0) AS sales, COALESCE(sum(d.units), 0) AS units
+        FROM "SkuDailySales" d
+        WHERE d."amazonAccountId" = %s AND d.date >= %s AND d.date < (%s::date + 1)
+        GROUP BY 1
+    """, (acc_id, tu, den))
+    acc_ads = db_pg.truy_van("""
+        SELECT m.date::date AS ngay, COALESCE(sum(m.cost), 0) AS spend, COALESCE(sum(m.sales7d), 0) AS sales,
+               COALESCE(sum(m.clicks), 0) AS clicks, COALESCE(sum(m.orders7d), 0) AS orders
+        FROM "SpAdvertisedProductDailyMetric" m
+        WHERE m."amazonAccountId" = %s AND m.date >= %s AND m.date < (%s::date + 1)
+        GROUP BY 1
+    """, (acc_id, tu, den))
+    return {"sale": sale, "ads": ads, "acc_sale": acc_sale, "acc_ads": acc_ads}

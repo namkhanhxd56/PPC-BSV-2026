@@ -160,6 +160,15 @@ def khoi_tao() -> None:
         CREATE TABLE IF NOT EXISTS ads_acc (
           acc TEXT, ngay TEXT, sales REAL, ppc_sales REAL, organic REAL, ad_spent REAL, cr REAL, cpc REAL, tacos REAL, roas REAL, ppc_acos REAL,
           PRIMARY KEY (acc, ngay));
+        CREATE TABLE IF NOT EXISTS pg_sale (
+          acc TEXT, ngay TEXT, asin TEXT, sales REAL, units INTEGER, orders INTEGER, PRIMARY KEY (acc, ngay, asin));
+        CREATE TABLE IF NOT EXISTS pg_ads (
+          acc TEXT, ngay TEXT, asin TEXT, loai TEXT, impressions INTEGER, clicks INTEGER, spend REAL,
+          sales REAL, orders INTEGER, units INTEGER, PRIMARY KEY (acc, ngay, asin, loai));
+        CREATE TABLE IF NOT EXISTS pg_acc (
+          acc TEXT, ngay TEXT, sales REAL, units INTEGER, ppc_sales REAL, ad_spent REAL, clicks INTEGER, ads_orders INTEGER,
+          PRIMARY KEY (acc, ngay));
+        CREATE TABLE IF NOT EXISTS pg_pham_vi (acc TEXT PRIMARY KEY, tu TEXT, den TEXT);
         CREATE TABLE IF NOT EXISTS du_bao_luu (
           id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT, khoa TEXT UNIQUE, ngay_du_lieu TEXT,
           tham_so TEXT, tong TEXT, theo_mau TEXT);
@@ -938,6 +947,11 @@ def csv_hanh_trinh() -> bytes:
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
+def _trang_thai_pg(c) -> dict:
+    r = c.execute("SELECT v FROM cai_dat WHERE k='pg_dong_bo'").fetchone()
+    return json.loads(r[0]) if r else {}
+
+
 def du_lieu() -> dict:
     """Mọi thứ giao diện cần. Chỉ giữ mẫu có Name chứa 'ornament' hoặc nằm trong danh sách quản lý."""
     with ket_noi() as c:
@@ -957,7 +971,45 @@ def du_lieu() -> dict:
         nam_nay = str(NAM_NAY)
         asin_ngay = []
         tong = {}
+        # Sale + ads năm nay: ngày đã đồng bộ Postgres thì lấy số Postgres; lãi + sessions vẫn lấy từ file Dashboard.
+        pv = {r["acc"]: (r["tu"], r["den"]) for r in c.execute("SELECT * FROM pg_pham_vi")}
+        # Chỉ dùng Postgres cho ngày mà Postgres THỰC SỰ có số của acc đó (sale và ads xét riêng) — ngày thiếu thì giữ số file.
+        co_sale = {(r[0], r[1]) for r in c.execute("SELECT acc, ngay FROM pg_acc WHERE sales > 0 OR units > 0")}
+        co_ads = {(r[0], r[1]) for r in c.execute("SELECT acc, ngay FROM pg_acc WHERE ad_spent > 0")}
+        phu_pg = lambda a, d: (a, d) in co_ads
+        pgv = {}
+        rong = lambda: {"sales": 0.0, "units": 0, "ads": 0.0, "ads_sp": 0.0, "ads_sd": 0.0, "ads_sb": 0.0, "sales_ppc": 0.0, "units_ppc": 0}
+        for r in c.execute("SELECT * FROM pg_sale"):
+            if (r["acc"], r["asin"]) in ql:
+                o = pgv.setdefault((r["acc"], r["ngay"], r["asin"]), rong()); o["sales"] += r["sales"]; o["units"] += r["units"]
+        LOAI_ADS = {"SPONSORED_PRODUCTS": "ads_sp", "SPONSORED_DISPLAY": "ads_sd", "SPONSORED_BRANDS": "ads_sb"}
+        for r in c.execute("SELECT * FROM pg_ads"):
+            if (r["acc"], r["asin"]) in ql:
+                o = pgv.setdefault((r["acc"], r["ngay"], r["asin"]), rong())
+                o["ads"] += r["spend"]; o[LOAI_ADS.get(r["loai"], "ads_sb" if "BRAND" in (r["loai"] or "") else "ads_sp")] += r["spend"]
+                o["sales_ppc"] += r["sales"]; o["units_ppc"] += r["units"]
+        dong_sb = []
         for r in c.execute("SELECT * FROM sb ORDER BY ngay"):
+            r = dict(r)
+            k3 = (r["acc"], r["ngay"], r["asin"])
+            if r["ngay"][:4] == nam_nay and ((r["acc"], r["ngay"]) in co_sale or (r["acc"], r["ngay"]) in co_ads):
+                o = pgv.pop(k3, None) or rong()
+                if (r["acc"], r["ngay"]) in co_sale:
+                    r["sales"], r["units"] = o["sales"], o["units"]
+                if (r["acc"], r["ngay"]) in co_ads:
+                    for f in ("ads", "ads_sp", "ads_sd", "ads_sb", "sales_ppc", "units_ppc"):
+                        r[f] = o[f]
+                r["sales_org"] = (r["sales"] or 0) - (r["sales_ppc"] or 0)
+            dong_sb.append(r)
+        for (a, d, s_), o in pgv.items():
+            if (a, d) in co_sale or (a, d) in co_ads:
+                if (a, d) not in co_sale:
+                    o = {**o, "sales": 0.0, "units": 0}
+                if (a, d) not in co_ads:
+                    o = {**o, **{f: 0 for f in ("ads", "ads_sp", "ads_sd", "ads_sb", "sales_ppc", "units_ppc")}}
+                dong_sb.append({"acc": a, "ngay": d, "asin": s_, **o, "sales_org": o["sales"] - o["sales_ppc"], "loi_nhuan": 0.0, "sessions": 0})
+        dong_sb.sort(key=lambda r: r["ngay"])
+        for r in dong_sb:
             k = (r["acc"], r["asin"])
             if k not in (ql if r["ngay"][:4] == nam_nay else giu):
                 continue
@@ -972,14 +1024,28 @@ def du_lieu() -> dict:
                 t[i] += r[f] or 0
         ngay = [[a, n, d, k, *[round(x, 2) for x in v]] for (a, n, d, k), v in sorted(tong.items(), key=lambda x: (x[0][2], x[0][0]))]
         ads = [[r["acc"], r["ngay"], r["asin"], r["impressions"], r["clicks"], r["spend"], r["sales"], r["orders"], r["units"]]
-               for r in c.execute("SELECT * FROM ads ORDER BY ngay") if (r["acc"], r["asin"]) in ql]
+               for r in c.execute("SELECT * FROM ads ORDER BY ngay") if (r["acc"], r["asin"]) in ql and not phu_pg(r["acc"], r["ngay"])]
+        ads += [[r["acc"], r["ngay"], r["asin"], r["i"], r["c"], round(r["sp"], 2), round(r["sa"], 2), r["o"], r["u"]]
+                for r in c.execute("SELECT acc, ngay, asin, SUM(impressions) i, SUM(clicks) c, SUM(spend) sp, SUM(sales) sa, "
+                                   "SUM(orders) o, SUM(units) u FROM pg_ads GROUP BY acc, ngay, asin ORDER BY ngay")
+                if (r["acc"], r["asin"]) in ql and phu_pg(r["acc"], r["ngay"])]
         dot = [dict(r) for r in c.execute("SELECT * FROM dot_di ORDER BY lan")]
         ton = [[r["acc"], r["ngay"], r["asin"], r["available"], r["reserved"], r["inbound"]]
                for r in c.execute("SELECT * FROM ton_kho ORDER BY ngay") if (r["acc"], r["asin"]) in ql]
         ton_pg, nguon = nguon_ton(ql)
         if ton_pg is not None:
             ton = ton_pg
-        ads_acc = [dict(r) for r in c.execute("SELECT * FROM ads_acc ORDER BY ngay")]
+        du_pg = lambda a, d: (a, d) in co_sale and (a, d) in co_ads
+        ads_acc = [dict(r) for r in c.execute("SELECT * FROM ads_acc ORDER BY ngay") if not du_pg(r["acc"], r["ngay"])]
+        chia = lambda a, b: a / b if b else 0
+        for r in c.execute("SELECT * FROM pg_acc ORDER BY ngay"):
+            if du_pg(r["acc"], r["ngay"]):
+                ads_acc.append({"acc": r["acc"], "ngay": r["ngay"], "sales": r["sales"], "ppc_sales": r["ppc_sales"],
+                                "organic": r["sales"] - r["ppc_sales"], "ad_spent": r["ad_spent"], "cr": chia(r["ads_orders"], r["clicks"]),
+                                "cpc": chia(r["ad_spent"], r["clicks"]), "tacos": chia(r["ad_spent"], r["sales"]) * 100,
+                                "roas": chia(r["ppc_sales"], r["ad_spent"]), "ppc_acos": chia(r["ad_spent"], r["ppc_sales"]), "nguon": "postgres"})
+        ads_acc.sort(key=lambda r: r["ngay"])
+        ngay_file_lai = sorted({(r[0], r[1]) for r in c.execute("SELECT DISTINCT acc, ngay FROM sb WHERE ngay >= ?", (nam_nay + "-01-01",))})
         di_sl = [[r["acc"], r["asin"], r["lan"], r["so_luong"]] for r in c.execute("SELECT * FROM di_sl")]
         tay = [[r["acc"], r["asin"], r["truong"], r["gia_tri"]] for r in c.execute("SELECT * FROM danh_gia_tay")]
         tl = [dict(r) for r in c.execute("SELECT * FROM tai_len ORDER BY id DESC LIMIT 60")]
@@ -1008,6 +1074,8 @@ def du_lieu() -> dict:
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
         "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
         "nguon_ton": nguon,
+        "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
+        "ngay_file_lai": [list(x) for x in ngay_file_lai],
     }
 
 

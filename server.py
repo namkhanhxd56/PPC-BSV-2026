@@ -29,6 +29,7 @@ from urllib.parse import unquote
 import auth
 import kho
 import khoi_phuc
+import dong_bo
 
 GOC = Path(__file__).resolve().parent
 WEB = GOC / "web"
@@ -110,6 +111,8 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p == "/api/pg/so-sanh":
+                return self._gui(200, _json(dong_bo.so_sanh()))
             if p == "/api/ton-lich-su":
                 from urllib.parse import parse_qs
                 q = parse_qs(self.path.partition("?")[2])
@@ -160,6 +163,8 @@ class H(BaseHTTPRequestHandler):
                 if not 0 < n <= 500 * 1024 * 1024:
                     return self._loi(400, "file rỗng hoặc lớn hơn 500 MB")
                 return self._gui(200, _json(khoi_phuc.khoi_phuc_zip(self.rfile.read(n))))
+            if p == "/api/pg/dong-bo":
+                return self._gui(200, _json(dong_bo.dong_bo("bấm tay")))
             if p == "/api/tai-len":
                 data = self._body()
                 if not data:
@@ -240,6 +245,7 @@ def main():
         except Exception as e:
             print("  khởi động: lỗi chép mẫu/ảnh —", e)
     threading.Thread(target=_chuyen_mot_lan, daemon=True).start()
+    dong_bo.chay_nen()
     host = os.environ.get("HOST", "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     auth.init(host)
     print(f"Sale Ornament 2026: http://{host}:{PORT}  kho={kho.DB_PATH}")
