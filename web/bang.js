@@ -8,7 +8,8 @@
   const NHOM_CLS = { 'Ngôi sao': 'sao', 'Bò sữa': 'bo', 'Câu hỏi': 'hoi', 'Con chó': 'cho' };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const T = () => { const d = dash.data('dg_tong'); return d.status === 'ok' && d.data?.[0] ? d.data[0] : null; };
-  const cacNgay = () => { const t = T(); const out = []; if (!t) return out; for (let d = t.tu; d <= t.den; d = DG.day(d, 1)) out.push(d); return out; };
+  /* Cột ngày: từ ngày đầu khoảng tới hôm nay giờ LA (cot_den) — mỗi ngày tự thêm 1 cột, tới 31/12/2026 */
+  const cacNgay = () => { const t = T(); const out = []; if (!t) return out; for (let d = t.tu; d <= (t.cot_den || t.den); d = DG.day(d, 1)) out.push(d); return out; };
 
   /* ---------- trạng thái bảng ---------- */
   const S = { sap: { f: 'sales', chieu: -1 }, loc: {}, tim: '', nhom: '', chon: new Set(), moNgay: false };

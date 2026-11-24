@@ -4,18 +4,31 @@ const DG = (() => {
   const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const sum = (a, f) => a.reduce((s, r) => s + (Number(r[f]) || 0), 0);
   const chia = (a, b) => (b ? a / b : null);
-  /* Khoảng ngày: mặc định 7 ngày, kết thúc ở ngày có số Sellerboard mới nhất của acc đang chọn. */
+  /* Hôm nay theo giờ Los Angeles (Amazon US chốt ngày theo giờ Pacific), tối đa 31/12/2026. */
+  const HET_MUA = '2026-12-31';
+  function homNayLA() {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).map((x) => [x.type, x.value]));
+    const d = `${p.year}-${p.month}-${p.day}`;
+    return d > HET_MUA ? HET_MUA : d;
+  }
+  /* Khoảng ngày tính chỉ số: mặc định 7 ngày, kết thúc ở ngày có số mới nhất của acc đang chọn (không vượt quá hôm qua giờ LA
+     — ngày hôm nay còn dở nên không kéo trung bình xuống).
+     Cột ngày (cot_den): mỗi ngày giờ LA tự thêm 1 cột tới hôm nay, kéo dài tới 31/12/2026 — kể cả ngày chưa có số. */
   function khoang(mo_hinh) {
     const p = dash.params();
     const acc = p.acc ?? '630PM';
     const M = mo_hinh.filter((r) => acc === 'Tất cả' || r.acc === acc);
-    const cuoi = M.map((r) => r.ngay_cuoi).sort().at(-1) ?? '2026-11-01';
+    const homNay = homNayLA(), homQua = day(homNay, -1);
+    let cuoi = M.map((r) => r.ngay_cuoi).sort().at(-1) ?? '2026-11-01';
+    if (cuoi > homQua) cuoi = homQua;
     /* Nút chọn nhanh (dg_nhanh = 1 / 7 / 14 / mua) luôn bám ngày mới nhất; chọn ngày tay thì giữ đúng ngày đó. */
     const n = p.dg_nhanh;
     let den = p.dg_den || cuoi, tu = p.dg_tu || (n === 'mua' ? '2026-11-01' : day(den, -((Number(n) || 7) - 1)));
     if (tu > den) [tu, den] = [den, tu];
     if (tu < '2026-01-01') tu = '2026-01-01';
-    return { acc, tu, den, cuoi, so_ngay: Math.round((Date.parse(den) - Date.parse(tu)) / 864e5) + 1 };
+    const cot_den = p.dg_den ? den : (homNay > den ? homNay : den);
+    return { acc, tu, den, cuoi, cot_den, so_ngay: Math.round((Date.parse(den) - Date.parse(tu)) / 864e5) + 1 };
   }
   /* Rank: lấy cột ngày mới nhất có số của ASIN; tốt nhất = vị trí nhỏ nhất (page-1)*48+No. */
   function rankCua(asin) {
@@ -37,7 +50,7 @@ const DG = (() => {
     const p1 = iMoi >= 0 ? b.kw.filter((k) => k.pos[iMoi] != null && k.pos[iMoi] <= 48).length : 0;
     return { co: true, ngay: iMoi >= 0 ? ngay[iMoi] : null, moi: totMoi, tot, nhom: iMoi >= 0 ? nhom(totMoi?.pos) : 'Chưa check', so_kw: b.kw.length, kw_trang1: p1 };
   }
-  return { day, sum, chia, khoang, rankCua };
+  return { day, sum, chia, khoang, rankCua, homNayLA };
 })();
 
 dash.calc('dg_bang', {
@@ -146,7 +159,7 @@ dash.calc('dg_tong', {
     const sales = s('sales');
     const sales_ppc = B.reduce((t, r) => t + (r.ads_sale_pct != null ? r.ads_sale_pct * r.sales : 0), 0);
     return [{
-      acc: K.acc, tu: K.tu, den: K.den, so_ngay: K.so_ngay, so_mau: B.length, co_ban: B.filter((r) => r.units > 0).length,
+      acc: K.acc, tu: K.tu, den: K.den, cot_den: K.cot_den, so_ngay: K.so_ngay, so_mau: B.length, co_ban: B.filter((r) => r.units > 0).length,
       sales, units: s('units'), don_ngay: s('units') / K.so_ngay, sales_ngay: sales / K.so_ngay, ads: s('ads'), loi_nhuan: s('loi_nhuan'),
       ads_sale_pct: DG.chia(sales_ppc, sales), units_ppc: s('units_ppc'), orders_ads_pct: DG.chia(s('units_ppc'), s('units')), tacos: DG.chia(s('ads'), sales),
       ctr: DG.chia(s('clicks'), s('impressions')), cr_ads: DG.chia(s('ads_orders'), s('clicks')), cr: DG.chia(s('units'), s('sessions')),

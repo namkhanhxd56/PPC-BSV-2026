@@ -30,7 +30,34 @@ window.API = (() => {
     catch (e) { dash.setSources({ rank: { cot_ngay: [], asin: {}, loi: e.message } }); }
   }
   const post = async (url, body, headers) => json(await fetch(url, { method: 'POST', body: body instanceof Blob ? body : JSON.stringify(body), headers: headers || { 'Content-Type': 'application/json' } }));
-  return { napLai, napRank, post };
+  /* Đồng bộ sale/ads bằng tay (nút ở tab Đánh giá + tab Dữ liệu) */
+  async function dongBo() {
+    try {
+      const k = await post('/api/pg/dong-bo', {});
+      const loi = k.loi_chung || (typeof k.loi === 'string' ? k.loi : Object.entries(k.loi || {}).map(([a, e]) => a + ': ' + e).join('; '));
+      thongBao(k.ok ? `Đã đồng bộ sale/ads tới ${k.den}${loi ? ' — ' + loi : ''}.` : 'Đồng bộ lỗi: ' + loi, !k.ok);
+    } catch (e) { thongBao('Đồng bộ lỗi: ' + e.message, true); }
+    await napLai();
+  }
+  return { napLai, napRank, post, dongBo };
+})();
+
+/* Nút "Đồng bộ sale/ads" ở tab Đánh giá */
+(() => {
+  const b = document.getElementById('dg-dong-bo'), tin = document.getElementById('dg-dong-bo-tin');
+  if (!b) return;
+  b.addEventListener('click', async () => {
+    b.disabled = true; const cu = b.textContent; b.textContent = 'Đang đồng bộ…';
+    await API.dongBo();
+    b.disabled = false; b.textContent = cu;
+  });
+  dash.onData(() => {
+    const ns = dash.data('nguon_sale');
+    if (ns.status !== 'ok' || !tin) return;
+    const db = ns.data.dong_bo || {};
+    tin.textContent = db.ok === false ? `Đồng bộ lỗi lúc ${(db.luc_loi || '').slice(11, 16)}: ${db.loi_chung || ''}`
+      : db.luc ? `Đồng bộ lần cuối ${db.luc.slice(8, 10)}/${db.luc.slice(5, 7)} ${db.luc.slice(11, 16)} (giờ VN) · có số tới ${db.den ? db.den.slice(8, 10) + '/' + db.den.slice(5, 7) : '—'}` : 'Chưa đồng bộ';
+  });
 })();
 
 /* Thông báo nổi ở góc dưới (không chiếm chỗ trong trang → không làm trang nhảy), tự ẩn. */
@@ -256,8 +283,7 @@ function thongBao(t, loi) {
       b.dataset.cap = 'sale.upload'; b.dataset.need = 'edit';
       b.addEventListener('click', async () => {
         b.disabled = true; b.textContent = 'Đang đồng bộ…';
-        try { const k = await API.post('/api/pg/dong-bo', {}); thongBao(k.ok ? `Đã đồng bộ sale/ads tới ${k.den}.` : 'Đồng bộ lỗi: ' + (k.loi || k.loi_chung || JSON.stringify(k.loi)), !k.ok); await API.napLai(); }
-        catch (e) { thongBao('Đồng bộ lỗi: ' + e.message, true); b.disabled = false; b.textContent = 'Đồng bộ ngay'; }
+        await API.dongBo(); b.disabled = false; b.textContent = 'Đồng bộ ngay';
       });
       c.append(tin, b); tr.append(c); tb.append(tr);
     }

@@ -15,12 +15,24 @@ import kho
 import nguon_pg
 
 TU_NGAY = "2026-11-01"
+HET_MUA = "2026-12-31"
 GIO = (16, 30)
 _khoa = threading.Lock()
 
 
 def _vn() -> dt.datetime:
     return dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).replace(tzinfo=None)
+
+
+def hom_nay_la() -> str:
+    """Hôm nay giờ Los Angeles (không cần tzdata): giờ hè từ Chủ nhật thứ 2 tháng 3 tới Chủ nhật đầu tháng 11, 2:00 sáng."""
+    utc = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    nam = utc.year
+    cn = lambda thang, thu: (lambda d1: d1 + dt.timedelta(days=(6 - d1.weekday()) % 7 + 7 * (thu - 1)))(dt.datetime(nam, thang, 1))
+    bat_dau = cn(3, 2) + dt.timedelta(hours=10)   # 2:00 PST = 10:00 UTC
+    ket_thuc = cn(11, 1) + dt.timedelta(hours=9)  # 2:00 PDT = 9:00 UTC
+    lech = 7 if bat_dau <= utc < ket_thuc else 8
+    return min((utc - dt.timedelta(hours=lech)).date().isoformat(), HET_MUA)
 
 
 def trang_thai() -> dict:
@@ -42,7 +54,7 @@ def dong_bo(ly_do: str = "tay") -> dict:
         return {"ok": False, "loi": "đang đồng bộ, đợi chút"}
     try:
         bat_dau = time.time()
-        den = (_vn().date() - dt.timedelta(days=1)).isoformat()
+        den = hom_nay_la()  # tới hôm nay giờ LA (ngày Amazon US) — ngày đang chạy là số dở, lần đồng bộ sau tự cập nhật
         pg = nguon_pg.du_lieu(ep=True)
         if not pg:
             raise RuntimeError(nguon_pg._dem.get("loi") or "không đọc được danh sách account")
