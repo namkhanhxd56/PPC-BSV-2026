@@ -10,9 +10,9 @@ GRANT USAGE ON SCHEMA public TO ppc_reader;
 -- AmazonAccount: KHÔNG cấp clientSecret, refreshToken (khoá SP-API).
 GRANT SELECT (id, label, marketplace, "countryCode", "isActive") ON "AmazonAccount" TO ppc_reader;
 
-GRANT SELECT ("amazonAccountId", "skuId", "sellerSku", asin, onhand, fulfillable, reserved, inbound, researching)
+GRANT SELECT ("amazonAccountId", "skuId", "sellerSku", asin, onhand, fulfillable, reserved, inbound, researching, "snapshotAt")
   ON "FbaInventorySnapshot" TO ppc_reader;
-GRANT SELECT ("amazonAccountId", "skuId", date, onhand, reserved, inbound, researching)
+GRANT SELECT ("amazonAccountId", "skuId", date, onhand, reserved, inbound, researching, "snapshotAt")
   ON "FbaInventoryHistory" TO ppc_reader;
 
 -- Sau đó đặt trên service PPC-BSV-2026:

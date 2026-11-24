@@ -66,11 +66,11 @@ def _tai() -> None:
         k = (id_ten[r["acc_id"]], asin)
         o = gom.setdefault(k, [0, 0, 0])
         o[0] += int(r["available"] or 0); o[1] += int(r["reserved"] or 0); o[2] += int(r["inbound"] or 0)
-    # Lần đồng bộ gần nhất: cột updatedAt của snapshot (Prisma @updatedAt). Không có cột đó thì bỏ qua.
+    # Lần đồng bộ gần nhất: snapshotAt = thời điểm Amazon chụp tồn (theo báo cáo SP-API). Lỗi thì bỏ qua.
     cap_nhat = {}
     try:
         for r in db_pg.truy_van("""
-            SELECT "amazonAccountId" AS acc_id, max("updatedAt") AS luc
+            SELECT "amazonAccountId" AS acc_id, max("snapshotAt") AS luc
             FROM "FbaInventorySnapshot" WHERE "amazonAccountId" = ANY(%s) GROUP BY 1
         """, (list(id_ten),)):
             t = r["luc"]
