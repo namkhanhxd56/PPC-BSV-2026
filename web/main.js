@@ -183,7 +183,8 @@ function thongBao(t, loi) {
         else if (r.thay.length) { ghi = ` — ĐÃ THAY số cũ ngày ${kn} (tải lúc ${gio(r.thay[0].luc)}: ${r.thay[0].ten_file})`; thay++; }
         li.textContent = `${f.name} — ${r.loai} · ${r.acc} · ${kn} · ${r.so_dong} dòng ASIN${ghi} `;
         li.className = r.trung || r.thay.length ? 'canh' : 'ok'; ok++;
-        li.append(nutXoa({ id: r.id, ten_file: f.name, loai: r.loai, acc: r.acc, tu: r.tu, den: r.den }, () => { li.className = 'loi'; li.firstChild.textContent = `${f.name} — đã xoá số của file này `; }));
+        if (r.id != null) li.append(nutXoa({ id: r.id, ten_file: f.name, loai: r.loai, acc: r.acc, tu: r.tu, den: r.den }, () => { li.className = 'loi'; li.firstChild.textContent = `${f.name} — đã xoá số của file này `; }));
+        else if (r.theo) li.textContent = `${f.name} — ${r.loai}: ${r.so_dong} dòng (theo SKU ${r.theo.sku}, ASIN ${r.theo.asin}, Mã ${r.theo.ma})${r.nghi_vnd ? ` — ${r.nghi_vnd} dòng giá ≥ 100, kiểm tra có phải VND` : ''}`;
       } catch (e) { li.textContent = `${f.name} — KHÔNG nhận: ${e.message}`; li.className = 'loi'; }
     }
     thongBao(`Đã nhận ${ok}/${list.length} file${o.nam ? ' tham chiếu ' + o.nam : ''}.` + (trung ? ` ${trung} file trùng dữ liệu đã có (số giữ nguyên).` : '') + (thay ? ` ${thay} file thay số cũ của ngày đã có — kiểm tra lại nếu tải nhầm.` : ''), ok < list.length || thay > 0);
@@ -306,7 +307,7 @@ function thongBao(t, loi) {
     if (d.status !== 'ok') return;
     for (const r of d.data.slice(0, 40)) {
       const tr = document.createElement('tr');
-      const TEN = { ads: 'Advertised product (cũ)', sellerboard: 'Sellerboard Dashboard', ton_kho: 'Tồn kho', ads_acc: 'Advertising Performance' };
+      const TEN = { ads: 'Advertised product (cũ)', sellerboard: 'Sellerboard Dashboard', ton_kho: 'Tồn kho', ads_acc: 'Advertising Performance', cogs: 'Giá vốn (COGS)' };
       const loai = r.loai === 'xoa' ? 'Đã xoá ' + (r.ghi_chu || '') : TEN[r.loai] || r.loai;
       for (const t of [r.luc.replace('T', ' ').slice(0, 16), r.ten_file, loai, r.acc, r.tu === r.den ? r.tu : (r.tu || '') + ' → ' + (r.den || ''), r.so_dong, (r.nguoi || '').split('@')[0]]) {
         const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c);
@@ -341,5 +342,33 @@ function thongBao(t, loi) {
     const trs = [...bangDG.querySelectorAll('tbody tr.nb-chon')];
     if (!trs.length) { thongBao('Chưa tích dòng nào.', true); return; }
     CHON.copyDong(bangDG, trs);
+  });
+})();
+
+/* ---------- Giá vốn (COGS): so List với Sellerboard ---------- */
+(() => {
+  const tong = document.getElementById('cogs-tong'), mau = document.getElementById('cogs-mau'), tin = document.getElementById('cogs-tin');
+  if (!tong) return;
+  const usd = (v) => (v == null ? '—' : NB.fUSD(v)), so = (v, d = 2) => (v == null ? '—' : '$' + Number(v).toFixed(d));
+  const dong = (tb, cells, cls) => { const tr = document.createElement('tr'); for (const [t, c] of cells) { const td = document.createElement('td'); td.textContent = t ?? '—'; if (c) td.className = c; tr.append(td); } if (cls) tr.className = cls; tb.append(tr); };
+  const mauChenh = (v) => (v == null ? '' : v < -0.005 ? 'nb-bad' : '');
+  async function nap() {
+    try {
+      const d = await (await fetch('/api/cogs/so-sanh')).json();
+      tong.replaceChildren(); mau.replaceChildren();
+      tin.textContent = d.file ? `List đang dùng: ${d.file.ten_file} — ${d.file.so_dong} dòng, tải lúc ${d.file.luc.replace('T', ' ').slice(0, 16)}.` : 'Chưa tải List COGS.';
+      for (const t of d.tong) dong(tong, [[t.acc], [NB.fN(t.so_mau)], [NB.fN(t.co_list)], [NB.fN(t.units)], [NB.fN(t.units_co_cogs)], [usd(t.lai_sb)], [usd(t.lai_sb_co_cogs)], [usd(t.lai_list)], [usd(t.lai_list - t.lai_sb_co_cogs), mauChenh(t.lai_list - t.lai_sb_co_cogs)]]);
+      const THEO = { sku: 'SKU', asin: 'ASIN', ma: 'Mã' };
+      for (const o of d.mau) dong(mau, [[o.acc], [o.ma], [o.asin], [o.sku], [so(o.cogs_list)], [THEO[o.khop_theo] || (o.units ? 'không có trong List' : '')], [so(o.cogs_sb_cai, 3)], [o.lech_cai == null ? '—' : (o.lech_cai > 0 ? '+' : '') + o.lech_cai.toFixed(3), Math.abs(o.lech_cai || 0) >= 0.01 ? 'nb-bad' : ''], [NB.fN(o.units)], [NB.fN(o.units_co_cogs)], [usd(o.lai_sb_co_cogs)], [o.chenh_lai == null ? '—' : usd(o.lai_list)], [usd(o.chenh_lai), mauChenh(o.chenh_lai)]]);
+    } catch (e) { tin.textContent = 'Không tải được bảng COGS: ' + e.message; }
+  }
+  /* Chỉ nạp lại khi nhật ký tải lên đổi (có file mới / xoá file), không nạp mỗi lần vẽ lại */
+  let khoa = null;
+  dash.onData(() => {
+    const tl = dash.data('tai_len');
+    if (tl.status !== 'ok') return;
+    const k = (tl.data[0]?.id ?? '') + '|' + (tl.data[0]?.luc ?? '') + '|' + tl.data.length;
+    if (k === khoa) return;
+    khoa = k; nap();
   });
 })();

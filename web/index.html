@@ -615,7 +615,7 @@ td.sua-duoc { cursor: text; }
   </header>
   <section class="nb-section" id="tai-file-sec">
     <h2>Tải file hằng ngày (năm nay)</h2>
-    <p class="nb-sub">Mỗi ngày tải 3 file Sellerboard của từng acc (giữ nguyên tên file — ngày và acc lấy từ tên): <b>Dashboard by product</b> (orders, sale, ads spend theo ASIN), <b>Advertising Performance Report</b> (số ads tổng của acc, chọn đúng 1 ngày) và <b>Stock history report</b> (tồn kho: Available, Reserved, Inbound — chỉ giữ file mới nhất của mỗi acc, file cũ tự xoá; orders và ads thì lưu cả lịch sử). File Ads console cũ vẫn nhận được nhưng không cần nữa; số đã nạp trước đây vẫn giữ.</p>
+    <p class="nb-sub">Mỗi ngày tải 3 file Sellerboard của từng acc (giữ nguyên tên file — ngày và acc lấy từ tên): <b>Dashboard by product</b> (orders, sale, ads spend theo ASIN), <b>Advertising Performance Report</b> (số ads tổng của acc, chọn đúng 1 ngày) , <b>Stock history report</b> (tồn kho: Available, Reserved, Inbound — chỉ giữ file mới nhất của mỗi acc, file cũ tự xoá; orders và ads thì lưu cả lịch sử). File Ads console cũ vẫn nhận được nhưng không cần nữa; số đã nạp trước đây vẫn giữ. Ô này cũng nhận <b>List COGS</b> (xem mục Giá vốn bên dưới).</p>
     <div class="nb-controls">
       <label class="nb-field">Acc
         <select class="dash-select" id="tai-acc" aria-label="Acc của file"><option value="">Tự nhận</option><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
@@ -638,6 +638,17 @@ td.sua-duoc { cursor: text; }
     <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Loại</th><th>Acc</th><th>Năm</th><th>Từ</th><th>Đến</th><th>Số ngày</th></tr></thead><tbody data-draw="dl-pham-vi"></tbody></table></div>
     <details open><summary>Nhật ký tải lên — bấm Xoá để gỡ số của file tải nhầm</summary>
       <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Lúc</th><th>File</th><th>Loại</th><th>Acc</th><th>Ngày</th><th>Dòng</th><th>Người</th><th></th></tr></thead><tbody data-draw="dl-nhat-ky"></tbody></table></div>
+    </details>
+  </section>
+  <section class="nb-section" id="cogs-sec">
+    <h2>Giá vốn (COGS) và Lãi</h2>
+    <p class="nb-sub">Tải <b>List COGS</b> vào ô "Tải file" phía trên (file có cột <b>SKU</b> hoặc <b>ASIN</b> hoặc <b>Mã</b>, và cột <b>COGS</b> = giá vốn mỗi cái, USD; thêm cột <b>Từ ngày</b> nếu giá đổi theo thời gian). Mỗi lần tải là thay cả danh sách.
+      Bảng dưới so COGS trong List với COGS Sellerboard đang dùng (Cost of Goods ÷ số cái) và tính Lãi theo List = NetProfit − Cost of Goods Sellerboard − số cái × COGS List.
+      <b>Chỉ tính được ở ngày có file Dashboard tải từ 25/11/2026</b> (file trước đó tool chưa lưu cột Cost of Goods — tải lại file cũ để bổ sung). Cột Lãi ở tab Đánh giá chưa đổi.</p>
+    <p class="nb-sub" id="cogs-tin">—</p>
+    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Acc</th><th>Mẫu</th><th>Có trong List</th><th>Orders mùa</th><th>Orders có COGS Sellerboard</th><th>Lãi Sellerboard (cả mùa)</th><th>Lãi Sellerboard (ngày so được)</th><th>Lãi theo List (ngày so được)</th><th>Chênh</th></tr></thead><tbody id="cogs-tong"></tbody></table></div>
+    <details><summary>Chi tiết từng mẫu (lệch nhiều nhất lên đầu)</summary>
+      <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Acc</th><th>Mã</th><th>ASIN</th><th>SKU</th><th>COGS List</th><th>Khớp theo</th><th>COGS Sellerboard/cái</th><th>Lệch/cái</th><th>Orders</th><th>Orders có COGS SB</th><th>Lãi SB (ngày so được)</th><th>Lãi theo List</th><th>Chênh</th></tr></thead><tbody id="cogs-mau"></tbody></table></div>
     </details>
   </section>
   <section class="nb-section">

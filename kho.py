@@ -160,6 +160,8 @@ def khoi_tao() -> None:
         CREATE TABLE IF NOT EXISTS ads_acc (
           acc TEXT, ngay TEXT, sales REAL, ppc_sales REAL, organic REAL, ad_spent REAL, cr REAL, cpc REAL, tacos REAL, roas REAL, ppc_acos REAL,
           PRIMARY KEY (acc, ngay));
+        CREATE TABLE IF NOT EXISTS cogs (
+          loai TEXT, khoa TEXT, acc TEXT, tu_ngay TEXT, gia REAL, PRIMARY KEY (loai, khoa, acc, tu_ngay));
         CREATE TABLE IF NOT EXISTS pg_sale (
           acc TEXT, ngay TEXT, asin TEXT, sales REAL, units INTEGER, orders INTEGER, PRIMARY KEY (acc, ngay, asin));
         CREATE TABLE IF NOT EXISTS pg_ads (
@@ -173,6 +175,8 @@ def khoi_tao() -> None:
           id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT, khoa TEXT UNIQUE, ngay_du_lieu TEXT,
           tham_so TEXT, tong TEXT, theo_mau TEXT);
         """)
+        if "cogs" not in {r[1] for r in c.execute("PRAGMA table_info(sb)")}:
+            c.execute("ALTER TABLE sb ADD COLUMN cogs REAL")  # Cost of Goods Sellerboard (âm); NULL = file tải trước 25/11/2026
         if "van_tay" not in {r[1] for r in c.execute("PRAGMA table_info(tai_len)")}:
             c.execute("ALTER TABLE tai_len ADD COLUMN van_tay TEXT DEFAULT ''")
         cot = {r[1] for r in c.execute("PRAGMA table_info(mau)")}
@@ -323,7 +327,7 @@ def doc_sellerboard(data: bytes, ten_file: str, ngay_chon: str | None = None):
     ci = {k: _cot(header, k) for k in [
         "Date", "ASIN", "SKU", "Name", "SalesOrganic", "SalesPPC", "UnitsOrganic", "UnitsPPC", "Ads spend",
         "SponsoredProducts", "SponsoredDisplay", "SponsoredBrands", "SponsoredBrandsVideo", "NetProfit",
-        "Sessions", "Refunds"]}
+        "Sessions", "Refunds", "Cost of Goods"]}
     if ci["ASIN"] is None:
         raise LoiNhap("thiếu cột ASIN")
     khoang = _ngay_tu_ten(ten_file)
@@ -356,7 +360,8 @@ def doc_sellerboard(data: bytes, ten_file: str, ngay_chon: str | None = None):
             continue
         k = (d.isoformat(), asin)
         o = g.setdefault(k, {"sku": "", "ten": "", "sales": 0, "sales_org": 0, "sales_ppc": 0, "units": 0, "units_org": 0,
-                             "units_ppc": 0, "ads": 0, "ads_sp": 0, "ads_sd": 0, "ads_sb": 0, "loi_nhuan": 0, "sessions": 0, "refunds": 0})
+                             "units_ppc": 0, "ads": 0, "ads_sp": 0, "ads_sd": 0, "ads_sb": 0, "loi_nhuan": 0, "sessions": 0, "refunds": 0,
+                             "cogs": 0.0 if ci["Cost of Goods"] is not None else None})
         so = lambda kk: _so(get(r, kk))
         o["sku"] = o["sku"] or str(get(r, "SKU")).strip()
         o["ten"] = o["ten"] or str(get(r, "Name")).strip()[:200]
@@ -365,6 +370,8 @@ def doc_sellerboard(data: bytes, ten_file: str, ngay_chon: str | None = None):
         o["ads"] += -so("Ads spend"); o["ads_sp"] += -so("SponsoredProducts"); o["ads_sd"] += -so("SponsoredDisplay")
         o["ads_sb"] += -(so("SponsoredBrands") + so("SponsoredBrandsVideo"))
         o["loi_nhuan"] += so("NetProfit"); o["sessions"] += so("Sessions"); o["refunds"] += so("Refunds")
+        if o["cogs"] is not None:
+            o["cogs"] += so("Cost of Goods")  # số âm, NetProfit đã trừ khoản này
     for o in g.values():
         o["sales"] = o["sales_org"] + o["sales_ppc"]; o["units"] = o["units_org"] + o["units_ppc"]
     if not g:
@@ -531,7 +538,10 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
     nên không nạp nhầm số năm trước; bộ 2025 chỉ nạp qua X-Nam: 2025 (không có trên giao diện)."""
     loai = nhan_dang(data)
     if not loai:
-        raise LoiNhap("không nhận ra loại file (cần Sellerboard Dashboard by product, Advertising Performance Report hoặc Stock history report)")
+        import cogs  # List giá vốn: không theo acc/ngày, thay cả danh sách
+        if cogs.la_file_cogs(data):
+            return cogs.nhap(data, ten_file, nguoi)
+        raise LoiNhap("không nhận ra loại file (cần Sellerboard Dashboard by product, Advertising Performance Report, Stock history report, hoặc List COGS có cột SKU/ASIN/Mã + COGS)")
     if nam and nam != NAM_NAY and loai != "sellerboard":
         raise LoiNhap(f"mục tham chiếu {nam} chỉ nhận file Sellerboard 'Dashboard by product'")
     if loai == "sellerboard":
@@ -563,10 +573,12 @@ def nhap_file(data: bytes, ten_file: str, acc: str | None, ngay: str | None, ngu
         trung = next((r for r in truoc if r["van_tay"] and r["van_tay"] == van_tay), None)
         if loai == "sellerboard":
             c.executemany("DELETE FROM sb WHERE acc=? AND ngay=?", [(acc, d) for d in ngays])
-            c.executemany("INSERT INTO sb VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+            c.executemany("INSERT INTO sb (acc, ngay, asin, sku, ten, sales, sales_org, sales_ppc, units, units_org, units_ppc, "
+                          "ads, ads_sp, ads_sd, ads_sb, loi_nhuan, sessions, refunds, cogs) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
                 (acc, d, a, o["sku"], o["ten"], round(o["sales"], 2), round(o["sales_org"], 2), round(o["sales_ppc"], 2),
                  int(o["units"]), int(o["units_org"]), int(o["units_ppc"]), round(o["ads"], 2), round(o["ads_sp"], 2),
-                 round(o["ads_sd"], 2), round(o["ads_sb"], 2), round(o["loi_nhuan"], 2), int(o["sessions"]), round(o["refunds"], 2))
+                 round(o["ads_sd"], 2), round(o["ads_sb"], 2), round(o["loi_nhuan"], 2), int(o["sessions"]), round(o["refunds"], 2),
+                 None if o.get("cogs") is None else round(o["cogs"], 2))
                 for (d, a), o in g.items()])
         elif loai == "ton_kho":
             # Tồn kho chỉ giữ file MỚI NHẤT của mỗi acc (người dùng chốt 23/11/2026); orders và ads thì lưu cả lịch sử.

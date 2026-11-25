@@ -30,6 +30,7 @@ import auth
 import kho
 import khoi_phuc
 import dong_bo
+import cogs
 
 GOC = Path(__file__).resolve().parent
 WEB = GOC / "web"
@@ -111,6 +112,8 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p == "/api/cogs/so-sanh":
+                return self._gui(200, _json(cogs.so_sanh()))
             if p == "/api/pg/trang-thai":
                 return self._gui(200, _json({"luc": dong_bo.trang_thai().get("luc")}))
             if p == "/api/pg/so-sanh":
