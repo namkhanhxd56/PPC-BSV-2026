@@ -129,7 +129,7 @@ def chay_nen() -> None:
         while True:
             try:
                 if time.time() >= thu_lai and _can_chay(_vn()):
-                    kq = dong_bo("tự động 16:30")
+                    kq = dong_bo("tự động 16:30" if _vn().hour * 60 + _vn().minute >= GIO[0] * 60 + GIO[1] else "tự động khi khởi động")
                     print("  sale/ads: đồng bộ Postgres —", {k: kq.get(k) for k in ("ok", "den", "ket_qua", "loi", "loi_chung", "giay")})
                     if not kq.get("ok"):
                         thu_lai = time.time() + 1800

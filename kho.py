@@ -971,7 +971,8 @@ def du_lieu() -> dict:
         nam_nay = str(NAM_NAY)
         asin_ngay = []
         tong = {}
-        # Sale + ads năm nay: ngày đã đồng bộ Postgres thì lấy số Postgres; lãi + sessions vẫn lấy từ file Dashboard.
+        # Sale + ads năm nay: ngày ĐÃ CÓ file Sellerboard Dashboard thì dùng file (đầy đủ giá, ads, lãi — so 25/11: Postgres
+        # thiếu giá đơn pending, Shinavie dừng từ 21/11, 630PM/Shinavie không có ads). Postgres chỉ lấp ngày chưa có file.
         pv = {r["acc"]: (r["tu"], r["den"]) for r in c.execute("SELECT * FROM pg_pham_vi")}
         # Chỉ dùng Postgres cho ngày mà Postgres THỰC SỰ có số của acc đó (sale và ads xét riêng) — ngày thiếu thì giữ số file.
         co_sale = {(r[0], r[1]) for r in c.execute("SELECT acc, ngay FROM pg_acc WHERE sales > 0 OR units > 0")}
@@ -989,25 +990,33 @@ def du_lieu() -> dict:
                 o["ads"] += r["spend"]; o[LOAI_ADS.get(r["loai"], "ads_sb" if "BRAND" in (r["loai"] or "") else "ads_sp")] += r["spend"]
                 o["sales_ppc"] += r["sales"]; o["units_ppc"] += r["units"]
         dong_sb = []
+        co_file = set()
+        gia = {}  # giá trung bình từng mẫu theo file (đơn pending trên Postgres chưa có giá)
         for r in c.execute("SELECT * FROM sb ORDER BY ngay"):
             r = dict(r)
-            k3 = (r["acc"], r["ngay"], r["asin"])
-            if r["ngay"][:4] == nam_nay and ((r["acc"], r["ngay"]) in co_sale or (r["acc"], r["ngay"]) in co_ads):
-                o = pgv.pop(k3, None) or rong()
-                if (r["acc"], r["ngay"]) in co_sale:
-                    r["sales"], r["units"] = o["sales"], o["units"]
-                if (r["acc"], r["ngay"]) in co_ads:
-                    for f in ("ads", "ads_sp", "ads_sd", "ads_sb", "sales_ppc", "units_ppc"):
-                        r[f] = o[f]
-                r["sales_org"] = (r["sales"] or 0) - (r["sales_ppc"] or 0)
+            if r["ngay"][:4] == nam_nay:
+                co_file.add((r["acc"], r["ngay"]))
+                g = gia.setdefault((r["acc"], r["asin"]), [0.0, 0])
+                g[0] += r["sales"] or 0; g[1] += r["units"] or 0
             dong_sb.append(r)
+        gia_acc = {}
+        for (a_, _), (sv, uv) in gia.items():
+            x = gia_acc.setdefault(a_, [0.0, 0]); x[0] += sv; x[1] += uv
+        def gia_mau(a_, s_):
+            sv, uv = gia.get((a_, s_), (0, 0))
+            if uv >= 3:
+                return sv / uv
+            sv, uv = gia_acc.get(a_, (0, 0))
+            return sv / uv if uv else 0
         for (a, d, s_), o in pgv.items():
-            if (a, d) in co_sale or (a, d) in co_ads:
-                if (a, d) not in co_sale:
-                    o = {**o, "sales": 0.0, "units": 0}
-                if (a, d) not in co_ads:
-                    o = {**o, **{f: 0 for f in ("ads", "ads_sp", "ads_sd", "ads_sb", "sales_ppc", "units_ppc")}}
-                dong_sb.append({"acc": a, "ngay": d, "asin": s_, **o, "sales_org": o["sales"] - o["sales_ppc"], "loi_nhuan": 0.0, "sessions": 0})
+            if (a, d) in co_file or not ((a, d) in co_sale or (a, d) in co_ads):
+                continue
+            if (a, d) not in co_sale:
+                o = {**o, "sales": 0.0, "units": 0}
+            if (a, d) not in co_ads:
+                o = {**o, **{f: 0 for f in ("ads", "ads_sp", "ads_sd", "ads_sb", "sales_ppc", "units_ppc")}}
+            o = {**o, "sales": max(o["sales"], round(o["units"] * gia_mau(a, s_), 2))}
+            dong_sb.append({"acc": a, "ngay": d, "asin": s_, **o, "sales_org": o["sales"] - o["sales_ppc"], "loi_nhuan": 0.0, "sessions": 0, "tu_pg": 1})
         dong_sb.sort(key=lambda r: r["ngay"])
         for r in dong_sb:
             k = (r["acc"], r["asin"])
@@ -1036,10 +1045,11 @@ def du_lieu() -> dict:
         if ton_pg is not None:
             ton = ton_pg
         du_pg = lambda a, d: (a, d) in co_sale and (a, d) in co_ads
-        ads_acc = [dict(r) for r in c.execute("SELECT * FROM ads_acc ORDER BY ngay") if not du_pg(r["acc"], r["ngay"])]
+        ads_acc = [dict(r) for r in c.execute("SELECT * FROM ads_acc ORDER BY ngay")]
+        co_file_acc = {(r["acc"], r["ngay"]) for r in ads_acc}
         chia = lambda a, b: a / b if b else 0
         for r in c.execute("SELECT * FROM pg_acc ORDER BY ngay"):
-            if du_pg(r["acc"], r["ngay"]):
+            if du_pg(r["acc"], r["ngay"]) and (r["acc"], r["ngay"]) not in co_file_acc:
                 ads_acc.append({"acc": r["acc"], "ngay": r["ngay"], "sales": r["sales"], "ppc_sales": r["ppc_sales"],
                                 "organic": r["sales"] - r["ppc_sales"], "ad_spent": r["ad_spent"], "cr": chia(r["ads_orders"], r["clicks"]),
                                 "cpc": chia(r["ad_spent"], r["clicks"]), "tacos": chia(r["ad_spent"], r["sales"]) * 100,
