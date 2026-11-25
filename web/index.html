@@ -56,6 +56,8 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
 .nb-field select, .nb-field input[type=date] { font: inherit; }
 .nb-field input[type=date], .nb-field input[type=search], .nb-field input:not([type]) { font: inherit; color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 5px 8px; }
 .nb-table-wrap.tall { max-height: 70vh; }
+/* Bảng chính (Đánh giá · Dự báo): cao gần hết màn hình, cuộn trong bảng mà tiêu đề vẫn đứng yên */
+.nb-table-wrap.tall.cao { max-height: calc(100vh - 72px); min-height: 60vh; scroll-margin-top: 62px; }
 .nb-table td small { display: block; color: var(--color-fg-muted); white-space: normal; max-width: 220px; }
 .nb-big.small { font-size: 1.25rem; }
 .mt-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cds-gap-md); }
@@ -364,7 +366,7 @@ td.sua-duoc { cursor: text; }
       <button type="button" class="nb-btn-sm" id="dg-copy-dong">Copy dòng đã chọn</button>
       <button type="button" class="nb-btn-sm" id="dg-bo-chon">Bỏ chọn</button>
     </div>
-    <div class="nb-table-wrap tall">
+    <div class="nb-table-wrap tall cao">
       <table class="nb-table nb-bang-chinh"><thead data-draw="dg-bang-head"></thead><tbody data-draw="dg-bang"></tbody></table>
     </div>
     <p class="nb-sub" data-draw="dg-bang-note"></p>
@@ -586,7 +588,7 @@ td.sua-duoc { cursor: text; }
       <div class="nb-chart small" data-draw="c-khop-spend" data-source="xem_khop" id="bieu-do-khop-spend"></div>
     </div>
     <div class="nb-controls"><button type="button" class="nb-btn-sm" id="db-copy-bang" title="Copy mọi dòng đang hiện, kèm tiêu đề">Copy cả bảng</button><span class="nb-sub">Kéo chuột trên ô để chọn vùng · Cmd/Ctrl + bấm tiêu đề để chọn cột (thêm Shift để chọn nhiều cột) · Cmd/Ctrl + C để copy.</span></div>
-    <div class="nb-table-wrap tall" id="bang-asin">
+    <div class="nb-table-wrap tall cao" id="bang-asin">
       <table class="nb-table nb-bang-db"><thead data-draw="db-head"></thead><tbody data-draw="bang"></tbody></table>
     </div>
     <p class="nb-sub" data-draw="bang-note"></p>
