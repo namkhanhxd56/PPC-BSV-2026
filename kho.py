@@ -1072,7 +1072,9 @@ def du_lieu() -> dict:
         # Dòng lấy từ API không có SKU → dùng SKU của mẫu (file Sellerboard mới nhất, hoặc SKU đã lưu) để khớp List COGS
         sku_mau = {(m["acc"], m["asin"]): (ten.get((m["acc"], m["asin"])) or ("", ""))[0] or m.get("sku") or "" for m in mau}
         gia_list = lambda r: (tra.gia(r["acc"], r["ngay"], r["asin"], r.get("sku") or sku_mau.get((r["acc"], r["asin"]), ""))[0] if tra else None)
-        hoc_acc = {}
+        # Phí/cái theo acc = TRUNG VỊ của phí/cái từng NGÀY (cộng cả acc trong ngày) của 14 ngày có file gần nhất, bỏ ngày 01
+        # và ngày < 5 cái. Thử 12–23/11 (25/11/2026): ngày thường lệch ±$8–16 so với Lãi thật; trung vị theo từng dòng lệch tới $400.
+        ngay_phi = {}
         for r in dong_sb:
             if r["ngay"][:4] != nam_nay or r.get("tu_pg") or r["ngay"][8:] == "01" or not r.get("units") or (r["acc"], r["asin"]) not in ql:
                 continue
@@ -1080,9 +1082,27 @@ def du_lieu() -> dict:
             cogs_sb = r["cogs"] if r.get("cogs") is not None else (-(r["units"]) * g if g is not None else None)
             if cogs_sb is None:
                 continue
-            hoc_acc.setdefault(r["acc"], []).append(((r["loi_nhuan"] or 0) - (r["sales"] or 0) + (r["ads"] or 0) - cogs_sb) / r["units"])
-        phi_acc = {a_: _st.median(v) for a_, v in hoc_acc.items() if len(v) >= 5}
+            x = ngay_phi.setdefault((r["acc"], r["ngay"]), [0.0, 0])
+            x[0] += (r["loi_nhuan"] or 0) - (r["sales"] or 0) + (r["ads"] or 0) - cogs_sb; x[1] += r["units"]
+        hoc_acc = {}
+        for (a_, d_), (f_, u_) in sorted(ngay_phi.items(), key=lambda kv: kv[0][1]):
+            if u_ >= 5:
+                hoc_acc.setdefault(a_, []).append(f_ / u_)
+        phi_acc = {a_: _st.median(v[-14:]) for a_, v in hoc_acc.items() if len(v) >= 3}
         phi_cai = lambda a_, s_: phi_acc.get(a_)
+        # Ngày lấy từ API mà acc không có ads trên API (630PM, Shinavie): Lãi ước tính trừ ads ƯỚC theo TACoS
+        # (trung vị TACoS từng ngày của 14 ngày có file gần nhất). Cột Ads vẫn giữ số thật (0) — chỉ Lãi ước tính dùng số ước.
+        ngay_tacos = {}
+        for r in dong_sb:
+            if r["ngay"][:4] != nam_nay or r.get("tu_pg") or (r["acc"], r["asin"]) not in ql:
+                continue
+            x = ngay_tacos.setdefault((r["acc"], r["ngay"]), [0.0, 0.0]); x[0] += r["ads"] or 0; x[1] += r["sales"] or 0
+        tacos_ngay = {}
+        for (a_, d_), (ad_, sa_) in sorted(ngay_tacos.items(), key=lambda kv: kv[0][1]):
+            if sa_ > 50:
+                tacos_ngay.setdefault(a_, []).append(ad_ / sa_)
+        tacos_acc = {a_: _st.median(v[-14:]) for a_, v in tacos_ngay.items() if len(v) >= 3}
+        lai_cogs_ads_uoc = 0
         for r in dong_sb:
             if r["ngay"][:4] != nam_nay or (r["acc"], r["asin"]) not in ql:
                 continue
@@ -1091,7 +1111,11 @@ def du_lieu() -> dict:
             g = gia_list(r)
             if g is None and r.get("cogs") is not None and u:
                 g = -r["cogs"] / u
-            r["lai_uoc"] = None if (ph is None and u) else round((r["sales"] or 0) + u * (ph or 0) - (r["ads"] or 0) - u * (g or 0), 2)
+            ads_dung = r["ads"] or 0
+            if r.get("tu_pg") and (r["acc"], r["ngay"]) not in co_ads and r["acc"] in tacos_acc:
+                ads_dung = (r["sales"] or 0) * tacos_acc[r["acc"]]
+                lai_cogs_ads_uoc += 1
+            r["lai_uoc"] = None if (ph is None and u) else round((r["sales"] or 0) + u * (ph or 0) - ads_dung - u * (g or 0), 2)
         if tra:
             for r in dong_sb:
                 if r["ngay"][:4] != nam_nay or r.get("tu_pg") or (r["acc"], r["asin"]) not in ql or not (r.get("units") or r.get("cogs")):
@@ -1173,7 +1197,8 @@ def du_lieu() -> dict:
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
-        "lai_cogs": {**lai_cogs, "phi_cai_acc": {a_: round(v, 2) for a_, v in phi_acc.items()}},
+        "lai_cogs": {**lai_cogs, "phi_cai_acc": {a_: round(v, 2) for a_, v in phi_acc.items()},
+                     "tacos_acc": {a_: round(v, 4) for a_, v in tacos_acc.items()}, "dong_ads_uoc": lai_cogs_ads_uoc},
     }
 
 
