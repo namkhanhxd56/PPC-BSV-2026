@@ -2,7 +2,7 @@
 
 - CHỈ ĐỌC (db_pg đặt default_transaction_read_only=on). Không bao giờ đọc clientSecret / refreshToken.
 - Chưa cài psycopg hoặc chưa đặt SALES_DB_URL → bat() = False, tool dùng tồn kho từ file Stock history (SQLite).
-- Kết quả giữ đệm 5 phút để mỗi lần mở trang không phải hỏi database.
+- Tồn kho làm mới 1 giờ/lần (người dùng chốt 25/11/2026); sau 31/12/2026 (giờ LA) thì dừng, giữ số cuối cùng.
 """
 from __future__ import annotations
 
@@ -19,11 +19,31 @@ except Exception:  # chưa cài psycopg (chạy ở máy) hoặc lỗi import
 _dem = {"luc": 0.0, "thu": 0.0, "ton": None, "acc": None, "loi": ""}
 THU_LAI = 60  # Postgres lỗi thì 60 giây sau mới thử lại, không để mỗi lần mở trang chờ timeout
 _khoa = threading.Lock()
-GIU_DEM = 300
+GIU_DEM = 3600  # 1 giờ
+HET_MUA = "2026-12-31"  # ngày dừng lấy dữ liệu
 
 
 def bat() -> bool:
     return _CO
+
+
+def hom_nay_la(gioi_han: bool = True) -> str:
+    """Hôm nay giờ Los Angeles (không cần tzdata): giờ hè từ Chủ nhật thứ 2 tháng 3 tới Chủ nhật đầu tháng 11, 2:00 sáng.
+    gioi_han=True: không vượt quá HET_MUA."""
+    import datetime as dt
+    utc = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
+    nam = utc.year
+    cn = lambda thang, thu: (lambda d1: d1 + dt.timedelta(days=(6 - d1.weekday()) % 7 + 7 * (thu - 1)))(dt.datetime(nam, thang, 1))
+    bat_dau = cn(3, 2) + dt.timedelta(hours=10)   # 2:00 PST = 10:00 UTC
+    ket_thuc = cn(11, 1) + dt.timedelta(hours=9)  # 2:00 PDT = 9:00 UTC
+    lech = 7 if bat_dau <= utc < ket_thuc else 8
+    d = (utc - dt.timedelta(hours=lech)).date().isoformat()
+    return min(d, HET_MUA) if gioi_han else d
+
+
+def het_mua() -> bool:
+    """Đã qua 31/12/2026 giờ LA → dừng tự làm mới tồn kho / tự đồng bộ."""
+    return hom_nay_la(False) > HET_MUA
 
 
 def _chan_doan(loi: str) -> str:
@@ -107,7 +127,8 @@ def du_lieu(ep: bool = False) -> dict | None:
         return None
     with _khoa:
         bay = time.time()
-        if (ep or _dem["acc"] is None or bay - _dem["luc"] > GIU_DEM) and (ep or bay - _dem["thu"] > THU_LAI):
+        cu = _dem["acc"] is not None and (bay - _dem["luc"] > GIU_DEM) and not het_mua()
+        if (ep or _dem["acc"] is None or cu) and (ep or bay - _dem["thu"] > THU_LAI):
             _dem["thu"] = bay
             try:
                 _tai()

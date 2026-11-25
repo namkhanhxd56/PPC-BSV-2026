@@ -25,14 +25,7 @@ def _vn() -> dt.datetime:
 
 
 def hom_nay_la() -> str:
-    """Hôm nay giờ Los Angeles (không cần tzdata): giờ hè từ Chủ nhật thứ 2 tháng 3 tới Chủ nhật đầu tháng 11, 2:00 sáng."""
-    utc = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
-    nam = utc.year
-    cn = lambda thang, thu: (lambda d1: d1 + dt.timedelta(days=(6 - d1.weekday()) % 7 + 7 * (thu - 1)))(dt.datetime(nam, thang, 1))
-    bat_dau = cn(3, 2) + dt.timedelta(hours=10)   # 2:00 PST = 10:00 UTC
-    ket_thuc = cn(11, 1) + dt.timedelta(hours=9)  # 2:00 PDT = 9:00 UTC
-    lech = 7 if bat_dau <= utc < ket_thuc else 8
-    return min((utc - dt.timedelta(hours=lech)).date().isoformat(), HET_MUA)
+    return nguon_pg.hom_nay_la()
 
 
 def trang_thai() -> dict:
@@ -109,6 +102,9 @@ def dong_bo(ly_do: str = "tay") -> dict:
 
 def _can_chay(bay: dt.datetime) -> bool:
     """Đã qua 16:30 hôm nay mà lần đồng bộ thành công gần nhất trước mốc đó → chạy. Chưa từng chạy → chạy ngay."""
+    # Dừng lấy dữ liệu sau 31/12/2026: lần tự động cuối là 16:30 ngày 01/01/2027 (giờ VN) để chốt đủ số ngày 31/12.
+    if nguon_pg.hom_nay_la(False) > "2027-01-01":
+        return False
     tt = trang_thai()
     luc = tt.get("luc")
     if not luc:
