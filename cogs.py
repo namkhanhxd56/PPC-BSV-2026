@@ -18,7 +18,7 @@ _KHOA = {"sku": ("sku", "seller sku", "msku"), "asin": ("asin",),
          "ma": ("mã", "ma", "mã nội bộ", "ma noi bo", "mã sp", "mã sản phẩm", "code", "internal sku", "mã mẫu")}
 _GIA = ("cogs", "cogs/unit", "cogs ($)", "cogs usd", "giá vốn", "gia von", "giá nhập", "gia nhap", "unit cost", "cost per unit",
         "product cost", "cost", "cost of goods", "giá vốn/cái", "giá vốn ($)")
-_NGAY = ("từ ngày", "tu ngay", "ngày áp dụng", "ngay ap dung", "from", "start date", "date", "ngày", "effective date")
+_NGAY = ("costperiodstartdate", "từ ngày", "tu ngay", "ngày áp dụng", "ngay ap dung", "from", "start date", "date", "ngày", "effective date")
 _ACC = ("acc", "account", "tài khoản", "tai khoan")
 
 
@@ -115,19 +115,34 @@ def doc(data: bytes) -> list[dict]:
 
 
 def nhap(data: bytes, ten_file: str, nguoi: str = "") -> dict:
+    """File COGS Sellerboard tên dạng TENACC_Cost_of_Goods_Sold_… → chỉ thay giá của acc đó (tải lần lượt 3 acc không đè nhau).
+    Tên file không có acc → thay cả danh sách."""
     ds = doc(data)
+    acc_file = kho.acc_tu_ten(ten_file) or ""
+    if acc_file:
+        for x in ds:
+            x["acc"] = x["acc"] or acc_file
     nghi_vnd = sum(1 for x in ds if x["gia"] >= 100)
     with kho._khoa, kho.ket_noi() as c:
-        c.execute("DELETE FROM cogs")
+        if acc_file:
+            c.execute("DELETE FROM cogs WHERE lower(acc)=lower(?)", (acc_file,))
+        else:
+            c.execute("DELETE FROM cogs")
         c.executemany("INSERT OR REPLACE INTO cogs (loai, khoa, acc, tu_ngay, gia) VALUES (?,?,?,?,?)",
                       [(x["loai"], x["khoa"], x["acc"], x["tu_ngay"], x["gia"]) for x in ds])
-        c.execute("INSERT OR REPLACE INTO cai_dat (k, v) VALUES ('cogs_file', ?)",
-                  (kho.json.dumps({"ten_file": ten_file, "luc": kho.bay_gio(), "nguoi": nguoi, "so_dong": len(ds)}, ensure_ascii=False),))
-        cur = c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
-                        (kho.bay_gio(), nguoi, ten_file, "cogs", "tất cả", "", "", len(ds),
-                         f"{nghi_vnd} dòng giá ≥ 100 — kiểm tra có phải VND" if nghi_vnd else ""))
+        r = c.execute("SELECT v FROM cai_dat WHERE k='cogs_file'").fetchone()
+        cu = kho.json.loads(r[0]) if r else {}
+        if not isinstance(cu, dict) or "theo_acc" not in cu:
+            cu = {"theo_acc": {}}
+        cu["theo_acc"][acc_file or "tất cả"] = {"ten_file": ten_file, "luc": kho.bay_gio(), "nguoi": nguoi, "so_dong": len(ds)}
+        if not acc_file:
+            cu["theo_acc"] = {"tất cả": cu["theo_acc"]["tất cả"]}
+        c.execute("INSERT OR REPLACE INTO cai_dat (k, v) VALUES ('cogs_file', ?)", (kho.json.dumps(cu, ensure_ascii=False),))
+        c.execute("INSERT INTO tai_len (luc, nguoi, ten_file, loai, acc, tu, den, so_dong, ghi_chu) VALUES (?,?,?,?,?,?,?,?,?)",
+                  (kho.bay_gio(), nguoi, ten_file, "cogs", acc_file or "tất cả", "", "", len(ds),
+                   f"{nghi_vnd} dòng giá ≥ 100 — kiểm tra có phải VND" if nghi_vnd else ""))
     loai = {k: sum(1 for x in ds if x["loai"] == k) for k in ("sku", "asin", "ma")}
-    return {"id": None, "loai": "Giá vốn (COGS)", "acc": "tất cả acc", "tu": "", "den": "", "so_dong": len(ds),
+    return {"id": None, "loai": "Giá vốn (COGS)", "acc": acc_file or "tất cả acc", "tu": "", "den": "", "so_dong": len(ds),
             "trung": None, "thay": [], "theo": loai, "nghi_vnd": nghi_vnd}
 
 
@@ -211,4 +226,7 @@ def so_sanh() -> dict:
     for t in tong.values():
         for x in ("lai_sb", "lai_sb_co_cogs", "lai_list"):
             t[x] = round(t[x], 2)
-    return {"co_list": co_list, "file": kho.json.loads(f[0]) if f else None, "tong": list(tong.values()), "mau": ds}
+    fi = kho.json.loads(f[0]) if f else None
+    if fi and "theo_acc" not in fi:  # bản lưu cũ (1 file)
+        fi = {"theo_acc": {"tất cả": fi}}
+    return {"co_list": co_list, "file": fi, "tong": list(tong.values()), "mau": ds}

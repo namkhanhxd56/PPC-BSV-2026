@@ -356,7 +356,7 @@ function thongBao(t, loi) {
     try {
       const d = await (await fetch('/api/cogs/so-sanh')).json();
       tong.replaceChildren(); mau.replaceChildren();
-      tin.textContent = d.file ? `List đang dùng: ${d.file.ten_file} — ${d.file.so_dong} dòng, tải lúc ${d.file.luc.replace('T', ' ').slice(0, 16)}.` : 'Chưa tải List COGS.';
+      tin.textContent = d.file ? 'List đang dùng: ' + Object.entries(d.file.theo_acc || {}).map(([a, f]) => `${a}: ${f.ten_file} (${f.so_dong} dòng, ${f.luc.replace('T', ' ').slice(5, 16)})`).join(' · ') : 'Chưa tải List COGS.';
       for (const t of d.tong) dong(tong, [[t.acc], [NB.fN(t.so_mau)], [NB.fN(t.co_list)], [NB.fN(t.units)], [NB.fN(t.units_co_cogs)], [usd(t.lai_sb)], [usd(t.lai_sb_co_cogs)], [usd(t.lai_list)], [usd(t.lai_list - t.lai_sb_co_cogs), mauChenh(t.lai_list - t.lai_sb_co_cogs)]]);
       const THEO = { sku: 'SKU', asin: 'ASIN', ma: 'Mã' };
       for (const o of d.mau) dong(mau, [[o.acc], [o.ma], [o.asin], [o.sku], [so(o.cogs_list)], [THEO[o.khop_theo] || (o.units ? 'không có trong List' : '')], [so(o.cogs_sb_cai, 3)], [o.lech_cai == null ? '—' : (o.lech_cai > 0 ? '+' : '') + o.lech_cai.toFixed(3), Math.abs(o.lech_cai || 0) >= 0.01 ? 'nb-bad' : ''], [NB.fN(o.units)], [NB.fN(o.units_co_cogs)], [usd(o.lai_sb_co_cogs)], [o.chenh_lai == null ? '—' : usd(o.lai_list)], [usd(o.chenh_lai), mauChenh(o.chenh_lai)]]);
