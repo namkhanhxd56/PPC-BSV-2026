@@ -329,7 +329,7 @@ td.sua-duoc { cursor: text; }
     <div class="nb-card"><span class="nb-card-label">Tồn kho · <span data-draw="tk-ton-ngay">—</span></span><span class="nb-big" data-draw="tk-ton-av">—</span><span class="nb-card-note">Available · Reserved <span data-draw="tk-ton-res">—</span> · Inbound <span data-draw="tk-ton-in">—</span></span></div>
     <div class="nb-card"><span class="nb-card-label">Ads spend</span><span class="nb-big" data-draw="dg-ads">—</span><span class="nb-card-note">TACoS <span data-draw="dg-tacos">—</span> · Orders ads / Total <span data-draw="dg-ads-pct">—</span></span><span class="nb-card-note" data-draw="dg-ads-sb"></span></div>
     <div class="nb-card"><span class="nb-card-label">CTR (click ÷ hiển thị)</span><span class="nb-big" data-draw="dg-ctr">—</span><span class="nb-card-note">CR ads (orders ads ÷ click) <span data-draw="dg-cr-ads">—</span></span></div>
-    <div class="nb-card"><span class="nb-card-label">Lãi (NetProfit)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có orders: <span data-draw="dg-co-ban">—</span></span></div>
+    <div class="nb-card"><span class="nb-card-label">Lãi (theo List COGS)</span><span class="nb-big" data-draw="dg-lai">—</span><span class="nb-card-note">Mẫu có orders: <span data-draw="dg-co-ban">—</span></span></div>
   </div>
 
   <section class="nb-section" id="dg-sale-ngay">
@@ -602,7 +602,7 @@ td.sua-duoc { cursor: text; }
       <li><b>Dự báo theo mẫu (khớp đường):</b> mẫu năm trước không đại diện cho chính nó năm nay, nên mỗi mẫu 2026 được so với mọi mẫu ornament 2025 <i>khác</i> (bỏ chính ASIN đó). Độ lệch = trung bình bình phương chênh lệch log(1+orders) và log(1+spend) từng ngày trong các ngày khớp gần nhất, cùng thứ. Lấy các mẫu lệch ít nhất; dự báo của từng mẫu khớp = orders phần mùa còn lại của nó × hệ số quy mô ((orders mẫu này + 3) ÷ (orders mẫu khớp + 3) trong các ngày khớp, giới hạn ×0,25–×4); mức cơ sở = trung vị, thấp/cao = phân vị 20%/80%. Đường dự báo theo ngày lấy hình dạng trung bình các mẫu khớp, co giãn cho tổng bằng mức cơ sở.</li>
       <li><b>Mẫu quản lý:</b> danh sách ở Sheet1 sheet PPC-10K3D BSV-BOH (cột Mã nội bộ, Acc, ASIN, Niche, Chạy ads). Tổng của mục này = cộng dự báo của từng mẫu; cộng các mức thấp (phân vị 20%) của từng mẫu cho ra một mức thấp thận trọng hơn phân vị 20% của tổng.</li>
       <li><b>Chưa có:</b> tồn kho, nên trang chưa tính số hàng cần đi. Số cần đi = dự báo bán từ ngày hàng về − tồn lúc đó, sẽ thêm khi có file tồn.</li>
-      <li><b>Lợi nhuận:</b> NetProfit của Sellerboard; ngày 01 mỗi tháng gánh phí cả tháng nên bị bỏ khi tính biên lãi theo ASIN.</li>
+      <li><b>Lợi nhuận:</b> NetProfit của Sellerboard, đổi giá vốn sang List COGS đã tải (Lãi = NetProfit − Cost of Goods Sellerboard − số cái × COGS List; ngày chưa có cột Cost of Goods hoặc mẫu không có trong List thì giữ NetProfit); ngày 01 mỗi tháng gánh phí cả tháng nên bị bỏ khi tính biên lãi theo ASIN.</li>
     </ul>
   </details>
 </div>
@@ -644,7 +644,8 @@ td.sua-duoc { cursor: text; }
     <h2>Giá vốn (COGS) và Lãi</h2>
     <p class="nb-sub">Tải <b>List COGS</b> vào ô "Tải file" phía trên (file có cột <b>SKU</b> hoặc <b>ASIN</b> hoặc <b>Mã</b>, và cột <b>COGS</b> = giá vốn mỗi cái, USD; thêm cột <b>Từ ngày</b> nếu giá đổi theo thời gian). Mỗi lần tải là thay cả danh sách.
       Bảng dưới so COGS trong List với COGS Sellerboard đang dùng (Cost of Goods ÷ số cái) và tính Lãi theo List = NetProfit − Cost of Goods Sellerboard − số cái × COGS List.
-      <b>Chỉ tính được ở ngày có file Dashboard tải từ 25/11/2026</b> (file trước đó tool chưa lưu cột Cost of Goods — tải lại file cũ để bổ sung). Cột Lãi ở tab Đánh giá chưa đổi.</p>
+      <b>Chỉ tính được ở ngày có file Dashboard tải từ 25/11/2026</b> (file trước đó tool chưa lưu cột Cost of Goods — tải lại file cũ để bổ sung). <b>Cột Lãi ở tab Đánh giá dùng cách tính này</b> cho mọi ngày tính được; tải List mới là mọi ngày tính lại theo giá mới.</p>
+    <p class="nb-sub" id="cogs-ap">—</p>
     <p class="nb-sub" id="cogs-tin">—</p>
     <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Acc</th><th>Mẫu</th><th>Có trong List</th><th>Orders mùa</th><th>Orders có COGS Sellerboard</th><th>Lãi Sellerboard (cả mùa)</th><th>Lãi Sellerboard (ngày so được)</th><th>Lãi theo List (ngày so được)</th><th>Chênh</th></tr></thead><tbody id="cogs-tong"></tbody></table></div>
     <details><summary>Chi tiết từng mẫu (lệch nhiều nhất lên đầu)</summary>

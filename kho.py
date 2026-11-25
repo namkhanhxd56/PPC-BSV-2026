@@ -1030,6 +1030,24 @@ def du_lieu() -> dict:
             o = {**o, "sales": max(o["sales"], round(o["units"] * gia_mau(a, s_), 2))}
             dong_sb.append({"acc": a, "ngay": d, "asin": s_, **o, "sales_org": o["sales"] - o["sales_ppc"], "loi_nhuan": 0.0, "sessions": 0, "tu_pg": 1})
         dong_sb.sort(key=lambda r: r["ngay"])
+        # Lãi theo List COGS (người dùng chốt 25/11/2026): Lãi = NetProfit − Cost of Goods Sellerboard (âm) − số cái × COGS List.
+        # Áp cho MỌI ngày có cột Cost of Goods; ngày chưa có cột đó (file tải trước 25/11) hoặc mẫu không có trong List → giữ NetProfit.
+        import cogs as _cogs
+        tra = _cogs._Bang(c, {(m["acc"], m["asin"]): m["ma"] for m in mau}) if c.execute("SELECT 1 FROM cogs LIMIT 1").fetchone() else None
+        lai_cogs = {"theo_list": 0, "chua_co_cogs_sb": 0, "khong_co_trong_list": 0}
+        if tra:
+            for r in dong_sb:
+                if r["ngay"][:4] != nam_nay or r.get("tu_pg") or (r["acc"], r["asin"]) not in ql or not (r.get("units") or r.get("cogs")):
+                    continue
+                if r.get("cogs") is None:
+                    lai_cogs["chua_co_cogs_sb"] += 1
+                    continue
+                g, _ = tra.gia(r["acc"], r["ngay"], r["asin"], r.get("sku"))
+                if g is None:
+                    lai_cogs["khong_co_trong_list"] += 1
+                    continue
+                r["loi_nhuan"] = (r["loi_nhuan"] or 0) - (r["cogs"] or 0) - (r["units"] or 0) * g
+                lai_cogs["theo_list"] += 1
         for r in dong_sb:
             k = (r["acc"], r["asin"])
             if k not in (ql if r["ngay"][:4] == nam_nay else giu):
@@ -1098,6 +1116,7 @@ def du_lieu() -> dict:
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
+        "lai_cogs": lai_cogs,
     }
 
 

@@ -18,7 +18,7 @@ window.API = (() => {
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
         tai_len: d.tai_len, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' }, nguon_sale: d.nguon_sale || {} },
-        nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [],
+        nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [], lai_cogs: d.lai_cogs || {},
       }, 'ok');
     } catch (e) {
       dash.setStatus('error');
@@ -362,6 +362,13 @@ function thongBao(t, loi) {
       for (const o of d.mau) dong(mau, [[o.acc], [o.ma], [o.asin], [o.sku], [so(o.cogs_list)], [THEO[o.khop_theo] || (o.units ? 'không có trong List' : '')], [so(o.cogs_sb_cai, 3)], [o.lech_cai == null ? '—' : (o.lech_cai > 0 ? '+' : '') + o.lech_cai.toFixed(3), Math.abs(o.lech_cai || 0) >= 0.01 ? 'nb-bad' : ''], [NB.fN(o.units)], [NB.fN(o.units_co_cogs)], [usd(o.lai_sb_co_cogs)], [o.chenh_lai == null ? '—' : usd(o.lai_list)], [usd(o.chenh_lai), mauChenh(o.chenh_lai)]]);
     } catch (e) { tin.textContent = 'Không tải được bảng COGS: ' + e.message; }
   }
+  const ap = document.getElementById('cogs-ap');
+  dash.onData(() => {
+    const l = dash.data('lai_cogs');
+    if (l.status !== 'ok' || !ap) return;
+    const x = l.data;
+    ap.textContent = `Cột Lãi đang tính theo List ở ${NB.fN(x.theo_list || 0)} dòng mẫu×ngày; giữ NetProfit Sellerboard ở ${NB.fN(x.chua_co_cogs_sb || 0)} dòng chưa có cột Cost of Goods (tải lại file Dashboard ngày đó) và ${NB.fN(x.khong_co_trong_list || 0)} dòng mẫu không có trong List.`;
+  });
   /* Chỉ nạp lại khi nhật ký tải lên đổi (có file mới / xoá file), không nạp mỗi lần vẽ lại */
   let khoa = null;
   dash.onData(() => {
