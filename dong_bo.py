@@ -88,6 +88,19 @@ def dong_bo(ly_do: str = "tay") -> dict:
                     for ng, x in tong.items()])
                 c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, TU_NGAY, den))
             ket_qua[acc] = {"dong_sale": len(d["sale"]), "dong_ads": len(d["ads"]), "ngay_acc": len(tong)}
+            # Đơn từng dòng (giá thật + đơn pending chưa có giá). Lỗi ở đây không làm hỏng phần sale/ads đã lấy.
+            try:
+                don = nguon_pg.don_hang(acc_id, TU_NGAY, den, asins)
+                with kho._khoa, kho.ket_noi() as c:
+                    c.execute("DELETE FROM pg_don WHERE acc=? AND ngay BETWEEN ? AND ?", (acc, TU_NGAY, den))
+                    c.executemany("INSERT OR REPLACE INTO pg_don VALUES (?,?,?,?,?,?,?)",
+                                  [(acc, n(r["ngay"]), r["asin"], r["trang_thai"] or "", int(r["so_luong"]), float(r["tien"]),
+                                    int(r["sl_co_gia"])) for r in don])
+                ket_qua[acc]["dong_don"] = len(don)
+                ket_qua[acc]["cai_chua_gia"] = sum(int(r["so_luong"]) - int(r["sl_co_gia"]) for r in don
+                                                   if "cancel" not in (r["trang_thai"] or "").lower())
+            except Exception as e:
+                loi[acc + " (đơn)"] = str(e)[:200]
         tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "tu": TU_NGAY, "den": den, "ket_qua": ket_qua, "loi": loi,
               "giay": round(time.time() - bat_dau, 1), "ok": bool(ket_qua)}
         _ghi_trang_thai(tt)

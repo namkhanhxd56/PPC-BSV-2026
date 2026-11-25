@@ -197,3 +197,17 @@ def sale_ads(acc_id: str, tu: str, den: str, asins: list[str]) -> dict:
         GROUP BY 1
     """, (acc_id, tu, den))
     return {"sale": sale, "ads": ads, "acc_sale": acc_sale, "acc_ads": acc_ads}
+
+
+def don_hang(acc_id: str, tu: str, den: str, asins: list[str]) -> list[dict]:
+    """Từng đơn (AmazonOrderItem) gộp theo ngày marketplace × ASIN × trạng thái: số cái, tiền (itemPrice = tổng dòng),
+    số cái đã có giá. Đơn pending Amazon chưa trả giá thì itemPrice = 0 → tool tính theo giá gần nhất của mẫu."""
+    return db_pg.truy_van("""
+        SELECT o."marketplaceDate"::date AS ngay, upper(o.asin) AS asin, COALESCE(o."orderStatus", '') AS trang_thai,
+               COALESCE(sum(o.quantity), 0) AS so_luong, COALESCE(sum(o."itemPrice"), 0) AS tien,
+               COALESCE(sum(CASE WHEN o."itemPrice" > 0 THEN o.quantity ELSE 0 END), 0) AS sl_co_gia
+        FROM "AmazonOrderItem" o
+        WHERE o."amazonAccountId" = %s AND o."marketplaceDate" >= %s AND o."marketplaceDate" < (%s::date + 1)
+          AND upper(o.asin) = ANY(%s)
+        GROUP BY 1, 2, 3
+    """, (acc_id, tu, den, asins))

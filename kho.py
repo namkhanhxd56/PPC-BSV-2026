@@ -171,6 +171,9 @@ def khoi_tao() -> None:
           acc TEXT, ngay TEXT, sales REAL, units INTEGER, ppc_sales REAL, ad_spent REAL, clicks INTEGER, ads_orders INTEGER,
           PRIMARY KEY (acc, ngay));
         CREATE TABLE IF NOT EXISTS pg_pham_vi (acc TEXT PRIMARY KEY, tu TEXT, den TEXT);
+        CREATE TABLE IF NOT EXISTS pg_don (
+          acc TEXT, ngay TEXT, asin TEXT, trang_thai TEXT, so_luong INTEGER, tien REAL, sl_co_gia INTEGER,
+          PRIMARY KEY (acc, ngay, asin, trang_thai));
         CREATE TABLE IF NOT EXISTS du_bao_luu (
           id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT, khoa TEXT UNIQUE, ngay_du_lieu TEXT,
           tham_so TEXT, tong TEXT, theo_mau TEXT);
@@ -995,6 +998,30 @@ def du_lieu() -> dict:
         for r in c.execute("SELECT * FROM pg_sale"):
             if (r["acc"], r["asin"]) in ql:
                 o = pgv.setdefault((r["acc"], r["ngay"], r["asin"]), rong()); o["sales"] += r["sales"]; o["units"] += r["units"]
+        # Sale theo từng đơn (AmazonOrderItem): giá thật của đơn đã có giá + đơn pending (chưa có giá) × giá bán gần nhất của
+        # chính mẫu đó (đơn có giá gần nhất, tới ngày đó). Bỏ đơn huỷ. Không có bảng đơn thì giữ SkuDailySales.
+        don = {}
+        for r in c.execute("SELECT * FROM pg_don ORDER BY ngay"):
+            if (r["acc"], r["asin"]) in ql and "cancel" not in (r["trang_thai"] or "").lower():
+                x = don.setdefault((r["acc"], r["ngay"], r["asin"]), [0.0, 0, 0])
+                x[0] += r["tien"] or 0; x[1] += r["so_luong"] or 0; x[2] += r["sl_co_gia"] or 0
+        gia_gan, gia_moc = {}, {}
+        for (a_, d_, s_) in sorted(don, key=lambda k: k[1]):
+            t_, sl_, cg_ = don[(a_, d_, s_)]
+            if cg_:
+                gia_moc[(a_, s_)] = t_ / cg_  # giá/cái của các đơn đã có giá trong ngày (đơn chưa có giá: tien = 0)
+            gia_gan[(a_, d_, s_)] = gia_moc.get((a_, s_))
+        co_don = {(a_, d_) for (a_, d_, _) in don}
+        for (a_, d_, s_), (t_, sl_, cg_) in don.items():
+            o = pgv.setdefault((a_, d_, s_), rong())
+            g_ = gia_gan.get((a_, d_, s_))
+            if g_ is None:  # trước ngày này mẫu chưa có đơn nào có giá → lấy giá mới nhất của mẫu
+                g_ = gia_moc.get((a_, s_))
+            o["sales"] = round(t_ + (sl_ - cg_) * (g_ or 0), 2)
+            o["don_chua_gia"] = sl_ - cg_
+        for k_, o in pgv.items():
+            if (k_[0], k_[1]) in co_don and (k_[0], k_[1], k_[2]) not in don:
+                o["sales"] = 0.0  # ngày có bảng đơn mà mẫu không có đơn (trừ huỷ)
         LOAI_ADS = {"SPONSORED_PRODUCTS": "ads_sp", "SPONSORED_DISPLAY": "ads_sd", "SPONSORED_BRANDS": "ads_sb"}
         for r in c.execute("SELECT * FROM pg_ads"):
             if (r["acc"], r["asin"]) in ql:
@@ -1027,7 +1054,9 @@ def du_lieu() -> dict:
                 o = {**o, "sales": 0.0, "units": 0}
             if (a, d) not in co_ads:
                 o = {**o, **{f: 0 for f in ("ads", "ads_sp", "ads_sd", "ads_sb", "sales_ppc", "units_ppc")}}
-            o = {**o, "sales": max(o["sales"], round(o["units"] * gia_mau(a, s_), 2))}
+            if (a, d) not in co_don:  # chưa có bảng đơn → đơn pending tính tạm theo giá trung bình mẫu như trước
+                o = {**o, "sales": max(o["sales"], round(o["units"] * gia_mau(a, s_), 2))}
+            o.pop("don_chua_gia", None)
             dong_sb.append({"acc": a, "ngay": d, "asin": s_, **o, "sales_org": o["sales"] - o["sales_ppc"], "loi_nhuan": 0.0, "sessions": 0, "tu_pg": 1})
         dong_sb.sort(key=lambda r: r["ngay"])
         # Lãi theo List COGS (người dùng chốt 25/11/2026): Lãi = NetProfit − Cost of Goods Sellerboard (âm) − số cái × COGS List.
