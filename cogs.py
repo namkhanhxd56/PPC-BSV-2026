@@ -104,11 +104,11 @@ def doc(data: bytes) -> list[dict]:
                 continue
             acc = str(get(ci_acc)).strip()
             ngay = _ngay(get(ci_ngay))
+            # Lưu theo MỌI khoá có trên dòng (SKU, ASIN, Mã) để dòng nào thiếu SKU vẫn khớp được theo ASIN
             for loai in ("sku", "asin", "ma"):
                 v = str(get(khoa[loai])).strip()
                 if v:
                     out.append({"loai": loai, "khoa": v.upper(), "acc": acc, "tu_ngay": ngay, "gia": gia})
-                    break
         if out:
             return out
     raise kho.LoiNhap("không đọc được dòng giá vốn nào — cần cột SKU / ASIN / Mã và cột COGS (giá vốn mỗi cái, USD)")

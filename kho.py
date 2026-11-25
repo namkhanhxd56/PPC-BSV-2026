@@ -1069,7 +1069,9 @@ def du_lieu() -> dict:
         # đã tải, theo acc (gồm phí bán, phí FBA, hoàn tiền, khuyến mãi). Trung vị để bỏ qua ngày Amazon thu phí một lần
         # (ngày 01, phí nhập kho…): thử 15–23/11 — Shinewis lệch ±$7/ngày, Shinavie 20–23/11 lệch $8–32/ngày.
         import statistics as _st
-        gia_list = lambda r: (tra.gia(r["acc"], r["ngay"], r["asin"], r.get("sku"))[0] if tra else None)
+        # Dòng lấy từ API không có SKU → dùng SKU của mẫu (file Sellerboard mới nhất, hoặc SKU đã lưu) để khớp List COGS
+        sku_mau = {(m["acc"], m["asin"]): (ten.get((m["acc"], m["asin"])) or ("", ""))[0] or m.get("sku") or "" for m in mau}
+        gia_list = lambda r: (tra.gia(r["acc"], r["ngay"], r["asin"], r.get("sku") or sku_mau.get((r["acc"], r["asin"]), ""))[0] if tra else None)
         hoc_acc = {}
         for r in dong_sb:
             if r["ngay"][:4] != nam_nay or r.get("tu_pg") or r["ngay"][8:] == "01" or not r.get("units") or (r["acc"], r["asin"]) not in ql:
