@@ -61,7 +61,7 @@ dash.calc('dg_bang', {
     const list = mau_quan_ly.filter((m) => K.acc === 'Tất cả' || m.acc === K.acc);
     const key = (a, s) => a + '|' + s;
     const R = new Map(list.map((m) => [key(m.acc, m.asin), {
-      ...m, sales: 0, units: 0, ads: 0, sales_ppc: 0, loi_nhuan: 0, sessions: 0, impressions: 0, clicks: 0, ads_spend: 0, ads_sales: 0, ads_orders: 0,
+      ...m, sales: 0, units: 0, ads: 0, sales_ppc: 0, loi_nhuan: 0, lai_uoc: 0, lai_uoc_thieu: 0, sessions: 0, impressions: 0, clicks: 0, ads_spend: 0, ads_sales: 0, ads_orders: 0,
       units_ppc: 0, mua_sales: 0, mua_units: 0, theo_ngay: {}, ads_ngay: {}, mua_ngay: {}, ads_rep: {}, di_hang: 0, di_lan: {}, tay: {},
     }]));
     for (const r of asin_ngay) {
@@ -71,12 +71,16 @@ dash.calc('dg_bang', {
       o.mua_sales += Number(r.sales); o.mua_units += Number(r.units);
       const m = (o.mua_ngay[r.ngay_khop] ??= { u: 0, s: 0, a: 0, up: 0 });
       m.u += Number(r.units); m.s += Number(r.sales); m.a += Number(r.ads); m.up += Number(r.units_ppc || 0);
+      /* Ô ngày: tới hôm nay giờ LA (cot_den), kể cả ngày sau khoảng tính chỉ số */
+      if (r.ngay_khop >= K.tu && r.ngay_khop <= K.cot_den) {
+        o.theo_ngay[r.ngay_khop] = (o.theo_ngay[r.ngay_khop] ?? 0) + Number(r.units);
+        o.ads_ngay[r.ngay_khop] = (o.ads_ngay[r.ngay_khop] ?? 0) + Number(r.ads);
+      }
       if (r.ngay_khop < K.tu || r.ngay_khop > K.den) continue;
       o.units_ppc += Number(r.units_ppc || 0);
       o.sales += Number(r.sales); o.units += Number(r.units); o.ads += Number(r.ads); o.sales_ppc += Number(r.sales_ppc || 0);
       o.loi_nhuan += Number(r.loi_nhuan); o.sessions += Number(r.sessions || 0);
-      o.theo_ngay[r.ngay_khop] = (o.theo_ngay[r.ngay_khop] ?? 0) + Number(r.units);
-      o.ads_ngay[r.ngay_khop] = (o.ads_ngay[r.ngay_khop] ?? 0) + Number(r.ads);
+      if (r.lai_uoc == null) { if (Number(r.units)) o.lai_uoc_thieu += 1; } else o.lai_uoc += Number(r.lai_uoc);
     }
     for (const r of ads_ngay) {
       const o = R.get(key(r.acc, r.asin));
@@ -99,13 +103,16 @@ dash.calc('dg_bang', {
     }
     const KH = new Map(khop.map((r) => [key(r.acc, r.asin), r]));
     const BC = new Map(bcg.map((r) => [key(r.acc, r.asin), r]));
+    /* Ngày mới nhất có số của từng acc: ô ngày tới mốc này mà không có orders thì hiện 0 */
+    const cuoiAcc = Object.fromEntries(mo_hinh.map((r) => [r.acc, r.ngay_cuoi]));
     return [...R.values()].map((o) => {
       const kh = KH.get(key(o.acc, o.asin)), rk = DG.rankCua(o.asin);
       const gia = o.mua_units ? o.mua_sales / o.mua_units : null;
       return {
+        ngay_co_so: cuoiAcc[o.acc] || null,
         ma: o.ma, acc: o.acc, asin: o.asin, sku: o.sku_amz || o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
         sales: Math.round(o.sales * 100) / 100, units: o.units, don_ngay: o.units / K.so_ngay, ads: Math.round(o.ads * 100) / 100,
-        ads_sale_pct: DG.chia(o.sales_ppc, o.sales), units_ppc: o.units_ppc, orders_ads_pct: DG.chia(o.units_ppc, o.units), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100,
+        ads_sale_pct: DG.chia(o.sales_ppc, o.sales), units_ppc: o.units_ppc, orders_ads_pct: DG.chia(o.units_ppc, o.units), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100, lai_uoc: Math.round(o.lai_uoc * 100) / 100, lai_uoc_thieu: o.lai_uoc_thieu,
         impressions: o.impressions, clicks: o.clicks, ctr: DG.chia(o.clicks, o.impressions), cr_ads: DG.chia(o.ads_orders, o.clicks),
         cr: DG.chia(o.units, o.sessions), sessions: o.sessions, ads_orders: o.ads_orders, acos: DG.chia(o.ads_spend, o.ads_sales),
         rank_ngay: rk?.ngay ?? null, rank_moi: rk?.moi?.raw ?? (rk?.co ? 'Ngoài top 150' : null), rank_kw: rk?.moi?.kw ?? '', rank_sv: rk?.moi?.sv ?? null,
@@ -160,7 +167,7 @@ dash.calc('dg_tong', {
     const sales_ppc = B.reduce((t, r) => t + (r.ads_sale_pct != null ? r.ads_sale_pct * r.sales : 0), 0);
     return [{
       acc: K.acc, tu: K.tu, den: K.den, cot_den: K.cot_den, so_ngay: K.so_ngay, so_mau: B.length, co_ban: B.filter((r) => r.units > 0).length,
-      sales, units: s('units'), don_ngay: s('units') / K.so_ngay, sales_ngay: sales / K.so_ngay, ads: s('ads'), loi_nhuan: s('loi_nhuan'),
+      sales, units: s('units'), don_ngay: s('units') / K.so_ngay, sales_ngay: sales / K.so_ngay, ads: s('ads'), loi_nhuan: s('loi_nhuan'), lai_uoc: s('lai_uoc'),
       ads_sale_pct: DG.chia(sales_ppc, sales), units_ppc: s('units_ppc'), orders_ads_pct: DG.chia(s('units_ppc'), s('units')), tacos: DG.chia(s('ads'), sales),
       ctr: DG.chia(s('clicks'), s('impressions')), cr_ads: DG.chia(s('ads_orders'), s('clicks')), cr: DG.chia(s('units'), s('sessions')),
       co_ads: s('impressions') > 0, di_hang: s('di_hang'),

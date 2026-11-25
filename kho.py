@@ -1035,6 +1035,32 @@ def du_lieu() -> dict:
         import cogs as _cogs
         tra = _cogs._Bang(c, {(m["acc"], m["asin"]): m["ma"] for m in mau}) if c.execute("SELECT 1 FROM cogs LIMIT 1").fetchone() else None
         lai_cogs = {"theo_list": 0, "chua_co_cogs_sb": 0, "khong_co_trong_list": 0}
+        # Lãi ước tính (cột riêng cạnh Lãi): Sale − phí Amazon/cái × số cái − Ads − COGS List × số cái.
+        # Phí/cái = TRUNG VỊ của (NetProfit − Sale + Ads − Cost of Goods) ÷ số cái trên từng dòng mẫu×ngày của file Sellerboard
+        # đã tải, theo acc (gồm phí bán, phí FBA, hoàn tiền, khuyến mãi). Trung vị để bỏ qua ngày Amazon thu phí một lần
+        # (ngày 01, phí nhập kho…): thử 15–23/11 — Shinewis lệch ±$7/ngày, Shinavie 20–23/11 lệch $8–32/ngày.
+        import statistics as _st
+        gia_list = lambda r: (tra.gia(r["acc"], r["ngay"], r["asin"], r.get("sku"))[0] if tra else None)
+        hoc_acc = {}
+        for r in dong_sb:
+            if r["ngay"][:4] != nam_nay or r.get("tu_pg") or r["ngay"][8:] == "01" or not r.get("units") or (r["acc"], r["asin"]) not in ql:
+                continue
+            g = gia_list(r)
+            cogs_sb = r["cogs"] if r.get("cogs") is not None else (-(r["units"]) * g if g is not None else None)
+            if cogs_sb is None:
+                continue
+            hoc_acc.setdefault(r["acc"], []).append(((r["loi_nhuan"] or 0) - (r["sales"] or 0) + (r["ads"] or 0) - cogs_sb) / r["units"])
+        phi_acc = {a_: _st.median(v) for a_, v in hoc_acc.items() if len(v) >= 5}
+        phi_cai = lambda a_, s_: phi_acc.get(a_)
+        for r in dong_sb:
+            if r["ngay"][:4] != nam_nay or (r["acc"], r["asin"]) not in ql:
+                continue
+            u = r.get("units") or 0
+            ph = phi_cai(r["acc"], r["asin"])
+            g = gia_list(r)
+            if g is None and r.get("cogs") is not None and u:
+                g = -r["cogs"] / u
+            r["lai_uoc"] = None if (ph is None and u) else round((r["sales"] or 0) + u * (ph or 0) - (r["ads"] or 0) - u * (g or 0), 2)
         if tra:
             for r in dong_sb:
                 if r["ngay"][:4] != nam_nay or r.get("tu_pg") or (r["acc"], r["asin"]) not in ql or not (r.get("units") or r.get("cogs")):
@@ -1057,7 +1083,7 @@ def du_lieu() -> dict:
             khop = (d + dt.timedelta(days=364 * (2026 - nam))).isoformat()
             if r["units"] or r["ads"] or r["sales"] or r["sessions"]:
                 asin_ngay.append([r["acc"], nam, khop, r["asin"], r["sales"], r["units"], r["ads"], r["loi_nhuan"],
-                                  r["sessions"], r["sales_ppc"], r["units_ppc"]])
+                                  r["sessions"], r["sales_ppc"], r["units_ppc"], r.get("lai_uoc")])
             t = tong.setdefault((r["acc"], nam, r["ngay"], khop), [0.0] * 10)
             for i, f in enumerate(["sales", "sales_org", "sales_ppc", "units", "ads", "ads_sp", "ads_sd", "ads_sb", "loi_nhuan", "sessions"]):
                 t[i] += r[f] or 0
@@ -1107,7 +1133,7 @@ def du_lieu() -> dict:
     return {
         "cot": {
             "ngay": ["acc", "nam", "ngay", "ngay_khop", "sales", "sales_org", "sales_ppc", "units", "ads", "ads_sp", "ads_sd", "ads_sb", "loi_nhuan", "sessions"],
-            "asin_ngay": ["acc", "nam", "ngay_khop", "asin", "sales", "units", "ads", "loi_nhuan", "sessions", "sales_ppc", "units_ppc"],
+            "asin_ngay": ["acc", "nam", "ngay_khop", "asin", "sales", "units", "ads", "loi_nhuan", "sessions", "sales_ppc", "units_ppc", "lai_uoc"],
             "ads_ngay": ["acc", "ngay", "asin", "impressions", "clicks", "spend", "sales", "orders", "units"],
             "san_pham": ["acc", "asin", "sku", "ten"],
         },
@@ -1116,7 +1142,7 @@ def du_lieu() -> dict:
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
-        "lai_cogs": lai_cogs,
+        "lai_cogs": {**lai_cogs, "phi_cai_acc": {a_: round(v, 2) for a_, v in phi_acc.items()}},
     }
 
 

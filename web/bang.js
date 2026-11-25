@@ -25,7 +25,7 @@
     ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd', true],
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
-    ['loi_nhuan', 'Lãi', 'usd', true],
+    ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
     ['ton_av', 'Available', 'n', true], ['ton_res', 'Reserved', 'n', true], ['ton_in', 'Inbound', 'n', true],
     ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
@@ -290,8 +290,10 @@
           /* Một ô = orders (trên, tô xanh theo số) + ads spend (dưới). Bấm để mở biểu đồ chi tiết của mẫu. */
           if (S.moNgay) for (const d of ngay) {
             const x = r.theo_ngay[d], a = r.ads_theo_ngay[d];
-            const c = td(null, 'nb-ngay o2 nb-mo-ct' + (x || a ? '' : ' rong'));
-            const tren = el('span', 'o2-u', x == null ? '' : NB.fN(x)), duoi = el('span', 'o2-a', a ? '$' + d3.format(',.2f')(a) : '');
+            const c = td(null, 'nb-ngay o2 nb-mo-ct' + (x || a || (r.ngay_co_so && d <= r.ngay_co_so) ? '' : ' rong'));
+            /* Ngày đã có số (≤ ngày mới nhất của acc) mà mẫu không bán: hiện 0 */
+            const coSo = r.ngay_co_so && d <= r.ngay_co_so;
+            const tren = el('span', 'o2-u', x == null ? (coSo ? '0' : '') : NB.fN(x)), duoi = el('span', 'o2-a', a ? '$' + d3.format(',.2f')(a) : '');
             if (x > 0) { const m = Math.min(x, 5) / 5; tren.style.background = `color-mix(in srgb, var(--color-ok) ${Math.round(14 + m * 62)}%, var(--color-bg))`; if (m >= 0.8) tren.classList.add('dam'); }
             c.append(tren, duoi); c.title = `${dmy(d)} · Orders ${x ?? 0} · Ads $${(a ?? 0).toFixed(2)} — bấm để xem biểu đồ`;
             c.addEventListener('click', () => CT.mo(r));
@@ -351,7 +353,7 @@
         if (kieu === 's') { td(v || '—', 'trai c-' + f); continue; }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
-        if ((f === 'tacos' && v != null && v > tacosMax) || (f === 'loi_nhuan' && v < 0)) c.className = 'nb-bad';
+        if ((f === 'tacos' && v != null && v > tacosMax) || ((f === 'loi_nhuan' || f === 'lai_uoc') && v < 0)) c.className = 'nb-bad';
       }
       frag.append(tr);
     }

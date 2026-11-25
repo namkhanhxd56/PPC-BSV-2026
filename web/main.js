@@ -367,7 +367,8 @@ function thongBao(t, loi) {
     const l = dash.data('lai_cogs');
     if (l.status !== 'ok' || !ap) return;
     const x = l.data;
-    ap.textContent = `Cột Lãi đang tính theo List ở ${NB.fN(x.theo_list || 0)} dòng mẫu×ngày; giữ NetProfit Sellerboard ở ${NB.fN(x.chua_co_cogs_sb || 0)} dòng chưa có cột Cost of Goods (tải lại file Dashboard ngày đó) và ${NB.fN(x.khong_co_trong_list || 0)} dòng mẫu không có trong List.`;
+    const phi = Object.entries(x.phi_cai_acc || {}).map(([a, v]) => `${a} $${(-v).toFixed(2)}`).join(' · ');
+    ap.textContent = (phi ? `Lãi ước tính = Sale − phí Amazon/cái × số cái − Ads − COGS List × số cái; phí/cái (trung vị từ file Sellerboard): ${phi}. ` : '') + `Cột Lãi đang tính theo List ở ${NB.fN(x.theo_list || 0)} dòng mẫu×ngày; giữ NetProfit Sellerboard ở ${NB.fN(x.chua_co_cogs_sb || 0)} dòng chưa có cột Cost of Goods (tải lại file Dashboard ngày đó) và ${NB.fN(x.khong_co_trong_list || 0)} dòng mẫu không có trong List.`;
   });
   /* Chỉ nạp lại khi nhật ký tải lên đổi (có file mới / xoá file), không nạp mỗi lần vẽ lại */
   let khoa = null;
