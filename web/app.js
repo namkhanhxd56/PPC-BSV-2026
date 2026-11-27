@@ -809,7 +809,7 @@ dash.draw('bang', (tb) => {
       const v = r[f];
       if (kieu === 'anh') {
         const c = td(null, 'db-anh');
-        const src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? `https://lh3.googleusercontent.com/d/${r.anh}=w80` : '';
+        const src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? (/^https?:/.test(r.anh) ? r.anh : `https://lh3.googleusercontent.com/d/${r.anh}=w80`) : '';
         if (src) { const im = document.createElement('img'); im.src = src; im.loading = 'lazy'; im.alt = r.ma || r.asin; im.width = 26; im.height = 26; im.addEventListener('error', () => im.remove()); c.append(im); }
         continue;
       }

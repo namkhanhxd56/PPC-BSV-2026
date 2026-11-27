@@ -140,6 +140,12 @@ dash.calc('mau_quan_ly', {
 (() => {
   const sel = document.getElementById('f-nguoi');
   if (!sel) return;
+  if (dash.duAn) {
+    sel.closest('label').hidden = true;
+    const b = document.querySelector('.brand'); if (b) b.textContent = 'PPC 2026 · ' + dash.duAn.ten;
+    document.title = 'PPC 2026 · ' + dash.duAn.ten;
+    for (const el of document.querySelectorAll('#form-nguoi-ql input[name="nguoi"], #form-them-mau input[name="nguoi"]')) el.value = dash.duAn.nguoi;
+  }
   let cu = '';
   dash.onData(() => {
     const d = dash.data('ds_nguoi');

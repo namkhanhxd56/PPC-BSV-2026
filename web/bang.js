@@ -4,7 +4,7 @@
   const dmy = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—');
   const key = (r) => r.acc + '|' + r.asin;
   /* Ảnh lưu trên Volume của tool (/anh/acc/asin); chưa chép xong thì tạm lấy từ Drive. */
-  const anhUrl = (r, w) => (r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? `https://lh3.googleusercontent.com/d/${r.anh}=w${w}` : '');
+  const anhUrl = (r, w) => (r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? (/^https?:/.test(r.anh) ? r.anh : `https://lh3.googleusercontent.com/d/${r.anh}=w${w}`) : '');
   const NHOM_CLS = { 'Ngôi sao': 'sao', 'Bò sữa': 'bo', 'Câu hỏi': 'hoi', 'Con chó': 'cho' };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const T = () => { const d = dash.data('dg_tong'); return d.status === 'ok' && d.data?.[0] ? d.data[0] : null; };

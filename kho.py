@@ -171,6 +171,9 @@ def khoi_tao() -> None:
           acc TEXT, ngay TEXT, sales REAL, units INTEGER, ppc_sales REAL, ad_spent REAL, clicks INTEGER, ads_orders INTEGER,
           PRIMARY KEY (acc, ngay));
         CREATE TABLE IF NOT EXISTS pg_pham_vi (acc TEXT PRIMARY KEY, tu TEXT, den TEXT);
+        CREATE TABLE IF NOT EXISTS rank_sheet (
+          ngay TEXT, asin TEXT, acc TEXT, trang INTEGER, so_kw INTEGER, pos INTEGER, keyword TEXT, sv REAL,
+          PRIMARY KEY (ngay, asin, trang));
         CREATE TABLE IF NOT EXISTS pg_don (
           acc TEXT, ngay TEXT, asin TEXT, trang_thai TEXT, so_luong INTEGER, tien REAL, sl_co_gia INTEGER,
           PRIMARY KEY (acc, ngay, asin, trang_thai));
@@ -767,7 +770,8 @@ def tai_anh_ve() -> dict:
     def mot(x):
         acc, asin, gid = x
         try:
-            req = urllib.request.Request(f"https://lh3.googleusercontent.com/d/{gid}=w500", headers={"User-Agent": "Mozilla/5.0"})
+            url = gid if gid.startswith("http") else f"https://lh3.googleusercontent.com/d/{gid}=w500"  # link ảnh trực tiếp hoặc ID Drive
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             luu_anh(acc, asin, urllib.request.urlopen(req, timeout=40).read())
             _tai_anh["xong"] += 1
         except Exception:
@@ -892,9 +896,12 @@ def ranking(tai_lai: bool = False) -> dict:
         return _rank_cache["data"]
     try:
         R = _tai_csv(GID_RANK)
-    except Exception as e:  # sheet không mở được thì dùng bản cũ
+    except Exception as e:  # sheet không mở được thì dùng bản cũ (vẫn gộp rank từ sheet của người quản lý khác)
         _rank_cache["loi"] = str(e)
-        return _rank_cache["data"] or {"cot_ngay": [], "asin": {}, "loi": str(e)}
+        if _rank_cache["data"]:
+            return _rank_cache["data"]
+        ngay, out = _gop_rank_sheet([], {})
+        return {"cot_ngay": ngay, "asin": out, "loi": str(e)}
     head = R[0] if R else []
     cot = [i for i, x in enumerate(head) if re.fullmatch(r"\d{1,2}/\d{1,2}", x.strip())]
     nam = int(os.environ.get("NAM_RANK", "2026"))
@@ -911,9 +918,69 @@ def ranking(tai_lai: bool = False) -> dict:
         sv = _so(r[6]) if r[6].strip() else None
         cur["kw"].append({"keyword": r[5].strip(), "sv": sv, "pos": [_pos(r[i]) for i in cot],
                           "raw": [r[i].strip() for i in cot]})
+    ngay, out = _gop_rank_sheet(ngay, out, cot_ngay_goc=cot)
     data = {"cot_ngay": ngay, "asin": out, "luc": bay_gio()}
     _rank_cache.update(luc=time.time(), data=data, loi="")
     return data
+
+
+def _gop_rank_sheet(ngay: list, out: dict, cot_ngay_goc=None) -> tuple[list, dict]:
+    """Rank của người quản lý khác (cột Ranking Page 1/2/3 trong sheet của họ): mỗi ngày lưu 1 bản chụp vào rank_sheet,
+    rồi gộp mọi ngày đã chụp vào bảng rank chung (thêm cột ngày nếu chưa có). Mỗi trang = so_kw dòng keyword:
+    dòng đầu là keyword tốt nhất (vị trí thật), các dòng còn lại đặt ở cuối trang đó để đếm đúng số keyword trang 1."""
+    try:
+        import nguoi_ql
+        with ket_noi() as c:
+            r = c.execute("SELECT v FROM cai_dat WHERE k='sheet_nguoi'").fetchone()
+        links = json.loads(r[0]) if r else {}
+        hom_nay = bay_gio()[:10]
+        for nguoi, link in links.items():
+            try:
+                rk = nguoi_ql.rank_tu_sheet(link)
+            except Exception as e:
+                print("  rank sheet", nguoi, "—", e)
+                continue
+            if rk:
+                with _khoa, ket_noi() as c:
+                    c.execute("DELETE FROM rank_sheet WHERE ngay=? AND asin IN (%s)" % ",".join("?" * len(rk)), (hom_nay, *rk))
+                    c.executemany("INSERT OR REPLACE INTO rank_sheet VALUES (?,?,?,?,?,?,?,?)",
+                                  [(hom_nay, a, v["acc"], p, n, pos, kw, sv) for a, v in rk.items() for p, (n, pos, kw, sv) in v["trang"].items()])
+        with ket_noi() as c:
+            snap = [dict(x) for x in c.execute("SELECT * FROM rank_sheet ORDER BY ngay")]
+    except Exception as e:
+        print("  rank sheet: lỗi —", e)
+        return ngay, out
+    if not snap:
+        return ngay, out
+    tat_ca = sorted(set(ngay) | {x["ngay"] for x in snap})
+    if tat_ca != ngay:  # thêm cột ngày mới: chèn None vào mảng pos/raw của rank cũ
+        vi_tri = {d: i for i, d in enumerate(ngay)}
+        for b in out.values():
+            for k in b["kw"]:
+                k["pos"] = [k["pos"][vi_tri[d]] if d in vi_tri else None for d in tat_ca]
+                k["raw"] = [k["raw"][vi_tri[d]] if d in vi_tri else "" for d in tat_ca]
+        ngay = tat_ca
+    idx = {d: i for i, d in enumerate(ngay)}
+    theo_asin = {}
+    for x in snap:
+        theo_asin.setdefault(x["asin"], []).append(x)
+    raw = lambda p: f"Page {(p - 1) // 48 + 1} No {(p - 1) % 48 + 1}"
+    for asin, ds in theo_asin.items():
+        if asin in out:  # đã có trong tab Ranking sheet PPC
+            continue
+        kw = {}
+        for x in ds:
+            i, p, n = idx[x["ngay"]], x["trang"], max(1, x["so_kw"] or 1)
+            for j in range(n):
+                k = kw.setdefault((p, j), {"keyword": "", "sv": None, "pos": [None] * len(ngay), "raw": [""] * len(ngay)})
+                vt = x["pos"] if j == 0 else p * 48
+                k["pos"][i], k["raw"][i] = vt, raw(vt)
+                if j == 0:
+                    k["keyword"], k["sv"] = x["keyword"], x["sv"]
+                else:
+                    k["keyword"] = f"(+{j} keyword khác ở trang {p})"
+        out[asin] = {"acc": ds[-1]["acc"], "kw": [kw[k] for k in sorted(kw)], "nguon": "sheet"}
+    return ngay, out
 
 
 # ------------------------------------------------------------------ đọc cho giao diện

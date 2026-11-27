@@ -30,7 +30,7 @@ window.CT = (() => {
     nen.addEventListener('mousedown', (e) => { if (e.target === nen) dong(); });
 
     const dau = el('div', 'ct-dau');
-    if (r.anh_v || r.anh) { const im = el('img'); im.src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : `https://lh3.googleusercontent.com/d/${r.anh}=w200`; im.alt = r.ma || r.asin; dau.append(im); }
+    if (r.anh_v || r.anh) { const im = el('img'); im.src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : (/^https?:/.test(r.anh) ? r.anh : `https://lh3.googleusercontent.com/d/${r.anh}=w200`); im.alt = r.ma || r.asin; dau.append(im); }
     const ten = el('div', 'ct-ten');
     ten.append(el('b', null, `${r.ma || ''} · ${r.asin}`), el('span', null, `${r.acc}${r.niche ? ' · ' + r.niche : ''}${r.nhom ? ' · ' + r.nhom : ''}`));
     dau.append(ten);

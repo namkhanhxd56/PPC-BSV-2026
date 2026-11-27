@@ -36,6 +36,7 @@ GOC = Path(__file__).resolve().parent
 WEB = GOC / "web"
 PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
+DU_AN = {"bsv-boh", "seaven"}  # khớp DU_AN trong web/shim.js
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
         "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
@@ -78,6 +79,8 @@ class H(BaseHTTPRequestHandler):
         ok, _ = auth.guard(self, p, "GET")
         if not ok:
             return
+        if p.strip("/").lower() in DU_AN:  # trang dự án (/bsv-boh, /seaven): cùng giao diện, lọc theo người quản lý
+            p = "/"
         if p in TINH:
             f, ct = TINH[p]
             return self._gui(200, (WEB / f).read_bytes(), ct)

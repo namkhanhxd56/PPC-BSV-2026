@@ -52,19 +52,51 @@ def _cot_chu(i: int) -> str:
     return s
 
 
-def _anh_xlsx(sid: str, gid: str, cot: str) -> dict[int, str]:
-    """ID ảnh Drive trong công thức =IMAGE(...) ở cột `cot` của tab có sheetId = gid. Lỗi thì trả rỗng."""
+def _anh_link_theo_asin(xlsx: bytes) -> dict[str, str]:
+    """Mọi tab (kể cả tab ẩn): cột có tiêu đề chứa image/ảnh mà giá trị là link http → {ASIN: link}.
+    Vd sheet Seaven: tab CONTENT_SV, cột main_image_url (Cloudinary)."""
+    out = {}
+    try:
+        import bang
+        for _ten, rows in bang.doc_bang(xlsx):
+            for i, r in enumerate(rows[:5]):
+                h = [kho._norm(x) for x in r]
+                if "asin" not in h:
+                    continue
+                ca = h.index("asin")
+                cots = [j for j, x in enumerate(h) if ("image" in x or "ảnh" in x or "anh" == x) and j != ca]
+                for rr in rows[i + 1:]:
+                    a = rr[ca].strip().upper() if ca < len(rr) else ""
+                    if not re.fullmatch(r"B0[A-Z0-9]{8}", a) or a in out:
+                        continue
+                    for j in cots:
+                        v = rr[j].strip() if j < len(rr) else ""
+                        if v.startswith("http"):
+                            out[a] = v
+                            break
+                break
+    except Exception as e:
+        print("  ảnh link theo ASIN: không đọc được —", e)
+    return out
+
+
+def _anh_xlsx(xlsx: bytes, asin_dau: str, cot: str) -> dict[int, str]:
+    """ID ảnh Drive trong công thức =IMAGE(...) ở cột `cot` của tab chứa ASIN đầu tiên của danh sách
+    (sheetId trong xlsx là số thứ tự tab, không phải gid trên link). Lỗi thì trả rỗng."""
     try:
         import html as _h, zipfile as _z
-        z = _z.ZipFile(io.BytesIO(_tai(f"https://docs.google.com/spreadsheets/d/{sid}/export?format=xlsx", 120)))
-        wb = z.read("xl/workbook.xml").decode("utf-8", "replace")
-        rels = z.read("xl/_rels/workbook.xml.rels").decode("utf-8", "replace")
-        m = re.search(r'<sheet\b[^>]*sheetId="' + gid + r'"[^>]*r:id="([^"]+)"', wb) or \
-            re.search(r'<sheet\b[^>]*r:id="([^"]+)"', wb)
-        t = re.search(r'<Relationship\b[^>]*Id="' + m.group(1) + r'"[^>]*Target="([^"]+)"', rels) or \
-            re.search(r'<Relationship\b[^>]*Target="([^"]+)"[^>]*Id="' + m.group(1) + '"', rels)
-        path = t.group(1).lstrip("/")
-        xml = z.read(path if path.startswith("xl/") else "xl/" + path).decode("utf-8", "replace")
+        z = _z.ZipFile(io.BytesIO(xlsx))
+        ss = re.findall(r"<si>(.*?)</si>", z.read("xl/sharedStrings.xml").decode("utf-8", "replace"), re.S)
+        idx = next((str(i) for i, x in enumerate(ss) if re.sub(r"<[^>]+>", "", x).strip() == asin_dau), None)
+        xml = None
+        for n in z.namelist():
+            if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"):
+                t = z.read(n).decode("utf-8", "replace")
+                if idx and re.search(r'<c r="[A-Z]+\d+"[^>]*t="s"[^>]*><v>' + idx + "</v>", t):
+                    xml = t
+                    break
+        if xml is None:
+            return {}
         out = {}
         for cm in re.finditer(r'<c r="' + cot + r'(\d+)"[^>]*>(.*?)</c>', xml, re.S):
             f = re.search(r"<f[^>]*>(.*?)</f>", cm.group(2), re.S)
@@ -92,17 +124,28 @@ def doc_sheet(link: str) -> list[dict]:
         hd, ci = 0, {"ma": 1, "ghi_chu": 2, "acc": 3, "asin": 4, "sku": 5, "anh": 7, "niche": 10, "chay_ads": 15}
     if ci.get("acc") is None:
         raise kho.LoiNhap("sheet không có cột Acc / Account / Store")
-    anh = _anh_xlsx(sid, gid, _cot_chu(ci["anh"])) if ci.get("anh") is not None else {}
+    xlsx = _tai(f"https://docs.google.com/spreadsheets/d/{sid}/export?format=xlsx", 180)
+    asin_dau = next((r[ci["asin"]].strip().upper() for r in rows[hd + 1:] if ci["asin"] < len(r) and r[ci["asin"]].strip().upper().startswith("B0")), "")
+    anh = _anh_xlsx(xlsx, asin_dau, _cot_chu(ci["anh"])) if ci.get("anh") is not None else {}
+    link_anh = _anh_link_theo_asin(xlsx)
     out = []
     for i, r in enumerate(rows[hd + 1:], start=hd + 2):
         get = lambda k: (r[ci[k]].strip() if ci.get(k) is not None and ci[k] < len(r) else "")
         asin, acc = get("asin").upper(), re.sub(r"\s+", " ", get("acc"))
-        if not re.fullmatch(r"B0[A-Z0-9]{8}", asin) or not acc:
+        if not re.fullmatch(r"B0[A-Z0-9]{8}", asin):
             continue
         a_ = get("anh")
-        id_anh = anh.get(i) or ((re.search(r"(?:[?&]id=|/d/)([A-Za-z0-9_-]{20,})", a_) or [None, ""])[1] if a_ else "")
+        id_anh = anh.get(i) or ((re.search(r"(?:[?&]id=|/d/)([A-Za-z0-9_-]{20,})", a_) or [None, ""])[1] if a_ else "") \
+            or (a_ if a_.startswith("http") else "") or link_anh.get(asin, "")
         out.append({"acc": acc, "asin": asin, "ma": get("ma"), "sku": get("sku"), "niche": get("niche"),
                     "chay_ads": get("chay_ads"), "ghi_chu": get("ghi_chu"), "anh": id_anh})
+    # Dòng bỏ trống Acc → gán store phổ biến nhất trong sheet (sheet của 1 dự án thường chỉ 1 store)
+    from collections import Counter
+    pho_bien = Counter(x["acc"] for x in out if x["acc"]).most_common(1)
+    for x in out:
+        if not x["acc"] and pho_bien:
+            x["acc"] = pho_bien[0][0]
+    out = [x for x in out if x["acc"]]
     if not out:
         raise kho.LoiNhap("sheet không có dòng nào có Acc + ASIN dạng B0…")
     return out
@@ -142,3 +185,42 @@ def nhap(link: str, nguoi: str) -> dict:
         tong = c.execute("SELECT COUNT(*) FROM mau WHERE nguoi=?", (nguoi,)).fetchone()[0]
     return {"nguoi": nguoi, "so_mau": tong, "tu_sheet": len(giu), "acc_moi": them_acc, "trung_nguoi_khac": trung[:20],
             "co_anh": sum(1 for g in giu if g[7])}
+
+
+# ---------------------------------------------------------------- rank từ sheet của người quản lý
+# Cột "Ranking Page 1/2/3", mỗi ô dạng "10 KW | tốt nhất #1: egypt christmas ornament (vol 589)":
+# số keyword đang ở trang đó + vị trí tốt nhất (#vị trí tổng) + keyword + search volume.
+
+def rank_tu_sheet(link: str) -> dict:
+    sid, gid = _tach_link(link)
+    rows = list(csv.reader(io.StringIO(_tai(f"https://docs.google.com/spreadsheets/d/{sid}/export?format=csv&gid={gid}").decode("utf-8"))))
+    hd = next((i for i, r in enumerate(rows[:10]) if "asin" in [kho._norm(x) for x in r]), None)
+    if hd is None:
+        return {}
+    h = [kho._norm(x) for x in rows[hd]]
+    ci_asin = h.index("asin")
+    ci_acc = next((h.index(t) for t in _COT["acc"] if t in h), None)
+    trang = {}
+    for i, x in enumerate(h):
+        m = re.fullmatch(r"ranking\s*page\s*(\d)", x)
+        if m:
+            trang[int(m.group(1))] = i
+    if not trang:
+        return {}
+    out = {}
+    for r in rows[hd + 1:]:
+        asin = (r[ci_asin].strip().upper() if ci_asin < len(r) else "")
+        if not re.fullmatch(r"B0[A-Z0-9]{8}", asin):
+            continue
+        o = {}
+        for p, ci in trang.items():
+            s = r[ci].strip() if ci < len(r) else ""
+            m = re.match(r"\s*(\d+)\s*KW\s*\|\s*tốt nhất\s*#\s*(\d+)\s*:\s*(.*?)\s*(?:\(vol\s*([^)]*)\))?\s*$", s, re.I)
+            if not m:
+                continue
+            vol = m.group(4) or ""
+            sv = float(re.sub(r"[^\d.]", "", vol)) if re.search(r"\d", vol) else None
+            o[p] = (int(m.group(1)), int(m.group(2)), m.group(3).strip(), sv)
+        if o:
+            out[asin] = {"acc": (r[ci_acc].strip() if ci_acc is not None and ci_acc < len(r) else ""), "trang": o}
+    return out
