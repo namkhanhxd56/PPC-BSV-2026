@@ -50,7 +50,16 @@ const DG = (() => {
     const p1 = iMoi >= 0 ? b.kw.filter((k) => k.pos[iMoi] != null && k.pos[iMoi] <= 48).length : 0;
     return { co: true, ngay: iMoi >= 0 ? ngay[iMoi] : null, moi: totMoi, tot, nhom: iMoi >= 0 ? nhom(totMoi?.pos) : 'Chưa check', so_kw: b.kw.length, kw_trang1: p1 };
   }
-  return { day, sum, chia, khoang, rankCua, homNayLA };
+  /* Mục tiêu rev theo người quản lý: Nguyễn Khánh dùng khoá gốc (muc_tieu_rev), người khác muc_tieu_rev@<tên>;
+     "Tất cả" = cộng mục tiêu từng người, khoảng ngày rộng nhất. */
+  function mucTieu(cd, nguoi) {
+    const lay = (n) => { const h = !n || n === 'Nguyễn Khánh' ? '' : '@' + n; return { rev: Number(cd['muc_tieu_rev' + h] || 0) || null, tu: cd['muc_tieu_tu' + h] || '2026-11-01', den: cd['muc_tieu_den' + h] || '2026-12-31' }; };
+    if (nguoi && nguoi !== 'Tất cả') return lay(nguoi);
+    const ds = ['Nguyễn Khánh', ...new Set(Object.keys(cd).filter((k) => k.startsWith('muc_tieu_rev@')).map((k) => k.slice(13)))].map(lay).filter((x) => x.rev);
+    if (!ds.length) return lay('');
+    return { rev: ds.reduce((s, x) => s + x.rev, 0), tu: ds.map((x) => x.tu).sort()[0], den: ds.map((x) => x.den).sort().at(-1) };
+  }
+  return { day, sum, chia, khoang, rankCua, homNayLA, mucTieu };
 })();
 
 dash.calc('dg_bang', {
@@ -110,7 +119,7 @@ dash.calc('dg_bang', {
       const gia = o.mua_units ? o.mua_sales / o.mua_units : null;
       return {
         ngay_co_so: cuoiAcc[o.acc] || null,
-        ma: o.ma, acc: o.acc, asin: o.asin, sku: o.sku_amz || o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
+        ma: o.ma, acc: o.acc, nguoi: o.nguoi || 'Nguyễn Khánh', asin: o.asin, sku: o.sku_amz || o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
         sales: Math.round(o.sales * 100) / 100, units: o.units, don_ngay: o.units / K.so_ngay, ads: Math.round(o.ads * 100) / 100,
         ads_sale_pct: DG.chia(o.sales_ppc, o.sales), units_ppc: o.units_ppc, orders_ads_pct: DG.chia(o.units_ppc, o.units), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100, lai_uoc: Math.round(o.lai_uoc * 100) / 100, lai_uoc_thieu: o.lai_uoc_thieu,
         impressions: o.impressions, clicks: o.clicks, ctr: DG.chia(o.clicks, o.impressions), cr_ads: DG.chia(o.ads_orders, o.clicks),
@@ -183,9 +192,8 @@ dash.calc('dg_muc_tieu', {
   description: 'Rev các mẫu quản lý (mọi acc) từ ngày bắt đầu mục tiêu; dự kiến = đã đạt + dự báo orders còn lại × giá bán trung bình từng mẫu.',
   inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'cai_dat', 'mo_hinh'],
   fn: (mau_quan_ly, asin_ngay, khop, cai_dat, mo_hinh) => {
-    const muc = Number(cai_dat.muc_tieu_rev || 0) || null;
-    const tu = cai_dat.muc_tieu_tu || '2026-11-01';
-    const den = cai_dat.muc_tieu_den || '2026-12-31';
+    const mt = DG.mucTieu(cai_dat, dash.params().nguoi || 'Tất cả');
+    const muc = mt.rev, tu = mt.tu, den = mt.den;
     const keys = new Set(mau_quan_ly.map((m) => m.acc + '|' + m.asin));
     const gia = new Map();
     let dat = 0;

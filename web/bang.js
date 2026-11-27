@@ -19,7 +19,7 @@
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true],
-    ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nhom', 'Nhóm', 'nhom', true],
+    ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nguoi', 'Người QL', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
     ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],

@@ -187,6 +187,9 @@ def khoi_tao() -> None:
             c.execute("ALTER TABLE mau ADD COLUMN anh TEXT DEFAULT ''")
         if "them_tay" not in cot:
             c.execute("ALTER TABLE mau ADD COLUMN them_tay INTEGER DEFAULT 0")
+        if "nguoi" not in cot:  # người quản lý mẫu (27/11/2026): danh sách cũ là của Nguyễn Khánh
+            c.execute("ALTER TABLE mau ADD COLUMN nguoi TEXT DEFAULT 'Nguyễn Khánh'")
+            c.execute("UPDATE mau SET nguoi='Nguyễn Khánh' WHERE COALESCE(nguoi,'')=''")
         for acc, moi in c.execute("SELECT acc, MAX(ngay) FROM ton_kho GROUP BY acc").fetchall():
             if c.execute("DELETE FROM ton_kho WHERE acc=? AND ngay<?", (acc, moi)).rowcount:
                 c.execute("UPDATE tai_len SET loai='xoa', ghi_chu='Tồn kho', ten_file='(tự xoá — đã có tồn mới hơn) ' || ten_file "
@@ -672,9 +675,12 @@ def nhap_mau_tu_sheet() -> dict:
     with _khoa, ket_noi() as c:
         xoa = {(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau_xoa")}
         giu = [o for o in out if (o[0], o[1]) not in xoa]
-        c.execute("DELETE FROM mau WHERE COALESCE(them_tay, 0) = 0")
-        c.executemany("INSERT OR REPLACE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay) "
-                      "VALUES (?,?,?,?,?,?,?,?,0)", giu)
+        # Sheet1 PPC = danh sách của Nguyễn Khánh; không đụng mẫu của người quản lý khác
+        c.execute("DELETE FROM mau WHERE COALESCE(them_tay, 0) = 0 AND COALESCE(nguoi, 'Nguyễn Khánh') = 'Nguyễn Khánh'")
+        khac = {(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau WHERE COALESCE(nguoi, 'Nguyễn Khánh') <> 'Nguyễn Khánh'")}
+        giu = [o for o in giu if (o[0], o[1]) not in khac]
+        c.executemany("INSERT OR REPLACE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay, nguoi) "
+                      "VALUES (?,?,?,?,?,?,?,?,0,'Nguyễn Khánh')", giu)
         tong = c.execute("SELECT COUNT(*) FROM mau").fetchone()[0]
     return {"so_mau": tong, "tu_sheet": len(giu), "bo_qua_da_xoa": len(out) - len(giu), "co_anh": sum(1 for o in giu if o[7])}
 
@@ -782,13 +788,13 @@ def trang_thai_anh() -> dict:
     return {**_tai_anh, "so_mau": tong, "co_file": sum(1 for a, s in ds if file_anh(a, s))}
 
 
-SUA_DUOC = {"ma", "sku", "niche"}
+SUA_DUOC = {"ma", "sku", "niche", "nguoi"}
 
 
 def sua_mau(d: dict) -> dict:
     acc, asin, truong = str(d.get("acc", "")), str(d.get("asin", "")), str(d.get("truong", ""))
     if acc not in ACCS or not asin.startswith("B0") or truong not in SUA_DUOC:
-        raise LoiNhap("chỉ sửa được Mã, SKU, Niche")
+        raise LoiNhap("chỉ sửa được Mã, SKU, Niche, Người quản lý")
     v = str(d.get("gia_tri") or "").strip()[:200]
     with _khoa, ket_noi() as c:
         n = c.execute(f"UPDATE mau SET {truong}=? WHERE acc=? AND asin=?", (v, acc, asin)).rowcount
@@ -816,9 +822,10 @@ def them_mau(d: dict) -> dict:
         raise LoiNhap("cần acc và ASIN dạng B0XXXXXXXX")
     with _khoa, ket_noi() as c:
         c.execute("DELETE FROM mau_xoa WHERE acc=? AND asin=?", (acc, asin))
-        c.execute("INSERT OR REPLACE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay) VALUES (?,?,?,?,?,?,?,?,1)",
+        nguoi = re.sub(r"\s+", " ", str(d.get("nguoi") or "")).strip()[:40] or "Nguyễn Khánh"
+        c.execute("INSERT OR REPLACE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay, nguoi) VALUES (?,?,?,?,?,?,?,?,1,?)",
                   (acc, asin, str(d.get("ma") or "").strip(), str(d.get("sku") or "").strip(), str(d.get("niche") or "").strip(),
-                   str(d.get("chay_ads") or "").strip(), "", str(d.get("anh") or "").strip()))
+                   str(d.get("chay_ads") or "").strip(), "", str(d.get("anh") or "").strip(), nguoi))
     return {"acc": acc, "asin": asin}
 
 
@@ -917,11 +924,15 @@ def cai_dat() -> dict:
 
 
 def luu_cai_dat(d: dict) -> dict:
+    """Mục tiêu rev theo người quản lý: gửi kèm "nguoi" → lưu khoá muc_tieu_rev@<người>. Nguyễn Khánh dùng khoá gốc."""
     cho_phep = {"muc_tieu_rev", "muc_tieu_tu", "muc_tieu_den", "nguong"}
+    nguoi = re.sub(r"\s+", " ", str(d.get("nguoi") or "")).strip()[:40]
+    hau_to = "" if not nguoi or nguoi in ("Nguyễn Khánh", "Tất cả") else "@" + nguoi
     with _khoa, ket_noi() as c:
         for k, v in d.items():
             if k in cho_phep:
-                c.execute("INSERT OR REPLACE INTO cai_dat VALUES (?, ?)", (k, json.dumps(v, ensure_ascii=False)))
+                kk = k + (hau_to if k.startswith("muc_tieu") else "")
+                c.execute("INSERT OR REPLACE INTO cai_dat VALUES (?, ?)", (kk, json.dumps(v, ensure_ascii=False)))
     return cai_dat()
 
 

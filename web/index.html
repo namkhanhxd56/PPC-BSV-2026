@@ -278,6 +278,9 @@ td.sua-duoc { cursor: text; }
     <button type="button" role="tab" data-tab="du-bao">Dự báo</button>
     <button type="button" role="tab" data-tab="du-lieu">Dữ liệu</button>
   </nav>
+  <label class="nb-field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Người QL
+    <select class="dash-select" id="f-nguoi" aria-label="Người quản lý"><option value="Tất cả">Tất cả</option></select>
+  </label>
   <label class="nb-field" style="flex-direction:row;display:flex;align-items:center;gap:6px">Acc
     <select class="dash-select" id="f-acc-chung" aria-label="Acc">
       <option value="630PM">630PM</option><option value="Shinavie">Shinavie</option><option value="Shinewis">Shinewis</option><option value="Tất cả">Tất cả account</option>
@@ -675,12 +678,25 @@ td.sua-duoc { cursor: text; }
       <label class="nb-field">ASIN <input name="asin" required pattern="[Bb]0[A-Za-z0-9]{8}" class="nb-search" placeholder="B0…"></label>
       <label class="nb-field">Mã nội bộ <input name="ma" class="nb-search" placeholder="BSV…"></label>
       <label class="nb-field">Niche <input name="niche" class="nb-search"></label>
+      <label class="nb-field">Người QL <input name="nguoi" class="nb-search" list="ds-nguoi-goi-y" placeholder="Nguyễn Khánh"></label>
       <label class="nb-field">Ảnh (tuỳ chọn) <input name="anh_file" type="file" accept="image/*"></label>
       <button type="submit" class="nb-btn">Thêm mẫu</button>
     </form>
   </section>
+  <section class="nb-section" id="nguoi-ql-sec">
+    <h2>Người quản lý</h2>
+    <p class="nb-sub">Mỗi mẫu thuộc một người quản lý. Danh sách của <b>Nguyễn Khánh</b> lấy từ Sheet1 sheet PPC. Người khác: dán link Google Sheet danh sách mã của họ (chia sẻ "Bất kỳ ai có đường liên kết"; cần cột <b>Acc</b>/Store và <b>ASIN</b>, nên có <b>Mã nội bộ</b>, SKU, Niche, cột Ảnh =IMAGE). Store mới tự được thêm vào danh sách acc. Nhập lại cùng người là thay các mẫu từ sheet của người đó; mẫu thêm tay và mẫu đã xoá giữ nguyên. Chọn người ở ô <b>Người QL</b> trên cùng để xem bảng, dự báo, mục tiêu của riêng người đó.</p>
+    <form id="form-nguoi-ql" class="nb-controls" data-cap="sale.upload" data-need="edit">
+      <label class="nb-field">Người quản lý <input name="nguoi" required class="nb-search" list="ds-nguoi-goi-y" placeholder="VD: Quang Anh"></label>
+      <label class="nb-field" style="flex:1;min-width:280px">Link Google Sheet <input name="link" required class="nb-search" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
+      <button type="submit" class="nb-btn">Nhập từ sheet</button>
+    </form>
+    <datalist id="ds-nguoi-goi-y"></datalist>
+    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Người</th><th>Số mẫu</th><th>Store</th><th>Nguồn</th></tr></thead><tbody data-draw="dl-nguoi"></tbody></table></div>
+  </section>
   <section class="nb-section">
-    <h2>Mục tiêu rev cá nhân</h2>
+    <h2>Mục tiêu rev cá nhân — <span id="mt-nguoi">Tất cả</span></h2>
+    <p class="nb-sub">Chọn người ở ô Người QL trên cùng rồi đặt mục tiêu của người đó. "Tất cả" = cộng mục tiêu từng người.</p>
     <form id="form-muc-tieu" class="nb-controls" data-cap="sale.edit" data-need="edit">
       <label class="nb-field">Rev mục tiêu ($) <input name="muc_tieu_rev" type="number" min="0" step="100" oninput="this.dataset.daSua=1"></label>
       <label class="nb-field">Tính từ <input name="muc_tieu_tu" type="date"></label>

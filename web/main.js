@@ -13,7 +13,7 @@ window.API = (() => {
       const d = await json(await fetch('/api/du-lieu'));
       dash.setSources({
         ngay: doiObj(d.cot.ngay, d.ngay), asin_ngay: doiObj(d.cot.asin_ngay, d.asin_ngay), ads_ngay: doiObj(d.cot.ads_ngay, d.ads_ngay),
-        san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_quan_ly: d.mau_quan_ly, cai_dat: d.cai_dat || {},
+        san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_tat_ca: (d.mau_quan_ly || []).map((m) => ({ ...m, nguoi: m.nguoi || 'Nguyễn Khánh' })), cai_dat: d.cai_dat || {},
         ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
@@ -104,13 +104,52 @@ function thongBao(t, loi) {
       sel.replaceChildren(...dau.map(([v, t]) => new Option(t, v)), ...d.data.map((a) => new Option(a, a)), ...cuoi.map(([v, t]) => new Option(t, v)));
       if ([...sel.options].some((o) => o.value === cu)) sel.value = cu;
     };
-    for (const s of document.querySelectorAll('#f-acc-chung, #f-acc')) dien(s, [], [['Tất cả', 'Tất cả account']]);
+    for (const s of document.querySelectorAll('#f-acc')) dien(s, [], [['Tất cả', 'Tất cả account']]);
     for (const s of document.querySelectorAll('#tai-acc')) dien(s, [['', 'Tự nhận']], []);
     for (const s of document.querySelectorAll('#form-them-mau select[name="acc"]')) dien(s, [], []);
-    for (const s of document.querySelectorAll('#f-acc-chung, #f-acc')) s.value = dash.params().acc ?? '630PM';
+    for (const s of document.querySelectorAll('#f-acc')) s.value = dash.params().acc ?? '630PM';
+  });
+  /* Ô Acc trên cùng: chỉ các acc có mẫu của người quản lý đang chọn */
+  let accNguoiCu = '';
+  dash.onData(() => {
+    const m = dash.data('mau_quan_ly'), sel = document.getElementById('f-acc-chung');
+    if (m.status !== 'ok' || !sel) return;
+    const accs = [...new Set(m.data.map((x) => x.acc))].sort();
+    const khoa = accs.join('|');
+    if (khoa !== accNguoiCu) {
+      accNguoiCu = khoa;
+      sel.replaceChildren(...accs.map((a) => new Option(a, a)), new Option('Tất cả account', 'Tất cả'));
+    }
+    const p = dash.params().acc ?? '630PM';
+    if (p !== 'Tất cả' && accs.length && !accs.includes(p)) { dash.setParams({ acc: accs.length === 1 ? accs[0] : 'Tất cả' }); return; }
+    if (document.activeElement !== sel) sel.value = p;
   });
   for (const el of document.querySelectorAll('#f-acc-chung')) el.addEventListener('change', () => dash.setParams({ acc: el.value, asin_xem: '' }));
-  dash.onData(() => { for (const el of document.querySelectorAll('#f-acc-chung, #f-acc')) if (document.activeElement !== el) el.value = dash.params().acc ?? '630PM'; });
+  dash.onData(() => { for (const el of document.querySelectorAll('#f-acc')) if (document.activeElement !== el) el.value = dash.params().acc ?? '630PM'; });
+})();
+
+/* ---------- Người quản lý (thanh trên cùng): lọc mẫu + mục tiêu rev theo người ---------- */
+dash.calc('ds_nguoi', {
+  title: 'Danh sách người quản lý', inputs: ['mau_tat_ca'],
+  fn: (m) => [...new Set(['Nguyễn Khánh', ...m.map((x) => x.nguoi)])].sort((a, b) => (a === 'Nguyễn Khánh' ? -1 : b === 'Nguyễn Khánh' ? 1 : a.localeCompare(b))),
+});
+dash.calc('mau_quan_ly', {
+  title: 'Mẫu của người quản lý đang chọn', inputs: ['mau_tat_ca'],
+  fn: (m) => { const n = dash.params().nguoi || 'Tất cả'; return n === 'Tất cả' ? m : m.filter((x) => x.nguoi === n); },
+});
+(() => {
+  const sel = document.getElementById('f-nguoi');
+  if (!sel) return;
+  let cu = '';
+  dash.onData(() => {
+    const d = dash.data('ds_nguoi');
+    if (d.status !== 'ok') return;
+    const k = d.data.join('|');
+    if (k !== cu) { cu = k; sel.replaceChildren(new Option('Tất cả', 'Tất cả'), ...d.data.map((n) => new Option(n, n))); }
+    if (document.activeElement !== sel) sel.value = dash.params().nguoi || 'Tất cả';
+    for (const el of document.querySelectorAll('#ds-nguoi-goi-y')) el.replaceChildren(...d.data.map((n) => new Option(n)));
+  });
+  sel.addEventListener('change', () => dash.setParams({ nguoi: sel.value, asin_xem: '' }));
 })();
 
 /* ---------- Khoảng ngày tab Đánh giá ---------- */
@@ -230,6 +269,39 @@ function thongBao(t, loi) {
     try { const r = await API.post('/api/acc/them', { ten: fa.elements.ten.value }); thongBao(`Đã có account ${r.acc}.`); fa.reset(); await API.napLai(); }
     catch (er) { thongBao('Không thêm được account: ' + er.message, true); }
   });
+  /* Nhập mã của người quản lý khác từ link Google Sheet */
+  const fn = document.getElementById('form-nguoi-ql');
+  if (fn) fn.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = fn.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Đang đọc sheet…';
+    try {
+      const r = await API.post('/api/mau/nhap-link', { nguoi: fn.elements.nguoi.value, link: fn.elements.link.value });
+      thongBao(`Đã nhập ${r.tu_sheet} mẫu của ${r.nguoi} (tổng ${r.so_mau}, ${r.co_anh} có ảnh)` + (r.acc_moi.length ? ` · thêm store: ${r.acc_moi.join(', ')}` : '') + (r.trung_nguoi_khac.length ? ` · bỏ qua ${r.trung_nguoi_khac.length} mẫu đang thuộc người khác` : '') + '.');
+      await API.napLai();
+      if (r.co_anh) API.post('/api/mau/tai-anh', {}).catch(() => {});
+    } catch (er) { thongBao('Không nhập được: ' + er.message, true); }
+    b.disabled = false; b.textContent = 'Nhập từ sheet';
+  });
+  dash.draw('dl-nguoi', (tb) => {
+    const m = dash.data('mau_tat_ca'), c = dash.data('cai_dat');
+    if (m.status !== 'ok') return;
+    tb.replaceChildren();
+    const links = (c.data || {}).sheet_nguoi || {};
+    const dem = {};
+    for (const x of m.data) { const o = (dem[x.nguoi] ??= { n: 0, acc: new Set() }); o.n++; o.acc.add(x.acc); }
+    for (const [ng, o] of Object.entries(dem)) {
+      const tr = document.createElement('tr');
+      for (const t of [ng, NB.fN(o.n), [...o.acc].sort().join(', ')]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+      const td = document.createElement('td');
+      if (links[ng]) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'nb-btn-sm'; b.textContent = 'Nhập lại từ sheet';
+        b.dataset.cap = 'sale.upload'; b.dataset.need = 'edit'; b.title = links[ng];
+        b.addEventListener('click', async () => { b.disabled = true; try { const r = await API.post('/api/mau/nhap-link', { nguoi: ng, link: links[ng] }); thongBao(`Đã nhập lại ${r.tu_sheet} mẫu của ${ng}.`); await API.napLai(); } catch (er) { thongBao('Không nhập được: ' + er.message, true); } b.disabled = false; });
+        td.append(b);
+      } else td.textContent = ng === 'Nguyễn Khánh' ? 'Sheet1 sheet PPC' : 'thêm tay';
+      tr.append(td); tb.append(tr);
+    }
+  });
   dash.draw('dl-ds-acc', (el) => { const d = dash.data('ds_acc'); el.textContent = d.status === 'ok' ? d.data.join(', ') : '—'; });
   const ft = document.getElementById('form-them-mau');
   if (ft) ft.addEventListener('submit', async (e) => {
@@ -248,16 +320,21 @@ function thongBao(t, loi) {
   if (fm) fm.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      await API.post('/api/cai-dat', { muc_tieu_rev: Number(fm.elements.muc_tieu_rev.value || 0), muc_tieu_tu: fm.elements.muc_tieu_tu.value, muc_tieu_den: fm.elements.muc_tieu_den.value });
-      thongBao('Đã lưu mục tiêu.'); await API.napLai();
+      const nguoi = dash.params().nguoi || 'Tất cả';
+      if (nguoi === 'Tất cả') { thongBao('Chọn một người quản lý ở thanh trên cùng trước khi đặt mục tiêu (mục tiêu "Tất cả" = cộng mục tiêu từng người).', true); return; }
+      await API.post('/api/cai-dat', { nguoi, muc_tieu_rev: Number(fm.elements.muc_tieu_rev.value || 0), muc_tieu_tu: fm.elements.muc_tieu_tu.value, muc_tieu_den: fm.elements.muc_tieu_den.value });
+      for (const el of fm.elements) delete el.dataset.daSua;
+      thongBao(`Đã lưu mục tiêu của ${nguoi}.`); await API.napLai();
     } catch (er) { thongBao('Không lưu được: ' + er.message, true); }
   });
   dash.onData(() => {
     const c = dash.data('cai_dat');
     if (c.status !== 'ok' || !fm) return;
-    for (const [k, mac] of [['muc_tieu_rev', ''], ['muc_tieu_tu', '2026-11-01'], ['muc_tieu_den', '2026-12-31']]) {
+    const mt = DG.mucTieu(c.data, dash.params().nguoi || 'Tất cả');
+    const ten = document.getElementById('mt-nguoi'); if (ten) ten.textContent = dash.params().nguoi || 'Tất cả';
+    for (const [k, v] of [['muc_tieu_rev', mt.rev ?? ''], ['muc_tieu_tu', mt.tu], ['muc_tieu_den', mt.den]]) {
       const el = fm.elements[k];
-      if (el && document.activeElement !== el && !el.dataset.daSua) el.value = c.data[k] ?? mac;
+      if (el && document.activeElement !== el && !el.dataset.daSua) el.value = v;
     }
   });
 

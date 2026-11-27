@@ -17,7 +17,7 @@
   };
 
   function thieu() {
-    const ng = dash.data('ngay'), ad = dash.data('ads_acc'), tk = dash.data('ton_kho'), mq = dash.data('mau_quan_ly');
+    const ng = dash.data('ngay'), ad = dash.data('ads_acc'), tk = dash.data('ton_kho'), mq = dash.data('mau_tat_ca');
     const ns = dash.data('nguon_sale'), fl = dash.data('ngay_file_lai'), nt = dash.data('pham_vi');
     if ([ng, ad, tk, mq, ns, fl, nt].some((x) => x.status !== 'ok')) return null;
     const den = NHAC.ngayPhaiCo();

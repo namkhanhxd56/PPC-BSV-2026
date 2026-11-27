@@ -6,7 +6,7 @@
 window.dash = (() => {
   const calcs = {}, draws = new Map(), onDatas = [];
   let sources = {}, cache = {}, status = 'loading';
-  const MAC_DINH = { acc: '630PM', do_do: 'sales', cua_so: 7, top_pct: 20, tang_nguong: 1, tacos_max: 30, margin_min: 0, units_min: 3, nhom: '', so_ngay_khop: 14, so_mau: 10, asin_xem: '' };
+  const MAC_DINH = { nguoi: 'Tất cả', acc: '630PM', do_do: 'sales', cua_so: 7, top_pct: 20, tang_nguong: 1, tacos_max: 30, margin_min: 0, units_min: 3, nhom: '', so_ngay_khop: 14, so_mau: 10, asin_xem: '' };
   let params = { ...MAC_DINH };
   try { Object.assign(params, JSON.parse(localStorage.getItem('sale-orn-params') || '{}')); } catch {}
   params.asin_xem = '';
