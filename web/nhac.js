@@ -63,17 +63,32 @@
       : (chinh ? `Cập nhật kết quả bán hàng ngày ${dmy(t.den)} (sale, ads, tồn kho)` : 'Còn thiếu kết quả bán hàng những ngày trước');
     box.append(tieu);
     if (loiDB) { const p = document.createElement('p'); p.textContent = `⚠ Đồng bộ sale/ads từ Postgres lỗi: ${loiDB}. Bấm "Đồng bộ ngay" ở tab Dữ liệu để thử lại.`; box.append(p); }
-    const ul = document.createElement('ul');
-    for (const d of ngays.reverse()) {
+    /* Hiện tối đa 2 ngày gần nhất; các ngày còn lại gói trong "Xem thêm" (mặc định đóng) */
+    const dongNgay = (d) => {
       const li = document.createElement('li');
       const phan = [];
       if (t.sb[d]) phan.push(`${t.tuDong ? 'Dashboard (lãi)' : 'Dashboard (sale)'}: ${t.sb[d].join(', ')}`);
       if (t.ads[d]) phan.push(`Advertising Performance: ${t.ads[d].join(', ')}`);
       if (t.ton[d]) phan.push(`Tồn kho: ${t.ton[d].join(', ')}`);
       li.textContent = `${dmy(d)} — thiếu ${phan.join(' · ')}`;
-      ul.append(li);
-    }
+      return li;
+    };
+    const ds = ngays.reverse();
+    const ul = document.createElement('ul');
+    for (const d of ds.slice(0, 2)) ul.append(dongNgay(d));
     box.append(ul);
+    if (ds.length > 2) {
+      const them = document.createElement('details');
+      them.className = 'nhac-them';
+      them.open = !!box.dataset.moThem;
+      them.addEventListener('toggle', () => { if (them.open) box.dataset.moThem = '1'; else delete box.dataset.moThem; });
+      const sm = document.createElement('summary');
+      sm.textContent = `Xem thêm ${ds.length - 2} ngày còn thiếu`;
+      const ul2 = document.createElement('ul');
+      for (const d of ds.slice(2)) ul2.append(dongNgay(d));
+      them.append(sm, ul2);
+      box.append(them);
+    }
     const nut = document.createElement('button');
     nut.type = 'button'; nut.className = 'nb-btn-sm'; nut.textContent = 'Mở tab Dữ liệu để tải';
     nut.addEventListener('click', () => { location.hash = '#du-lieu'; });
