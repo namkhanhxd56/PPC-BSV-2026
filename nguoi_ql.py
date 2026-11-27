@@ -183,6 +183,9 @@ def nhap(link: str, nguoi: str) -> dict:
         links[nguoi] = link
         c.execute("INSERT OR REPLACE INTO cai_dat VALUES ('sheet_nguoi', ?)", (json.dumps(links, ensure_ascii=False),))
         tong = c.execute("SELECT COUNT(*) FROM mau WHERE nguoi=?", (nguoi,)).fetchone()[0]
+    # Kéo luôn số theo ngày (store không có trên API thì lấy từ sheet) — chạy ngầm
+    import threading, dong_bo
+    threading.Thread(target=lambda: dong_bo.dong_bo("sau khi nhập sheet " + nguoi), daemon=True).start()
     return {"nguoi": nguoi, "so_mau": tong, "tu_sheet": len(giu), "acc_moi": them_acc, "trung_nguoi_khac": trung[:20],
             "co_anh": sum(1 for g in giu if g[7])}
 
@@ -224,3 +227,84 @@ def rank_tu_sheet(link: str) -> dict:
         if o:
             out[asin] = {"acc": (r[ci_acc].strip() if ci_acc is not None and ci_acc < len(r) else ""), "trang": o}
     return out
+
+
+# ---------------------------------------------------------------- số theo ngày từ sheet (store không có trên API)
+# Sheet Seaven: cột ngày "dd/mm" = SỐ CÁI bán mỗi ngày (thực tế). Không có sale $ và ads theo ngày, nên:
+#  - sale = số cái × giá bán thực của mẫu (SALE 7 ngày ÷ số cái 7 ngày; mẫu không bán trong 7 ngày → giá trung vị)
+#  - ads  = "LAST 7 DAY · SPEND" chia đều 7 ngày gần nhất có số; phần còn lại của "TOTAL SPEND · Spend(USD)"
+#           chia cho các ngày trước theo số cái của mẫu. Sale ads = (SALE − ORGANIC) 7 ngày, chia theo số cái.
+# Đây là số ƯỚC TÍNH — ngày nào có file Sellerboard Dashboard thì tool dùng số file.
+
+def so_lieu_sheet(link: str, nam: int = 2026) -> dict:
+    import statistics as st
+    sid, gid = _tach_link(link)
+    rows = list(csv.reader(io.StringIO(_tai(f"https://docs.google.com/spreadsheets/d/{sid}/export?format=csv&gid={gid}").decode("utf-8"))))
+    hd = next((i for i, r in enumerate(rows[:10]) if "asin" in [kho._norm(x) for x in r]), None)
+    if hd is None:
+        return {}
+    h = [kho._norm(x) for x in rows[hd]]
+    h_tren = [kho._norm(x) for x in (rows[hd - 1] if hd else [])] + [""] * len(h)
+    ci_asin = h.index("asin")
+    ci_acc = next((h.index(t) for t in _COT["acc"] if t in h), None)
+    ngay = {}
+    for i, x in enumerate(h):
+        m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", x)
+        if m:
+            ngay[i] = f"{nam}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
+    # cột 7 ngày / tổng mùa: tìm theo tiêu đề nhóm (hàng trên) + tiêu đề cột
+    def cot(nhom: str, ten: str):
+        cur = ""
+        for i, x in enumerate(h):
+            if h_tren[i]:
+                cur = h_tren[i]
+            if nhom in cur and x == ten:
+                return i
+        return None
+    c7_sp, c7_sa, c7_org = cot("last 7 day", "spend"), cot("last 7 day", "sale"), cot("last 7 day", "organic")
+    c_tong_sp = cot("total spend", "spend(usd)")
+    so = lambda v: float(re.sub(r"[^\d.\-]", "", str(v)) or 0) if re.search(r"\d", str(v or "")) else 0.0
+    du = []
+    for r in rows[hd + 1:]:
+        asin = r[ci_asin].strip().upper() if ci_asin < len(r) else ""
+        if not re.fullmatch(r"B0[A-Z0-9]{8}", asin):
+            continue
+        acc = r[ci_acc].strip() if ci_acc is not None and ci_acc < len(r) else ""
+        u = {d: so(r[i]) for i, d in ngay.items() if i < len(r) and str(r[i]).strip() != ""}
+        g = lambda c: so(r[c]) if c is not None and c < len(r) else 0.0
+        du.append({"acc": acc, "asin": asin, "u": u, "sp7": g(c7_sp), "sa7": g(c7_sa), "org7": g(c7_org), "sp_tong": g(c_tong_sp)})
+    if not du:
+        return {}
+    co_so = sorted({d for x in du for d, v in x["u"].items() if v > 0})
+    if not co_so:
+        return {}
+    cuoi = co_so[-1]
+    import datetime as dt
+    w7 = [(dt.date.fromisoformat(cuoi) - dt.timedelta(days=k)).isoformat() for k in range(6, -1, -1)]
+    gia_ds = [x["sa7"] / sum(x["u"].get(d, 0) for d in w7) for x in du if sum(x["u"].get(d, 0) for d in w7) > 0 and x["sa7"] > 0]
+    gia_tv = st.median(gia_ds) if gia_ds else 9.95
+    acc_pb = max({x["acc"] for x in du if x["acc"]}, key=lambda a: sum(1 for x in du if x["acc"] == a), default="")
+    out = {}
+    for x in du:
+        acc = x["acc"] or acc_pb
+        u7 = sum(x["u"].get(d, 0) for d in w7)
+        gia = x["sa7"] / u7 if u7 > 0 and x["sa7"] > 0 else gia_tv
+        ppc7 = max(0.0, x["sa7"] - x["org7"])
+        truoc = {d: v for d, v in x["u"].items() if d < w7[0] and v > 0}
+        sp_truoc = max(0.0, x["sp_tong"] - x["sp7"])
+        u_truoc = sum(truoc.values())
+        for d in sorted(set(x["u"]) | set(w7)):
+            if d > cuoi:
+                continue
+            u = x["u"].get(d, 0.0)
+            if d in w7:
+                ads = x["sp7"] / 7
+                sppc = ppc7 * (u / u7) if u7 else 0.0
+            else:
+                ads = sp_truoc * (u / u_truoc) if u_truoc else 0.0
+                sppc = 0.0
+            if u or ads:
+                out.setdefault(acc, []).append({"ngay": d, "asin": x["asin"], "units": int(u), "sales": round(u * gia, 2),
+                                                "ads": round(ads, 2), "sales_ppc": round(sppc, 2),
+                                                "units_ppc": int(round(u * (sppc / (u * gia)) if u and gia else 0))})
+    return {"den": cuoi, "accs": out}

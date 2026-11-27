@@ -101,6 +101,24 @@ def dong_bo(ly_do: str = "tay") -> dict:
                                                    if "cancel" not in (r["trang_thai"] or "").lower())
             except Exception as e:
                 loi[acc + " (đơn)"] = str(e)[:200]
+        # Store không có trên Postgres (vd SEAVEN): lấy số theo ngày từ Google Sheet của người quản lý (ước tính)
+        thieu = {a for a, e in loi.items() if e == "không có trên Postgres"}
+        if thieu:
+            try:
+                import json as _j, nguoi_ql
+                with kho.ket_noi() as c:
+                    r_ = c.execute("SELECT v FROM cai_dat WHERE k='sheet_nguoi'").fetchone()
+                for nguoi, link in (_j.loads(r_[0]) if r_ else {}).items():
+                    sl = nguoi_ql.so_lieu_sheet(link)
+                    for acc_s, ds in (sl.get("accs") or {}).items():
+                        acc = next((a for a in thieu if a.lower() == acc_s.lower()), None)
+                        if not acc:
+                            continue
+                        ghi_sheet(acc, ds, sl["den"])
+                        ket_qua[acc] = {"nguon": f"sheet {nguoi}", "dong_sale": len(ds), "den": sl["den"]}
+                        loi.pop(acc, None)
+            except Exception as e:
+                loi["sheet"] = str(e)[:200]
         tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "tu": TU_NGAY, "den": den, "ket_qua": ket_qua, "loi": loi,
               "giay": round(time.time() - bat_dau, 1), "ok": bool(ket_qua)}
         _ghi_trang_thai(tt)
@@ -111,6 +129,25 @@ def dong_bo(ly_do: str = "tay") -> dict:
         return tt
     finally:
         _khoa.release()
+
+
+def ghi_sheet(acc: str, ds: list, den: str) -> None:
+    """Ghi số theo ngày đọc từ sheet vào cùng các bảng pg_* (tool gộp như số API: ngày có file Sellerboard thì dùng file)."""
+    tong = {}
+    with kho._khoa, kho.ket_noi() as c:
+        for b in ("pg_sale", "pg_ads", "pg_acc", "pg_don"):
+            c.execute(f"DELETE FROM {b} WHERE acc=?", (acc,))
+        c.executemany("INSERT OR REPLACE INTO pg_sale VALUES (?,?,?,?,?,?)",
+                      [(acc, r["ngay"], r["asin"], r["sales"], r["units"], r["units"]) for r in ds if r["units"]])
+        c.executemany("INSERT OR REPLACE INTO pg_ads VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      [(acc, r["ngay"], r["asin"], "SPONSORED_PRODUCTS", 0, 0, r["ads"], r["sales_ppc"], r["units_ppc"], r["units_ppc"])
+                       for r in ds if r["ads"] or r["sales_ppc"]])
+        for r in ds:
+            t = tong.setdefault(r["ngay"], [0.0, 0, 0.0, 0.0, 0])
+            t[0] += r["sales"]; t[1] += r["units"]; t[2] += r["sales_ppc"]; t[3] += r["ads"]; t[4] += r["units_ppc"]
+        c.executemany("INSERT OR REPLACE INTO pg_acc VALUES (?,?,?,?,?,?,?,?)",
+                      [(acc, d, t[0], t[1], t[2], t[3], 0, t[4]) for d, t in tong.items()])
+        c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, TU_NGAY, den))
 
 
 def _can_chay(bay: dt.datetime) -> bool:

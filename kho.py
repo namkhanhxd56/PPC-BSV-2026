@@ -1194,7 +1194,14 @@ def du_lieu() -> dict:
             if r.get("tu_pg") and (r["acc"], r["ngay"]) not in co_ads and r["acc"] in tacos_acc:
                 ads_dung = (r["sales"] or 0) * tacos_acc[r["acc"]]
                 lai_cogs_ads_uoc += 1
-            r["lai_uoc"] = None if (ph is None and u) else round((r["sales"] or 0) + u * (ph or 0) - ads_dung - u * (g or 0), 2)
+            if ph is None:
+                # Acc chưa có file Sellerboard để học phí (vd SEAVEN chỉ có số từ sheet): dùng bộ chi phí tab P&L sheet Seaven —
+                # referral 15% + VAT 1,5% + refund 2% + TNCN 0,5% của sale; FBA $2,77 + lưu kho $0,03 + CP khác $0,30 mỗi cái.
+                phi_tien = -((r["sales"] or 0) * 0.19 + u * 3.10)
+                g = g if g is not None else 1.20
+            else:
+                phi_tien = u * ph
+            r["lai_uoc"] = round((r["sales"] or 0) + phi_tien - ads_dung - u * (g or 0), 2)
         if tra:
             for r in dong_sb:
                 if r["ngay"][:4] != nam_nay or r.get("tu_pg") or (r["acc"], r["asin"]) not in ql or not (r.get("units") or r.get("cogs")):
