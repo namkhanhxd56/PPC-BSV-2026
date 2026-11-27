@@ -23,7 +23,9 @@
     const den = NHAC.ngayPhaiCo();
     const accs = [...new Set(mq.data.map((m) => m.acc))];
     const pv = ns.data.pham_vi || {};
-    const tonPG = (nt.data.nguon_ton || {}).loai === 'postgres';
+    const ntn = nt.data.nguon_ton || {};
+    /* Acc có tồn kho trên Postgres thì khỏi đòi file tồn; acc không có (vd SEAVEN) vẫn đòi file Stock history */
+    const tonPG = (a) => ntn.loai === 'postgres' && (ntn.acc_pg || Object.keys(ntn.cap_nhat || {})).some((x) => x.toLowerCase() === a.toLowerCase());
     /* Acc đã đồng bộ Postgres: sale/ads tự động → chỉ đòi file Dashboard để có LÃI. Acc chưa đồng bộ: đòi như cũ. */
     const coFile = new Set(fl.data.map(([a, d]) => a + '|' + d));
     const coAds = new Set(ad.data.map((r) => r.acc + '|' + r.ngay));
@@ -37,9 +39,10 @@
       for (const d of ngays) {
         if (d < '2026-11-01') continue;
         if (!coFile.has(a + '|' + d)) (out.sb[d] ??= []).push(a);
-        if (auto) continue;
-        if (!coAds.has(a + '|' + d) && (d === den || (dauAds[a] && d >= dauAds[a]))) (out.ads[d] ??= []).push(a);
-        if (!tonPG && d === den && (!tonMoi[a] || tonMoi[a] < den)) (out.ton[d] ??= []).push(a);
+        if (auto) { if (!tonPG(a) && d === den && (!tonMoi[a] || tonMoi[a] < den)) (out.ton[d] ??= []).push(a); continue; }
+        /* Advertising Performance chỉ là số tổng acc (người dùng chốt 26/11: không quan trọng) → chỉ đòi acc đã từng tải */
+        if (dauAds[a] && !coAds.has(a + '|' + d) && d >= dauAds[a]) (out.ads[d] ??= []).push(a);
+        if (!tonPG(a) && d === den && (!tonMoi[a] || tonMoi[a] < den)) (out.ton[d] ??= []).push(a);
       }
     }
     return out;

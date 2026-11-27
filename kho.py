@@ -74,7 +74,8 @@ def nguon_ton(ql=None) -> tuple:
             dong.append([a, hom_nay, asin, av, res, inb])
     ds_thap = {x.lower() for x in ds}
     cap = {_ten_acc_chuan(a, ds): t for a, t in (pg.get("cap_nhat") or {}).items() if a.lower() in ds_thap}
-    return dong, {"loai": "postgres", "cap_nhat": cap, "loi_pg": pg.get("loi") or "", "so_asin": len(pg["ton"])}
+    acc_pg = sorted({_ten_acc_chuan(a, ds) for (a, _s) in pg["ton"]})  # acc có tồn kho trên Postgres
+    return dong, {"loai": "postgres", "cap_nhat": cap, "loi_pg": pg.get("loi") or "", "so_asin": len(pg["ton"]), "acc_pg": acc_pg}
 
 
 class _DsAcc:
@@ -1232,7 +1233,9 @@ def du_lieu() -> dict:
                for r in c.execute("SELECT * FROM ton_kho ORDER BY ngay") if (r["acc"], r["asin"]) in ql]
         ton_pg, nguon = nguon_ton(ql)
         if ton_pg is not None:
-            ton = ton_pg
+            # Acc có trên Postgres → tồn kho tự động; acc không có (vd SEAVEN) → giữ tồn kho từ file Stock history
+            co_pg = {a.lower() for a in nguon.get("acc_pg", [])}
+            ton = ton_pg + [t for t in ton if t[0].lower() not in co_pg]
         du_pg = lambda a, d: (a, d) in co_sale and (a, d) in co_ads
         ads_acc = [dict(r) for r in c.execute("SELECT * FROM ads_acc ORDER BY ngay")]
         co_file_acc = {(r["acc"], r["ngay"]) for r in ads_acc}

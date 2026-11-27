@@ -218,7 +218,10 @@ dash.calc('mau_quan_ly', {
     for (const f of list) {
       const li = document.createElement('li'); li.textContent = f.name + ' — đang đọc…'; dsEl.prepend(li);
       try {
-        const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(acc), 'X-Ngay': encodeURIComponent(ngay) };
+        /* Trang dự án 1 store (vd /seaven): file Summary_… của Sellerboard là của store đó, không phải 630PM */
+        const accDuAn = [...new Set((dash.data('mau_quan_ly').data || []).map((m) => m.acc))];
+        const accGui = acc || (dash.duAn && accDuAn.length === 1 && /^summary_/i.test(f.name) ? accDuAn[0] : '');
+        const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(accGui), 'X-Ngay': encodeURIComponent(ngay) };
         if (o.nam) h['X-Nam'] = String(o.nam);
         const r = await API.post('/api/tai-len', f, h);
         const kn = r.tu === r.den ? r.tu : r.tu + ' → ' + r.den;
