@@ -211,3 +211,30 @@ def don_hang(acc_id: str, tu: str, den: str, asins: list[str]) -> list[dict]:
           AND upper(o.asin) = ANY(%s)
         GROUP BY 1, 2, 3
     """, (acc_id, tu, den, asins))
+
+
+def tong_ornament(tu: str, den: str) -> list[dict]:
+    """Tổng ornament TOÀN BỘ store (mọi account US trên database BOHcom) theo ngày × store:
+    sale + số cái (SkuDailySales, Sku.productTitle chứa 'ornament') và ads spend (SpAdvertisedProductDailyMetric của các ASIN đó)."""
+    sale = db_pg.truy_van("""
+        SELECT d.date::date AS ngay, a.label AS store, COALESCE(sum(d."totalSales"), 0) AS sales, COALESCE(sum(d.units), 0) AS units
+        FROM "SkuDailySales" d JOIN "Sku" k ON k.id = d."skuId" JOIN "AmazonAccount" a ON a.id = d."amazonAccountId"
+        WHERE d.date >= %s AND d.date < (%s::date + 1) AND upper(COALESCE(a."countryCode", '')) = 'US'
+          AND k."productTitle" ILIKE '%%ornament%%'
+        GROUP BY 1, 2
+    """, (tu, den))
+    ads = db_pg.truy_van("""
+        SELECT m.date::date AS ngay, a.label AS store, COALESCE(sum(m.cost), 0) AS ads, COALESCE(sum(m.sales7d), 0) AS ads_sales
+        FROM "SpAdvertisedProductDailyMetric" m JOIN "AmazonAccount" a ON a.id = m."amazonAccountId"
+        WHERE m.date >= %s AND m.date < (%s::date + 1) AND upper(COALESCE(a."countryCode", '')) = 'US'
+          AND upper(m.asin) IN (SELECT upper(k.asin) FROM "Sku" k WHERE k."productTitle" ILIKE '%%ornament%%' AND k.asin IS NOT NULL)
+        GROUP BY 1, 2
+    """, (tu, den))
+    out = {}
+    for r in sale:
+        o = out.setdefault((str(r["ngay"])[:10], _ten_ngan(r["store"])), {"sales": 0.0, "units": 0, "ads": 0.0, "ads_sales": 0.0})
+        o["sales"] += float(r["sales"]); o["units"] += int(r["units"])
+    for r in ads:
+        o = out.setdefault((str(r["ngay"])[:10], _ten_ngan(r["store"])), {"sales": 0.0, "units": 0, "ads": 0.0, "ads_sales": 0.0})
+        o["ads"] += float(r["ads"]); o["ads_sales"] += float(r["ads_sales"])
+    return [{"ngay": d, "store": s, **v} for (d, s), v in out.items()]

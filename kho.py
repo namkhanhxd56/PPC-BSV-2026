@@ -172,6 +172,8 @@ def khoi_tao() -> None:
           acc TEXT, ngay TEXT, sales REAL, units INTEGER, ppc_sales REAL, ad_spent REAL, clicks INTEGER, ads_orders INTEGER,
           PRIMARY KEY (acc, ngay));
         CREATE TABLE IF NOT EXISTS pg_pham_vi (acc TEXT PRIMARY KEY, tu TEXT, den TEXT);
+        CREATE TABLE IF NOT EXISTS pg_tong (
+          ngay TEXT, store TEXT, sales REAL, units INTEGER, ads REAL, ads_sales REAL, PRIMARY KEY (ngay, store));
         CREATE TABLE IF NOT EXISTS rank_sheet (
           ngay TEXT, asin TEXT, acc TEXT, trang INTEGER, so_kw INTEGER, pos INTEGER, keyword TEXT, sv REAL,
           PRIMARY KEY (ngay, asin, trang));
@@ -1228,7 +1230,17 @@ def du_lieu() -> dict:
             t = tong.setdefault((r["acc"], nam, r["ngay"], khop), [0.0] * 10)
             for i, f in enumerate(["sales", "sales_org", "sales_ppc", "units", "ads", "ads_sp", "ads_sd", "ads_sb", "loi_nhuan", "sessions"]):
                 t[i] += r[f] or 0
-        ngay = [[a, n, d, k, *[round(x, 2) for x in v]] for (a, n, d, k), v in sorted(tong.items(), key=lambda x: (x[0][2], x[0][0]))]
+        # Số 2025 (file Sellerboard Summary) là TỔNG ornament MỌI store — trước đây gắn nhãn 630PM. Gắn lại "Toàn bộ store".
+        # 2026 của "Toàn bộ store" = tổng ornament mọi account US trên database BOHcom (bảng pg_tong, đồng bộ 16:30).
+        TB = "Toàn bộ store"
+        ngay = [[TB if n == NAM_NAY - 1 else a, n, d, k, *[round(x, 2) for x in v]] for (a, n, d, k), v in sorted(tong.items(), key=lambda x: (x[0][2], x[0][0]))]
+        tong_store = {}
+        for r in c.execute("SELECT ngay, SUM(sales) s, SUM(units) u, SUM(ads) a, SUM(ads_sales) ap FROM pg_tong GROUP BY ngay ORDER BY ngay"):
+            d_ = dt.date.fromisoformat(r["ngay"])
+            ngay.append([TB, NAM_NAY, r["ngay"], r["ngay"], round(r["s"], 2), round(r["s"] - r["ap"], 2), round(r["ap"], 2), r["u"],
+                         round(r["a"], 2), round(r["a"], 2), 0, 0, 0, 0])
+        for r in c.execute("SELECT store, MIN(ngay) tu, MAX(ngay) den, SUM(sales) s, SUM(units) u, SUM(ads) a FROM pg_tong GROUP BY store ORDER BY s DESC"):
+            tong_store[r["store"]] = {"tu": r["tu"], "den": r["den"], "sales": round(r["s"], 2), "units": r["u"], "ads": round(r["a"], 2)}
         ads = [[r["acc"], r["ngay"], r["asin"], r["impressions"], r["clicks"], r["spend"], r["sales"], r["orders"], r["units"]]
                for r in c.execute("SELECT * FROM ads ORDER BY ngay") if (r["acc"], r["asin"]) in ql and not phu_pg(r["acc"], r["ngay"])]
         ads += [[r["acc"], r["ngay"], r["asin"], r["i"], r["c"], round(r["sp"], 2), round(r["sa"], 2), r["o"], r["u"]]
@@ -1285,6 +1297,7 @@ def du_lieu() -> dict:
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
+        "tong_store": tong_store,
         "lai_cogs": {**lai_cogs, "phi_cai_acc": {a_: round(v, 2) for a_, v in phi_acc.items()},
                      "tacos_acc": {a_: round(v, 4) for a_, v in tacos_acc.items()}, "dong_ads_uoc": lai_cogs_ads_uoc},
     }

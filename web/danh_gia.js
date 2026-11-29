@@ -17,8 +17,9 @@ const DG = (() => {
      Cột ngày (cot_den): mỗi ngày giờ LA tự thêm 1 cột tới hôm nay, kéo dài tới 31/12/2026 — kể cả ngày chưa có số. */
   function khoang(mo_hinh) {
     const p = dash.params();
-    const acc = p.acc ?? '630PM';
-    const M = mo_hinh.filter((r) => acc === 'Tất cả' || r.acc === acc);
+    /* "Toàn bộ store" chỉ dùng ở tab Dự báo — tab Đánh giá coi như "Tất cả" (các mẫu quản lý) */
+    const acc = p.acc === 'Toàn bộ store' ? 'Tất cả' : (p.acc ?? '630PM');
+    const M = mo_hinh.filter((r) => r.acc !== 'Toàn bộ store' && (acc === 'Tất cả' || r.acc === acc));
     const homNay = homNayLA(), homQua = day(homNay, -1);
     let cuoi = M.map((r) => r.ngay_cuoi).sort().at(-1) ?? '2026-11-01';
     if (cuoi > homQua) cuoi = homQua;

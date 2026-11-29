@@ -13,11 +13,12 @@ dash.calc('mo_hinh', {
     const out = [];
     for (const a of Object.keys(by).filter((a) => by[a]['2026']).sort()) {
       const A = by[a]['2026'];
-      const ref = by[a]['2025'] ? a : '630PM';
+      /* Năm trước = TỔNG ornament toàn bộ store 2025 (file Sellerboard Summary), trừ acc có số 2025 của riêng nó */
+      const ref = by[a]['2025'] ? a : (by['Toàn bộ store']?.['2025'] ? 'Toàn bộ store' : '630PM');
       const B = (by[ref] && by[ref]['2025']) || {};
       const L = Object.keys(A).sort().at(-1);
       const H = Object.keys(B).sort().at(-1) ?? L;
-      const row = { acc: a, tham_chieu: ref + ' 2025', co_nam_truoc: !!by[a]['2025'], ngay_cuoi: L, ngay_het: H, cua_so: W };
+      const row = { acc: a, ref, tham_chieu: ref + ' 2025', co_nam_truoc: !!by[a]['2025'], ngay_cuoi: L, ngay_het: H, cua_so: W };
       for (const m of ['sales', 'units']) {
         const ratio = (end) => {
           let x = 0, y = 0;
@@ -50,7 +51,7 @@ dash.calc('du_bao', {
     const p = dash.params();
     const m = p.do_do === 'units' ? 'units' : 'sales';
     const acc = p.acc ?? '630PM';
-    const M = mo_hinh.filter((r) => acc === 'Tất cả' || r.acc === acc);
+    const M = mo_hinh.filter((r) => (acc === 'Tất cả' ? r.acc !== 'Toàn bộ store' : r.acc === acc));
     if (!M.length) return [];
     const day = (s, k) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
     const by = {};
@@ -62,7 +63,7 @@ dash.calc('du_bao', {
       let thuc = 0, coNt = 0, cs = 0, th = 0, ca = 0, nt = null, conThuc = true, thieu = [];
       for (const r of M) {
         const A = by[r.acc]['2026'];
-        const B = by[r.tham_chieu.split(' ')[0]]?.['2025'] ?? {};
+        const B = by[(r.ref ?? r.tham_chieu.split(' ')[0])]?.['2025'] ?? {};
         if (d <= r.ngay_cuoi) {
           if (A[d]) { const v = Number(A[d][m]); thuc += v; cs += v; th += v; ca += v; if (r.co_nam_truoc) coNt += v; }
           else thieu.push(r.acc);
@@ -89,7 +90,7 @@ dash.calc('chuoi_ngay', {
   inputs: ['ngay'],
   fn: (ngay) => {
     const acc = dash.params().acc ?? '630PM';
-    const sel = (a) => acc === 'Tất cả' || a === acc;
+    const sel = (a) => (acc === 'Tất cả' ? a !== 'Toàn bộ store' : a === acc);
     const co25 = new Set(ngay.filter((r) => r.nam === '2025').map((r) => r.acc));
     const g = new Map();
     for (const r of ngay) {
@@ -129,7 +130,7 @@ dash.calc('tong_ket', {
     const cung_ky = coNt ? sum(T, 'nam_truoc') : null;
     const ads = sum(chuoi_ngay.filter((r) => r.ads != null), 'ads');
     const sales = sum(chuoi_ngay.filter((r) => r.sales != null), 'sales');
-    const M = mo_hinh.filter((r) => acc === 'Tất cả' || r.acc === acc);
+    const M = mo_hinh.filter((r) => (acc === 'Tất cả' ? r.acc !== 'Toàn bộ store' : r.acc === acc));
     const con_lai = sum(F, 'co_so');
     return [{
       acc, do_do: m, den: T.at(-1)?.ngay ?? null, het: du_bao.at(-1).ngay,
@@ -214,7 +215,7 @@ dash.calc('xem_khop', {
     const p = dash.params();
     const Wk = Math.min(30, Math.max(5, Number(p.so_ngay_khop ?? 14)));
     const acc = p.acc ?? '630PM';
-    const k = khop.find((r) => r.acc + '|' + r.asin === (p.asin_xem ?? '')) ?? [...khop].filter((r) => acc === 'Tất cả' || r.acc === acc).sort((a, b) => b.don_khop - a.don_khop)[0];
+    const k = khop.find((r) => r.acc + '|' + r.asin === (p.asin_xem ?? '')) ?? [...khop].filter((r) => acc === 'Tất cả' || acc === 'Toàn bộ store' || r.acc === acc).sort((a, b) => b.don_khop - a.don_khop)[0];
     if (!k) return [];
     const mh = mo_hinh.find((r) => r.acc === k.acc);
     const ids = k.mau_khop.split(' ');
@@ -256,7 +257,7 @@ dash.calc('theo_doi', {
     const M = Object.fromEntries(mo_hinh.map((r) => [r.acc, r]));
     const KH = new Map(khop.map((r) => [r.acc + '|' + r.asin, r]));
     const BC = new Map(bcg.map((r) => [r.acc + '|' + r.asin, r]));
-    const list = mau_quan_ly.filter((r) => acc === 'Tất cả' || r.acc === acc);
+    const list = mau_quan_ly.filter((r) => acc === 'Tất cả' || acc === 'Toàn bộ store' || r.acc === acc);
     const keys = new Set(list.map((r) => r.acc + '|' + r.asin));
     const agg = new Map();
     for (const r of asin_ngay) {
@@ -312,7 +313,7 @@ dash.calc('theo_doi_ngay', {
   fn: (mau_quan_ly, asin_ngay, khop, mo_hinh) => {
     const acc = dash.params().acc ?? '630PM';
     const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-    const accs = [...new Set(mau_quan_ly.filter((r) => acc === 'Tất cả' || r.acc === acc).map((r) => r.acc))];
+    const accs = [...new Set(mau_quan_ly.filter((r) => acc === 'Tất cả' || acc === 'Toàn bộ store' || r.acc === acc).map((r) => r.acc))];
     const M = Object.fromEntries(mo_hinh.filter((r) => accs.includes(r.acc)).map((r) => [r.acc, r]));
     if (!Object.keys(M).length) return [];
     const keys = new Set(mau_quan_ly.filter((r) => M[r.acc]).map((r) => r.acc + '|' + r.asin));
@@ -358,7 +359,7 @@ dash.calc('bcg', {
     const tacosMax = Number(p.tacos_max ?? 30) / 100, marginMin = Number(p.margin_min ?? 0) / 100, umin = Number(p.units_min ?? 3);
     const day = (s, k) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
     const M = {};
-    for (const r of mo_hinh) if (acc === 'Tất cả' || r.acc === acc) M[r.acc] = r;
+    for (const r of mo_hinh) if (acc === 'Tất cả' ? r.acc !== 'Toàn bộ store' : r.acc === acc) M[r.acc] = r;
     const ten = new Map(san_pham.map((r) => [r.acc + '|' + r.asin, r]));
     const KH = new Map(khop.map((r) => [r.acc + '|' + r.asin, r]));
     const g = new Map(), tong = {};

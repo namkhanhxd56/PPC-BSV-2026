@@ -101,6 +101,16 @@ def dong_bo(ly_do: str = "tay") -> dict:
                                                    if "cancel" not in (r["trang_thai"] or "").lower())
             except Exception as e:
                 loi[acc + " (đơn)"] = str(e)[:200]
+        # Tổng ornament TOÀN BỘ store (mọi account US) cho mục "Toàn bộ store" ở tab Dự báo
+        try:
+            tong = nguon_pg.tong_ornament(TU_NGAY, den)
+            with kho._khoa, kho.ket_noi() as c:
+                c.execute("DELETE FROM pg_tong WHERE ngay BETWEEN ? AND ?", (TU_NGAY, den))
+                c.executemany("INSERT OR REPLACE INTO pg_tong VALUES (?,?,?,?,?,?)",
+                              [(r["ngay"], r["store"], r["sales"], r["units"], r["ads"], r["ads_sales"]) for r in tong])
+            ket_qua["Toàn bộ store"] = {"dong": len(tong), "store": len({r["store"] for r in tong})}
+        except Exception as e:
+            loi["Toàn bộ store"] = str(e)[:200]
         # Store không có trên Postgres (vd SEAVEN): lấy số theo ngày từ Google Sheet của người quản lý (ước tính)
         thieu = {a for a, e in loi.items() if e == "không có trên Postgres"}
         if thieu:

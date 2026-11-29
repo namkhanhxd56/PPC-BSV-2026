@@ -397,13 +397,18 @@ td.sua-duoc { cursor: text; }
 <div class="nb" lang="vi" id="khung-du-bao">
   <header id="tieu-de">
     <h1>Mùa Noel 2026 vs 2025</h1>
-    <p class="nb-sub">Năm 2026 chỉ tính các mẫu trong danh sách quản lý (thêm/xoá ở tab Đánh giá và tab Dữ liệu). Năm 2025 là tập mẫu ornament dùng để so nhịp mùa và khớp đường. Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
+    <p class="nb-sub">Năm 2026 theo từng acc chỉ tính các mẫu trong danh sách quản lý; chọn Acc = "Toàn bộ store" để xem tổng ornament mọi store (database BOHcom). Năm 2025 = tổng ornament toàn bộ store (file Sellerboard Summary), dùng để so nhịp mùa và khớp đường. Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
     <p class="nb-lead" data-read lang="vi">
       <b data-draw="tk-acc">—</b> đã bán <b data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</b> <span data-draw="tk-do">—</span> từ 01/11 đến <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span><span data-draw="tk-chon"></span><span class="cau-co">, <b data-draw="tk-tang" data-source="tong_ket" data-field="tang" data-row="0">—</b> so với tổng tập mẫu ornament 2025 cùng kỳ (hai tập mẫu khác nhau: năm nay chỉ tính mẫu bạn quản lý, nên con số này chỉ để xem nhịp mùa)</span><span class="cau-khong">; acc này chưa có số 2025 nên dự báo mượn hình dạng mùa của 630PM 2025</span>.
       Dự báo cơ sở còn bán thêm <b data-draw="tk-con-lai" data-source="tong_ket" data-field="con_lai" data-row="0">—</b> đến <span data-draw="tk-het" data-source="tong_ket" data-field="het" data-row="0">—</span>, trong khoảng <span data-draw="tk-thap" data-source="tong_ket" data-field="con_lai_thap" data-row="0">—</span> – <span data-draw="tk-cao" data-source="tong_ket" data-field="con_lai_cao" data-row="0">—</span>.
     </p>
   </header>
 
+  <details class="nb-section" id="tong-store-sec">
+    <summary><b>Toàn bộ store — tổng ornament 2026 theo từng store</b> <span class="nb-sub">(chọn Acc = "Toàn bộ store" để xem dự báo cả hệ thống so với 2025 cùng thứ)</span></summary>
+    <p class="nb-sub">Năm nay: tổng ornament mọi account US trên database BOHcom (sản phẩm có tên chứa "ornament"), tự đồng bộ 16:30. Năm trước: file Sellerboard Summary 2025 (tổng ornament mọi store).</p>
+    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Store</th><th>Từ</th><th>Đến</th><th>Sale</th><th>Orders</th><th>Ads spend</th><th>TACoS</th></tr></thead><tbody data-draw="tong-store"></tbody></table></div>
+  </details>
   <div class="nb-controls" id="bo-loc">
     <label class="nb-field">Acc
       <select class="dash-select" id="f-acc" aria-label="Acc">
@@ -432,7 +437,7 @@ td.sua-duoc { cursor: text; }
     <div class="nb-card">
       <span class="nb-card-label">Đã bán mùa này (01/11 → <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span>)</span>
       <span class="nb-big" data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</span>
-      <span class="nb-card-note">Tập mẫu ornament 2025 cùng kỳ: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
+      <span class="nb-card-note">Toàn bộ store 2025 cùng kỳ: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
     </div>
     <div class="nb-card">
       <span class="nb-card-label">Ads spend mùa này</span>
@@ -458,7 +463,7 @@ td.sua-duoc { cursor: text; }
       <li><span class="nb-sw" data-c="0"></span>2026 thực tế</li>
       <li><span class="nb-sw dash" data-c="0t"></span>2026 dự báo cơ sở</li>
       <li><span class="nb-sw band" data-c="0"></span>Khoảng thấp – cao</li>
-      <li><span class="nb-sw line" data-c="muted"></span>2025 cùng thứ (tổng mẫu ornament 630PM)</li>
+      <li><span class="nb-sw line" data-c="muted"></span>2025 cùng thứ (tổng ornament toàn bộ store)</li>
     </ul>
     <div class="nb-chart" data-draw="c-sale" data-source="du_bao" id="bieu-do-sale"></div>
   </section>

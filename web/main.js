@@ -17,7 +17,7 @@ window.API = (() => {
         ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
-        tai_len: d.tai_len, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' }, nguon_sale: d.nguon_sale || {} },
+        tai_len: d.tai_len, tong_store: d.tong_store || {}, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' }, nguon_sale: d.nguon_sale || {} },
         nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [], lai_cogs: d.lai_cogs || {},
       }, 'ok');
     } catch (e) {
@@ -104,7 +104,7 @@ function thongBao(t, loi) {
       sel.replaceChildren(...dau.map(([v, t]) => new Option(t, v)), ...d.data.map((a) => new Option(a, a)), ...cuoi.map(([v, t]) => new Option(t, v)));
       if ([...sel.options].some((o) => o.value === cu)) sel.value = cu;
     };
-    for (const s of document.querySelectorAll('#f-acc')) dien(s, [], [['Tất cả', 'Tất cả account']]);
+    for (const s of document.querySelectorAll('#f-acc')) dien(s, [], [['Tất cả', 'Tất cả account'], ['Toàn bộ store', 'Toàn bộ store (tổng ornament mọi store)']]);
     for (const s of document.querySelectorAll('#tai-acc')) dien(s, [['', 'Tự nhận']], []);
     for (const s of document.querySelectorAll('#form-them-mau select[name="acc"]')) dien(s, [], []);
     for (const s of document.querySelectorAll('#f-acc')) s.value = dash.params().acc ?? '630PM';
@@ -118,10 +118,10 @@ function thongBao(t, loi) {
     const khoa = accs.join('|');
     if (khoa !== accNguoiCu) {
       accNguoiCu = khoa;
-      sel.replaceChildren(...accs.map((a) => new Option(a, a)), new Option('Tất cả account', 'Tất cả'));
+      sel.replaceChildren(...accs.map((a) => new Option(a, a)), new Option('Tất cả account', 'Tất cả'), new Option('Toàn bộ store', 'Toàn bộ store'));
     }
     const p = dash.params().acc ?? '630PM';
-    if (p !== 'Tất cả' && accs.length && !accs.includes(p)) { dash.setParams({ acc: accs.length === 1 ? accs[0] : 'Tất cả' }); return; }
+    if (p !== 'Tất cả' && p !== 'Toàn bộ store' && accs.length && !accs.includes(p)) { dash.setParams({ acc: accs.length === 1 ? accs[0] : 'Tất cả' }); return; }
     if (document.activeElement !== sel) sel.value = p;
   });
   for (const el of document.querySelectorAll('#f-acc-chung')) el.addEventListener('change', () => dash.setParams({ acc: el.value, asin_xem: '' }));
@@ -467,3 +467,22 @@ dash.calc('mau_quan_ly', {
     khoa = k; nap();
   });
 })();
+
+/* ---------- Tab Dự báo: tổng ornament theo từng store (database BOHcom) ---------- */
+dash.draw('tong-store', (tb) => {
+  const d = dash.data('tong_store');
+  tb.replaceChildren();
+  if (d.status !== 'ok') return;
+  const ds = Object.entries(d.data);
+  if (!ds.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 7; td.textContent = 'Chưa có số — bấm Đồng bộ sale/ads (tab Đánh giá) hoặc đợi 16:30.'; tr.append(td); tb.append(tr); return; }
+  let S = 0, U = 0, A = 0;
+  const dong = (ten, x, dam) => {
+    const tr = document.createElement('tr');
+    for (const t of [ten, x.tu ? x.tu.slice(8, 10) + '/' + x.tu.slice(5, 7) : '', x.den ? x.den.slice(8, 10) + '/' + x.den.slice(5, 7) : '', NB.fUSD(x.sales), NB.fN(x.units), NB.fUSD(x.ads), x.sales ? NB.fP(x.ads / x.sales) : '—']) {
+      const td = document.createElement('td'); td.textContent = t; if (dam) td.style.fontWeight = '600'; tr.append(td);
+    }
+    tb.append(tr);
+  };
+  for (const [s, x] of ds) { dong(s, x); S += x.sales; U += x.units; A += x.ads; }
+  dong('Tổng', { sales: S, units: U, ads: A }, true);
+});
