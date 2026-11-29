@@ -264,7 +264,8 @@ dash.calc('dg_trang1', {
   put('dg-khoang', T, (r) => `${dmy(r.tu)} → ${dmy(r.den)} (${r.so_ngay} ngày)`);
   put('dg-sales', T, (r) => NB.fUSD(r.sales));
   put('dg-sales-ngay', T, (r) => NB.fUSD(r.sales_ngay) + '/ngày');
-  put('dg-units', T, (r) => NB.fN(r.units) + ' orders · ' + d3.format(',.1f')(r.don_ngay) + ' orders/ngày');
+  put('dg-items', T, (r) => NB.fN(r.units));
+  put('dg-units', T, (r) => d3.format(',.1f')(r.don_ngay) + ' item/ngày');
   put('dg-ads', T, (r) => NB.fUSD(r.ads));
   put('dg-tacos', T, (r) => NB.fP(r.tacos));
   put('dg-ads-pct', T, (r) => `${NB.fN(r.units_ppc)} / ${NB.fN(r.units)} (${NB.fP(r.orders_ads_pct)})`);
