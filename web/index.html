@@ -260,7 +260,7 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 .nb-bang-chinh td.c-tay textarea.loi { border-color: var(--color-bad); }
 .nb-bang-chinh td.c-tay .dang-go { border-color: var(--color-warn) !important; }
 .nb-bang-chinh td.k-danh_gia, .nb-bang-chinh td.k-ghi_chu_tay { min-width: 320px; }
-.nb-chon-nd { display: inline-flex; gap: 6px; align-items: center; }
+.chon-o td.o-chon.c-tay textarea, .chon-o td.o-chon.c-tay input { background: transparent; }
 .nb-chon-bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--c1) 10%, var(--color-panel)); }
 .nb-nguy { color: var(--color-bad); border-color: var(--color-bad); }
 .luoi { user-select: none; outline: none; }
@@ -382,8 +382,6 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
     <div class="nb-chon-bar" data-draw="dg-chon" hidden>
       <span>Đã chọn <b data-so>0</b> mẫu</span>
       <button type="button" class="nb-btn-sm nb-nguy" id="dg-xoa-chon" data-cap="sale.upload" data-need="edit">Xoá khỏi danh sách quản lý</button>
-      <span class="nb-chon-nd"><select id="dg-xoa-cot" class="dash-select" aria-label="Cột cần xoá nội dung"><option value="danh_gia">Đánh giá</option><option value="ghi_chu_tay">Ghi chú</option><option value="nhom_tay">Tự phân nhóm</option><option value="ca">Cả 3 cột</option></select>
-      <button type="button" class="nb-btn-sm nb-nguy" id="dg-xoa-nd" data-cap="sale.edit" data-need="edit">Xoá nội dung</button></span>
       <button type="button" class="nb-btn-sm" id="dg-copy-dong">Copy dòng đã chọn</button>
       <button type="button" class="nb-btn-sm" id="dg-bo-chon">Bỏ chọn</button>
     </div>

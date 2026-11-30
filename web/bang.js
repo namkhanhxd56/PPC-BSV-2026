@@ -679,19 +679,24 @@
     } catch (e) { thongBao('Không xoá được: ' + e.message, true); }
     b.disabled = false; b.textContent = 'Xoá khỏi danh sách quản lý';
   });
-  /* Xoá nội dung Đánh giá / Ghi chú / Tự phân nhóm của các dòng đã tích (bấm 2 lần để chắc) */
-  for (const b of document.querySelectorAll('#dg-xoa-nd')) b.addEventListener('click', async () => {
-    const sel = document.getElementById('dg-xoa-cot');
-    const cot = sel.value === 'ca' ? ['danh_gia', 'ghi_chu_tay', 'nhom_tay'] : [sel.value];
-    const ten = sel.selectedOptions[0].textContent;
-    const R = (dash.data('dg_bang').data || []).filter((r) => S.chon.has(key(r)));
-    if (!b.dataset.chac) { b.dataset.chac = '1'; b.textContent = `Bấm lần nữa: xoá ${ten} của ${R.length} mẫu`; setTimeout(() => { delete b.dataset.chac; b.textContent = 'Xoá nội dung'; }, 4000); return; }
-    delete b.dataset.chac; b.disabled = true;
-    let loi = 0, n = 0;
-    for (const f of cot) { const ds = R.filter((r) => (r[f] || '') !== ''); n += ds.length; loi += await ghiNhieu(ds, f, ''); }
-    b.disabled = false; b.textContent = 'Xoá nội dung';
-    giuCuonChinh(() => dash.draw('dg-bang'));
-    thongBao(loi ? `Đã xoá ${n - loi} ô, lỗi ${loi} ô.` : `Đã xoá ${n} ô (${ten}) của ${R.length} mẫu đã chọn.`, !!loi);
+  /* Chọn vùng ô (kéo chuột hoặc Shift + bấm) rồi nhấn Delete / Backspace: xoá nội dung Đánh giá / Ghi chú / Tự phân nhóm trong vùng */
+  document.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    const a = document.activeElement;
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
+    const table = document.querySelector('table.nb-bang-chinh');
+    if (!table || !window.CHON) return;
+    const o = CHON.oDangChon(table).filter((td) => td.dataset.keoF);
+    if (!o.length) return;
+    e.preventDefault();
+    const theoCot = {};
+    for (const td of o) { const r = KEO.R[+td.dataset.keoI]; if (r && (r[td.dataset.keoF] || '') !== '') (theoCot[td.dataset.keoF] ??= []).push(r); }
+    const n = Object.values(theoCot).reduce((t, x) => t + x.length, 0);
+    if (!n) { thongBao('Các ô đã chọn đều trống.'); return; }
+    let loi = 0;
+    for (const [f, ds] of Object.entries(theoCot)) loi += await ghiNhieu(ds, f, '');
+    for (const td of o) { const r = KEO.R[+td.dataset.keoI], i = td.querySelector('input, textarea'); if (r && i) i.value = r[td.dataset.keoF] || ''; }
+    thongBao(loi ? `Đã xoá ${n - loi} ô, lỗi ${loi} ô.` : `Đã xoá nội dung ${n} ô.`, !!loi);
   });
   for (const i of document.querySelectorAll('#dg-tim')) i.addEventListener('input', () => { S.tim = i.value.trim().toLowerCase(); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
   for (const i of document.querySelectorAll('#dg-nhom')) i.addEventListener('change', () => { S.nhom = i.value; dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });

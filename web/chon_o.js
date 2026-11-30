@@ -6,6 +6,8 @@
 window.CHON = (() => {
   let hienTai = null; /* { table, r0, c0, r1, c1, caCot } */
   let keo = false, daKeo = false;
+  /* Ô điền tay (Đánh giá, Ghi chú, Tự phân nhóm): bấm vào là gõ; giữ chuột kéo sang ô khác (hoặc Shift + bấm) là chọn vùng như sheet */
+  let choKeo = null; /* { table, td, r, c } khi nhấn chuột trong ô nhập, chưa kéo ra ngoài */
 
   const sach = (t) => String(t ?? '').replace(/[▾▼↓↑⟳▸]/g, '').replace(/\s*\n\s*/g, ' · ').replace(/\t/g, ' ').replace(/^[\s·]+|[\s·]+$/g, '');
   /* Giá trị copy của một ô: ô nhập lấy chữ trong ô, ảnh để trống, còn lại lấy chữ hiển thị */
@@ -81,7 +83,22 @@ window.CHON = (() => {
         ve(); return;
       }
       const td = e.target.closest('tbody td');
-      if (!td || e.target.closest('input, textarea, select, button, a, label, .keo-cot')) return;
+      if (td && td.classList.contains('c-tay') && e.target.closest('input, textarea') && !e.target.closest('.keo-o')) {
+        const [r, c] = viTri(td);
+        if (r < 0) return;
+        if (e.shiftKey) {
+          /* Shift + bấm: nới vùng từ ô đang chọn / ô đang gõ tới ô này */
+          const goc = hienTai?.table === table ? null : document.activeElement?.closest?.('tbody td.c-tay');
+          if (hienTai?.table === table || goc) {
+            e.preventDefault();
+            if (goc) { const [r0, c0] = viTri(goc); boChon(); hienTai = { table, r0, c0, r1: r, c1: c, caCot: false }; }
+            else { hienTai.r1 = r; hienTai.c1 = c; hienTai.caCot = false; }
+            document.activeElement?.blur?.(); ve(); return;
+          }
+        }
+        boChon(); choKeo = { table, td, r, c }; return;
+      }
+      if (!td || e.target.closest('input, textarea, select, button, a, label, .keo-cot, .keo-o')) return;
       const [r, c] = viTri(td);
       if (r < 0) return;
       if (e.shiftKey && hienTai?.table === table) { hienTai.r1 = r; hienTai.c1 = c; hienTai.caCot = false; ve(); e.preventDefault(); return; }
@@ -92,6 +109,15 @@ window.CHON = (() => {
     /* Cmd/Ctrl + bấm tiêu đề để chọn cột thì không sắp xếp */
     table.addEventListener('click', (e) => { if (e.target.closest('thead') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); } }, true);
     table.addEventListener('mouseover', (e) => {
+      if (choKeo?.table === table) {
+        const td = e.target.closest('tbody td');
+        if (td && td !== choKeo.td) {
+          /* Kéo từ ô nhập sang ô khác: bỏ chế độ gõ, chuyển sang chọn vùng */
+          document.activeElement?.blur?.(); window.getSelection()?.removeAllRanges();
+          hienTai = { table, r0: choKeo.r, c0: choKeo.c, r1: choKeo.r, c1: choKeo.c, caCot: false };
+          choKeo = null; keo = true; daKeo = true;
+        } else return;
+      }
       if (!keo || hienTai?.table !== table) return;
       const td = e.target.closest('tbody td'); if (!td) return;
       const [r, c] = viTri(td);
@@ -103,7 +129,7 @@ window.CHON = (() => {
     /* Vừa kéo chọn xong thì không mở khung chi tiết / không nhảy tới mẫu */
     table.addEventListener('click', (e) => { if (daKeo && e.target.closest('tbody')) { e.preventDefault(); e.stopPropagation(); daKeo = false; } }, true);
   }
-  window.addEventListener('mouseup', () => { keo = false; });
+  window.addEventListener('mouseup', () => { keo = false; choKeo = null; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') boChon(); });
   document.addEventListener('mousedown', (e) => { if (hienTai && !e.target.closest('table.chon-o') && !e.target.closest('.nb-btn-sm')) boChon(); });
   document.addEventListener('copy', (e) => {
@@ -119,6 +145,13 @@ window.CHON = (() => {
 
   return {
     gan, boChon,
+    /* Các ô đang chọn của một bảng (để bảng tự xử lý phím Delete) */
+    oDangChon(table) {
+      if (!hienTai || hienTai.table !== table) return [];
+      const { ra, rb, ca, cb } = vung(), out = [];
+      dongThan(table).forEach((tr, r) => { if (r >= ra && r <= rb) for (let c = ca; c <= cb && c < tr.cells.length; c++) out.push(tr.cells[c]); });
+      return out;
+    },
     copyDong(table, trs) {
       const n = Math.max(0, ...dongThan(table).map((tr) => tr.cells.length)) - 1;
       ghiClipboard(tsv(table, trs, 0, n, true), `Đã copy ${trs.length} dòng (kèm tiêu đề).`);
