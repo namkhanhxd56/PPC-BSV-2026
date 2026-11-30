@@ -235,6 +235,59 @@
     (dk || tim).focus();
   }
 
+  /* ---------- kéo giá trị kiểu Excel (Đánh giá, Tự phân nhóm, Ghi chú) ----------
+     Nắm ô vuông nhỏ ở góc dưới-phải ô rồi kéo lên/xuống: chép giá trị ô gốc vào các ô cùng cột.
+     Chỉ áp vào các dòng đang hiện trong bảng (dòng bị bộ lọc ẩn thì không đụng tới). */
+  const KEO = { R: [], dang: null };
+  KEO.gan = (c, f, ri, o) => {
+    c.dataset.keoF = f; c.dataset.keoI = ri;
+    const h = el('span', 'keo-o'); h.title = 'Kéo lên/xuống để chép giá trị sang các dòng đang hiện';
+    h.dataset.cap = 'sale.edit'; h.dataset.need = 'edit';
+    h.addEventListener('mousedown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      KEO.dang = { f, i0: ri, i1: ri, v: o.value.trim() };
+      document.body.classList.add('dang-keo');
+      veKeo();
+    });
+    c.append(h);
+  };
+  function veKeo() {
+    for (const x of document.querySelectorAll('td.keo-vung')) x.classList.remove('keo-vung');
+    const d = KEO.dang; if (!d) return;
+    const a = Math.min(d.i0, d.i1), b = Math.max(d.i0, d.i1);
+    for (const x of document.querySelectorAll(`td[data-keo-f="${d.f}"]`)) { const i = +x.dataset.keoI; if (i >= a && i <= b) x.classList.add('keo-vung'); }
+  }
+  document.addEventListener('mouseover', (e) => {
+    const d = KEO.dang; if (!d) return;
+    const tr = e.target.closest('tr'); const c = tr?.querySelector(`td[data-keo-f="${d.f}"]`);
+    if (c && +c.dataset.keoI !== d.i1) { d.i1 = +c.dataset.keoI; veKeo(); }
+  });
+  document.addEventListener('mouseup', async () => {
+    const d = KEO.dang; if (!d) return;
+    KEO.dang = null; document.body.classList.remove('dang-keo');
+    const a = Math.min(d.i0, d.i1), b = Math.max(d.i0, d.i1);
+    const dich = KEO.R.slice(a, b + 1).filter((r) => (r[d.f] || '') !== d.v); /* gồm cả ô gốc nếu vừa gõ mà chưa lưu */
+    if (!dich.length) { veKeo(); return; }
+    let loi = 0;
+    for (let k = 0; k < dich.length; k += 6) {
+      await Promise.all(dich.slice(k, k + 6).map(async (r) => {
+        try {
+          await API.post('/api/danh-gia', { acc: r.acc, asin: r.asin, truong: d.f, gia_tri: d.v });
+          r[d.f] = d.v;
+          const src = dash.data('danh_gia_tay').data;
+          const i = src.findIndex((x) => x.acc === r.acc && x.asin === r.asin && x.truong === d.f);
+          if (i >= 0) { if (d.v) src[i].gia_tri = d.v; else src.splice(i, 1); } else if (d.v) src.push({ acc: r.acc, asin: r.asin, truong: d.f, gia_tri: d.v });
+        } catch { loi += 1; }
+      }));
+    }
+    for (const x of document.querySelectorAll(`td[data-keo-f="${d.f}"]`)) {
+      const r = KEO.R[+x.dataset.keoI]; const o = x.querySelector('input, textarea');
+      if (r && o && document.activeElement !== o) o.value = r[d.f] || '';
+    }
+    veKeo();
+    thongBao(loi ? `Đã chép sang ${dich.length - loi} dòng, lỗi ${loi} dòng.` : `Đã chép "${d.v || '(trống)'}" sang ${dich.length} dòng đang hiện.`, !!loi);
+  });
+
   /* ---------- thân bảng ---------- */
   async function luuTay(r, truong, v, o) {
     try {
@@ -250,10 +303,11 @@
     const R = dong();
     tb.replaceChildren();
     if (!R) return;
+    KEO.R = R;
     const ngay = cacNgay();
     const tacosMax = Number(dash.params().tacos_max ?? 30) / 100;
     const frag = document.createDocumentFragment();
-    for (const r of R) {
+    for (const [ri, r] of R.entries()) {
       const tr = el('tr');
       if (S.chon.has(key(r))) tr.classList.add('nb-chon');
       let fh = '';
@@ -319,7 +373,7 @@
           o.setAttribute('aria-label', 'Tự phân nhóm ' + r.ma); o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
           o.addEventListener('change', () => luuTay(r, f, o.value.trim(), o));
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); } });
-          c.append(o); continue;
+          c.append(o); KEO.gan(c, f, ri, o); continue;
         }
         if (kieu === 'nhomrank') {
           const c = td(null, 'trai');
@@ -333,7 +387,7 @@
           o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
           o.addEventListener('change', () => luuTay(r, f, o.value.trim(), o));
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); o.blur(); } });
-          c.append(o); continue;
+          c.append(o); KEO.gan(c, f, ri, o); continue;
         }
         if (kieu === 'btn') {
           const b = el('button', 'nb-btn-sm', '+ Đi hàng'); b.type = 'button'; b.dataset.cap = 'sale.edit'; b.dataset.need = 'edit';

@@ -247,7 +247,11 @@ td.sua-duoc { cursor: text; }
 .nb-ngay-dau { text-align: left !important; background: color-mix(in srgb, var(--c1) 8%, var(--color-panel)) !important; }
 .nb-bang-chinh th.nb-ngay, .nb-bang-chinh td.nb-ngay { min-width: 46px; text-align: right; font-size: 12px; background: color-mix(in srgb, var(--c1) 4%, var(--color-bg)); }
 .nb-bang-chinh td.nb-ngay.rong { color: var(--color-fg-muted); }
-.nb-bang-chinh td.c-tay { min-width: 180px; padding: 4px 6px; }
+.nb-bang-chinh td.c-tay { min-width: 180px; padding: 4px 6px; position: relative; }
+.nb-bang-chinh td.c-tay .keo-o { position: absolute; right: 2px; bottom: 2px; width: 8px; height: 8px; background: var(--c1); border: 1px solid var(--color-bg); border-radius: 1px; cursor: crosshair; opacity: 0; }
+.nb-bang-chinh td.c-tay:hover .keo-o, .nb-bang-chinh td.c-tay:focus-within .keo-o { opacity: 1; }
+.nb-bang-chinh td.c-tay.keo-vung { background: color-mix(in srgb, var(--c1) 14%, transparent); box-shadow: inset 1px 0 0 var(--c1), inset -1px 0 0 var(--c1); }
+body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none; }
 .nb-bang-chinh td.c-tay textarea { width: 100%; box-sizing: border-box; min-height: 34px; font: inherit; font-size: 13px; resize: vertical; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--color-panel); color: var(--color-fg); }
 .nb-bang-chinh td.c-tay textarea:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
 .nb-bang-chinh td.c-tay textarea.da-luu { border-color: var(--color-ok); }
