@@ -564,7 +564,22 @@ window.LUOI = (() => {
     const t = Object.values(o.di_lan || {}).reduce((s, x) => s + Number(x), 0);
     return t ? String(t) : '';
   }
+  /* Ô đếm tổng phía trên bảng: tổng đã đặt (các dòng đang hiện) + tổng vùng đang chọn như thanh SUM của Google Sheets */
+  let tongBang = { sl: 0, o: 0, mau: 0, lan: 0 };
+  function veTong() {
+    const box = document.getElementById('di-tong');
+    if (!box) return;
+    const { ra, rb, ca, cb } = vungChon();
+    let s = 0, n = 0;
+    for (let r = ra; r <= rb; r++) for (let c = Math.max(ca, CO_DINH.length); c <= cb; c++) { const v = giaTri(r, c); if (v !== '') { s += Number(v); n += 1; } }
+    const nhieu = rb > ra || cb > ca;
+    box.replaceChildren();
+    const a = el('span'); a.append('Tổng đã đặt: ', el('b', null, NB.fN(tongBang.sl)), ` cái · ${NB.fN(tongBang.o)} ô · ${NB.fN(tongBang.mau)} mẫu · ${tongBang.lan} lần`);
+    box.append(a);
+    if (nhieu && n) { const b = el('span', 'chon-sum'); b.append('Vùng chọn: Tổng ', el('b', null, NB.fN(s)), ` · Đếm ${NB.fN(n)} ô · TB ${NB.fN(Math.round(s / n))}`); box.append(b); }
+  }
   function veChon(bang) {
+    veTong();
     const { ra, rb, ca, cb } = vungChon();
     for (const td of bang.querySelectorAll('td[data-r]')) {
       const r = +td.dataset.r, c = +td.dataset.c;
@@ -673,6 +688,7 @@ window.LUOI = (() => {
     CO_DINH.forEach((_, c) => trf.append(el('td', 'trai', c === 0 ? `Tổng ${rows.length} mẫu` : '')));
     tong.forEach((v) => trf.append(el('td', 'tong', v ? NB.fN(v) : '')));
     tf.append(trf);
+    tongBang = { sl: tong[tong.length - 1], o: rows.reduce((t, o) => t + Object.values(o.di_lan || {}).filter((x) => x != null).length, 0), mau: rows.filter((o) => Object.keys(o.di_lan || {}).length).length, lan: lans.filter((l) => rows.some((o) => o.di_lan?.[l] != null)).length };
     bang.replaceChildren(thead, tbody, tf);
     sel.r0 = Math.min(sel.r0, Math.max(0, rows.length - 1)); sel.r1 = Math.min(sel.r1, Math.max(0, rows.length - 1));
     veChon(bang);

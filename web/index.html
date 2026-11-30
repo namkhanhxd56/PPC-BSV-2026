@@ -261,6 +261,11 @@ td.sua-duoc { cursor: text; }
 .luoi thead tr.luoi-ngay th { position: sticky; top: 33px; z-index: 2; background: var(--color-panel); padding: 3px 4px; font-weight: 400; font-size: 11px; }
 .luoi .luoi-ngay input { font: inherit; font-size: 12px; width: 128px; padding: 2px 4px; border: 1px solid var(--color-border-line); border-radius: 5px; background: var(--color-bg); color: var(--color-fg); }
 .luoi th.luoi-cot { cursor: pointer; }
+.luoi tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--color-panel); font-weight: 600; border-top: 1px solid var(--color-border-line); }
+.di-tong { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin: 4px 0 8px; font-size: 13px; }
+.di-tong b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.di-tong .chon-sum { color: var(--color-fg-muted); }
+.di-tong .chon-sum b { font-size: 13px; color: var(--color-fg); }
 .luoi th.luoi-cot:hover { color: var(--c1); }
 .luoi td.sua { min-width: 72px; text-align: right; background: var(--color-bg); cursor: cell; }
 .luoi td.mo { color: var(--color-fg-muted); }
@@ -385,6 +390,7 @@ td.sua-duoc { cursor: text; }
       <button type="button" class="nb-btn-sm" id="di-them-lan" data-cap="sale.edit" data-need="edit">+ Thêm lần đi hàng</button>
       <button type="button" class="nb-btn-sm" id="di-copy-het">Copy cả bảng</button>
     </div>
+    <div class="di-tong" id="di-tong" aria-live="polite"></div>
     <div class="nb-table-wrap tall">
       <table class="nb-table luoi" id="di-luoi" data-draw="di-luoi" aria-label="Bảng đi hàng theo lần"></table>
     </div>
