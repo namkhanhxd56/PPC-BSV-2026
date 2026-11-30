@@ -89,13 +89,27 @@ function thongBao(t, loi) {
   mo(dau || 'danh-gia');
 })();
 
+/* ---------- Trang dự án (/bsv-boh, /seaven): chỉ hiện acc có mẫu của người quản lý dự án ----------
+   Số 2025 tham chiếu (tổng mọi store) giữ nguyên; số 2026 chỉ các acc / mã của dự án. Trang tổng (/) thấy hết. */
+window.ACC_DA = () => {
+  if (!dash.duAn) return null;
+  const m = dash.data('mau_quan_ly');
+  return m.status === 'ok' ? new Set(m.data.map((x) => x.acc)) : null;
+};
+window.thuocDuAn = (acc, nam) => {
+  const s = ACC_DA();
+  if (!s || String(nam || '').startsWith('2025')) return true;
+  return !acc || acc === 'tất cả' || s.has(acc);
+};
+
 /* ---------- Bộ lọc acc dùng chung (thanh trên cùng) ---------- */
 (() => {
   /* Các ô chọn acc lấy danh sách từ server (acc thêm tay hoặc tự nhận khi nạp file) */
   let dsCu = '';
   dash.onData(() => {
-    const d = dash.data('ds_acc');
-    if (d.status !== 'ok') return;
+    const d0 = dash.data('ds_acc');
+    if (d0.status !== 'ok') return;
+    const d = { data: d0.data.filter((a) => thuocDuAn(a)) };
     const khoa = d.data.join('|');
     if (khoa === dsCu) return;
     dsCu = khoa;
@@ -255,7 +269,7 @@ dash.calc('mau_quan_ly', {
     if (!R.length) { const tr = document.createElement('tr'); const c = document.createElement('td'); c.colSpan = 7; c.textContent = 'Chưa có số 2025 trên kho — tab Dự báo cần bộ này để có đường năm trước và tập mẫu khớp.'; tr.append(c); tb.append(tr); return; }
     for (const r of R) {
       const tr = document.createElement('tr');
-      for (const t of [r.acc, r.tu, r.den, r.n, NB.fN(r.so_asin), NB.fN(r.units), NB.fUSD(r.sales)]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
+      for (const t of ['Toàn bộ store', r.tu, r.den, r.n, NB.fN(r.so_asin), NB.fN(r.units), NB.fUSD(r.sales)]) {  /* file Summary 2025 = tổng ornament mọi store */ const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
       tb.append(tr);
     }
   });
@@ -297,7 +311,8 @@ dash.calc('mau_quan_ly', {
     tb.replaceChildren();
     const links = (c.data || {}).sheet_nguoi || {};
     const dem = {};
-    for (const x of m.data) { const o = (dem[x.nguoi] ??= { n: 0, acc: new Set() }); o.n++; o.acc.add(x.acc); }
+    for (const x of m.data) {
+      if (dash.duAn && x.nguoi !== dash.duAn.nguoi) continue; const o = (dem[x.nguoi] ??= { n: 0, acc: new Set() }); o.n++; o.acc.add(x.acc); }
     for (const [ng, o] of Object.entries(dem)) {
       const tr = document.createElement('tr');
       for (const t of [ng, NB.fN(o.n), [...o.acc].sort().join(', ')]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
@@ -311,7 +326,7 @@ dash.calc('mau_quan_ly', {
       tr.append(td); tb.append(tr);
     }
   });
-  dash.draw('dl-ds-acc', (el) => { const d = dash.data('ds_acc'); el.textContent = d.status === 'ok' ? d.data.join(', ') : '—'; });
+  dash.draw('dl-ds-acc', (el) => { const d = dash.data('ds_acc'); el.textContent = d.status === 'ok' ? d.data.filter((a) => thuocDuAn(a)).join(', ') : '—'; });
   const ft = document.getElementById('form-them-mau');
   if (ft) ft.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -352,8 +367,10 @@ dash.calc('mau_quan_ly', {
     tb.replaceChildren();
     if (d.status !== 'ok') return;
     const dong = (loai, r) => {
+      if (!thuocDuAn(r.acc, r.nam || (r.tu || '').slice(0, 4))) return;
       const tr = document.createElement('tr');
-      for (const t of [loai, r.acc, r.nam || (r.tu || '').slice(0, 4), r.tu, r.den, r.n]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
+      const nam = r.nam || (r.tu || '').slice(0, 4);
+      for (const t of [loai, String(nam).startsWith('2025') ? 'Toàn bộ store' : r.acc, nam, r.tu, r.den, r.n]) { const c = document.createElement('td'); c.textContent = t ?? ''; tr.append(c); }
       tb.append(tr);
     };
     const ns = d.data.nguon_sale || {}, db = ns.dong_bo || {};
@@ -391,7 +408,7 @@ dash.calc('mau_quan_ly', {
     const d = dash.data('tai_len');
     tb.replaceChildren();
     if (d.status !== 'ok') return;
-    for (const r of d.data.slice(0, 40)) {
+    for (const r of d.data.filter((x) => thuocDuAn(x.acc, x.tu)).slice(0, 40)) {
       const tr = document.createElement('tr');
       const TEN = { ads: 'Advertised product (cũ)', sellerboard: 'Sellerboard Dashboard', ton_kho: 'Tồn kho', ads_acc: 'Advertising Performance', cogs: 'Giá vốn (COGS)' };
       const loai = r.loai === 'xoa' ? 'Đã xoá ' + (r.ghi_chu || '') : TEN[r.loai] || r.loai;
@@ -442,10 +459,10 @@ dash.calc('mau_quan_ly', {
     try {
       const d = await (await fetch('/api/cogs/so-sanh')).json();
       tong.replaceChildren(); mau.replaceChildren();
-      tin.textContent = d.file ? 'List đang dùng: ' + Object.entries(d.file.theo_acc || {}).map(([a, f]) => `${a}: ${f.ten_file} (${f.so_dong} dòng, ${f.luc.replace('T', ' ').slice(5, 16)})`).join(' · ') : 'Chưa tải List COGS.';
-      for (const t of d.tong) dong(tong, [[t.acc], [NB.fN(t.so_mau)], [NB.fN(t.co_list)], [NB.fN(t.units)], [NB.fN(t.units_co_cogs)], [usd(t.lai_sb)], [usd(t.lai_sb_co_cogs)], [usd(t.lai_list)], [usd(t.lai_list - t.lai_sb_co_cogs), mauChenh(t.lai_list - t.lai_sb_co_cogs)]]);
+      tin.textContent = d.file ? 'List đang dùng: ' + Object.entries(d.file.theo_acc || {}).filter(([a]) => thuocDuAn(a)).map(([a, f]) => `${a}: ${f.ten_file} (${f.so_dong} dòng, ${f.luc.replace('T', ' ').slice(5, 16)})`).join(' · ') : 'Chưa tải List COGS.';
+      for (const t of d.tong.filter((x) => thuocDuAn(x.acc))) dong(tong, [[t.acc], [NB.fN(t.so_mau)], [NB.fN(t.co_list)], [NB.fN(t.units)], [NB.fN(t.units_co_cogs)], [usd(t.lai_sb)], [usd(t.lai_sb_co_cogs)], [usd(t.lai_list)], [usd(t.lai_list - t.lai_sb_co_cogs), mauChenh(t.lai_list - t.lai_sb_co_cogs)]]);
       const THEO = { sku: 'SKU', asin: 'ASIN', ma: 'Mã' };
-      for (const o of d.mau) dong(mau, [[o.acc], [o.ma], [o.asin], [o.sku], [so(o.cogs_list)], [THEO[o.khop_theo] || (o.units ? 'không có trong List' : '')], [so(o.cogs_sb_cai, 3)], [o.lech_cai == null ? '—' : (o.lech_cai > 0 ? '+' : '') + o.lech_cai.toFixed(3), Math.abs(o.lech_cai || 0) >= 0.01 ? 'nb-bad' : ''], [NB.fN(o.units)], [NB.fN(o.units_co_cogs)], [usd(o.lai_sb_co_cogs)], [o.chenh_lai == null ? '—' : usd(o.lai_list)], [usd(o.chenh_lai), mauChenh(o.chenh_lai)]]);
+      for (const o of d.mau.filter((x) => thuocDuAn(x.acc))) dong(mau, [[o.acc], [o.ma], [o.asin], [o.sku], [so(o.cogs_list)], [THEO[o.khop_theo] || (o.units ? 'không có trong List' : '')], [so(o.cogs_sb_cai, 3)], [o.lech_cai == null ? '—' : (o.lech_cai > 0 ? '+' : '') + o.lech_cai.toFixed(3), Math.abs(o.lech_cai || 0) >= 0.01 ? 'nb-bad' : ''], [NB.fN(o.units)], [NB.fN(o.units_co_cogs)], [usd(o.lai_sb_co_cogs)], [o.chenh_lai == null ? '—' : usd(o.lai_list)], [usd(o.chenh_lai), mauChenh(o.chenh_lai)]]);
     } catch (e) { tin.textContent = 'Không tải được bảng COGS: ' + e.message; }
   }
   const ap = document.getElementById('cogs-ap');
