@@ -21,8 +21,8 @@
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nguoi', 'Người QL', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
-    ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
-    ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],
+    ['sales', 'Sale ($)', 'usd', true], ['units', 'Units', 'n', true], ['don_ngay', 'Units/ngày', 'n1', true],
+    ['NGAY', 'Units / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd2', true],
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
     ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true], ['lai_item', 'Lãi / item', 'usd2', true], ['pct_ban', '% đã bán', 'p', true],
@@ -355,7 +355,7 @@
             const coSo = r.ngay_co_so && d <= r.ngay_co_so;
             const tren = el('span', 'o2-u', x == null ? (coSo ? '0' : '') : NB.fN(x)), duoi = el('span', 'o2-a', a ? '$' + d3.format(',.2f')(a) : '');
             if (x > 0) { const m = Math.min(x, 5) / 5; tren.style.background = `color-mix(in srgb, var(--color-ok) ${Math.round(14 + m * 62)}%, var(--color-bg))`; if (m >= 0.8) tren.classList.add('dam'); }
-            c.append(tren, duoi); c.title = `${dmy(d)} · Orders ${x ?? 0} · Ads $${(a ?? 0).toFixed(2)} — bấm để xem biểu đồ`;
+            c.append(tren, duoi); c.title = `${dmy(d)} · Units ${x ?? 0} · Ads $${(a ?? 0).toFixed(2)} — bấm để xem biểu đồ`;
             c.addEventListener('click', () => CT.mo(r));
           }
           else { const c = td(null, 'nb-mo-ct'); c.title = 'Bấm để xem biểu đồ orders, sale, ads, CTR, CR theo ngày'; c.append(spark2(r.theo_ngay, r.ads_theo_ngay, ngay)); c.addEventListener('click', () => CT.mo(r)); }
@@ -417,6 +417,26 @@
       }
       frag.append(tr);
     }
+    /* Dòng Tổng (các dòng đang hiện, theo bộ lọc) — dính ở đáy khung bảng */
+    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', di_hang: 'n' };
+    const trT = el('tr', 'dong-tong');
+    let daGhiTen = false;
+    for (const [f, , kieu] of cotHien()) {
+      if (kieu === 'nhom-ngay') {
+        if (S.moNgay) for (const d of ngay) { const s = R.reduce((t, r) => t + (Number(r.theo_ngay[d]) || 0), 0); trT.append(el('td', 'nb-ngay k-' + f, s ? NB.fN(s) : '')); }
+        else trT.append(el('td', 'k-' + f));
+        continue;
+      }
+      let txt = '', s = 0;
+      if (CONG[f]) {
+        s = R.reduce((t, r) => t + (Number(r[f]) || 0), 0);
+        txt = CONG[f] === 'n' ? NB.fN(s) : d3.format('$,.2f')(s).replace('$-', '-$');
+      } else if (!daGhiTen && ['ma', 'asin', 'sku', 'niche', 'acc'].includes(f)) { txt = `Tổng ${NB.fN(R.length)} mẫu`; daGhiTen = true; }
+      const c = el('td', 'k-' + f + (CONG[f] ? '' : ' trai'), txt);
+      if ((f === 'loi_nhuan' || f === 'lai_uoc') && s < 0) c.classList.add('nb-bad');
+      trT.append(c);
+    }
+    frag.append(trT);
     tb.append(frag);
     if (window.AUTHUI) AUTHUI.apply(tb);
     coDinh(tb.closest('table'));
