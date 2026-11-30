@@ -251,9 +251,10 @@
     h.dataset.cap = 'sale.edit'; h.dataset.need = 'edit';
     h.addEventListener('mousedown', (e) => {
       e.preventDefault(); e.stopPropagation();
-      KEO.dang = { f, i0: ri, i1: ri, v: o.value.trim() };
+      KEO.dang = { f, i0: ri, i1: ri, v: o.value.trim(), y: e.clientY, x: e.clientX, khung: c.closest('.nb-table-wrap') };
       document.body.classList.add('dang-keo');
       veKeo();
+      requestAnimationFrame(tuCuon);
     });
     c.append(h);
   };
@@ -263,11 +264,41 @@
     const a = Math.min(d.i0, d.i1), b = Math.max(d.i0, d.i1);
     for (const x of document.querySelectorAll(`td[data-keo-f="${d.f}"]`)) { const i = +x.dataset.keoI; if (i >= a && i <= b) x.classList.add('keo-vung'); }
   }
-  document.addEventListener('mouseover', (e) => {
+  /* Dòng dưới con trỏ (theo toạ độ, vì khi tự cuộn chuột đứng yên mà dòng chạy qua) */
+  function capNhatDong() {
     const d = KEO.dang; if (!d) return;
-    const tr = e.target.closest('tr'); const c = tr?.querySelector(`td[data-keo-f="${d.f}"]`);
+    /* Ô cùng cột có dòng chứa toạ độ y; con trỏ nằm trên dòng Tổng / tiêu đề / ngoài bảng thì lấy ô gần nhất còn nhìn thấy */
+    const r = d.khung?.getBoundingClientRect();
+    const tren = r ? r.top : -Infinity, duoi = r ? r.bottom : Infinity;
+    let c = null, gan = Infinity;
+    for (const x of document.querySelectorAll(`td[data-keo-f="${d.f}"]`)) {
+      const b = x.getBoundingClientRect();
+      if (b.bottom < tren || b.top > duoi) continue;
+      if (d.y >= b.top && d.y < b.bottom) { c = x; break; }
+      const k = d.y < b.top ? b.top - d.y : d.y - b.bottom;
+      if (k < gan) { gan = k; c = x; }
+    }
     if (c && +c.dataset.keoI !== d.i1) { d.i1 = +c.dataset.keoI; veKeo(); }
-  });
+  }
+  /* Kéo sát mép trên/dưới khung bảng (hoặc cửa sổ) thì tự cuộn; càng sát mép càng nhanh */
+  function tuCuon() {
+    const d = KEO.dang; if (!d) return;
+    const VUNG = 48, buoc = (k) => Math.ceil(((VUNG - k) / VUNG) * 22);
+    const r = d.khung?.getBoundingClientRect();
+    const tren = Math.max(r ? r.top : 0, 0), duoi = Math.min(r ? r.bottom : innerHeight, innerHeight);
+    const head = d.khung?.querySelector('thead')?.getBoundingClientRect().height || 0;
+    let dy = 0;
+    if (d.y > duoi - VUNG) dy = buoc(Math.max(0, duoi - d.y));
+    else if (d.y < tren + head + VUNG) dy = -buoc(Math.max(0, d.y - tren - head));
+    if (dy) {
+      const truoc = d.khung ? d.khung.scrollTop : 0;
+      if (d.khung) d.khung.scrollTop += dy;
+      if (!d.khung || d.khung.scrollTop === truoc) window.scrollBy(0, dy);
+      capNhatDong();
+    }
+    requestAnimationFrame(tuCuon);
+  }
+  document.addEventListener('mousemove', (e) => { const d = KEO.dang; if (!d) return; d.x = e.clientX; d.y = e.clientY; capNhatDong(); });
   document.addEventListener('mouseup', async () => {
     const d = KEO.dang; if (!d) return;
     KEO.dang = null; document.body.classList.remove('dang-keo');
