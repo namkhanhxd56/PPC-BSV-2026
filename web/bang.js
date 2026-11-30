@@ -305,18 +305,7 @@
     const a = Math.min(d.i0, d.i1), b = Math.max(d.i0, d.i1);
     const dich = KEO.R.slice(a, b + 1).filter((r) => (r[d.f] || '') !== d.v); /* gồm cả ô gốc nếu vừa gõ mà chưa lưu */
     if (!dich.length) { veKeo(); return; }
-    let loi = 0;
-    for (let k = 0; k < dich.length; k += 6) {
-      await Promise.all(dich.slice(k, k + 6).map(async (r) => {
-        try {
-          await API.post('/api/danh-gia', { acc: r.acc, asin: r.asin, truong: d.f, gia_tri: d.v });
-          r[d.f] = d.v;
-          const src = dash.data('danh_gia_tay').data;
-          const i = src.findIndex((x) => x.acc === r.acc && x.asin === r.asin && x.truong === d.f);
-          if (i >= 0) { if (d.v) src[i].gia_tri = d.v; else src.splice(i, 1); } else if (d.v) src.push({ acc: r.acc, asin: r.asin, truong: d.f, gia_tri: d.v });
-        } catch { loi += 1; }
-      }));
-    }
+    const loi = await ghiNhieu(dich, d.f, d.v);
     for (const x of document.querySelectorAll(`td[data-keo-f="${d.f}"]`)) {
       const r = KEO.R[+x.dataset.keoI]; const o = x.querySelector('input, textarea');
       if (r && o && document.activeElement !== o) o.value = r[d.f] || '';
@@ -326,15 +315,50 @@
   });
 
   /* ---------- thân bảng ---------- */
+  /* Tự lưu khi đang gõ: ngừng gõ 0,8 giây là lưu; rời ô (blur) hoặc đóng/tải lại trang thì lưu ngay */
+  const CHO = new Map(); /* key ô → { t: timer, r, truong, o } */
+  function henLuu(r, truong, o) {
+    const k = key(r) + '|' + truong;
+    clearTimeout(CHO.get(k)?.t);
+    o.classList.add('dang-go');
+    CHO.set(k, { r, truong, o, t: setTimeout(() => { CHO.delete(k); luuTay(r, truong, o.value.trim(), o); }, 800) });
+  }
+  function luuNgay(r, truong, o) { const k = key(r) + '|' + truong; clearTimeout(CHO.get(k)?.t); CHO.delete(k); luuTay(r, truong, o.value.trim(), o); }
+  window.addEventListener('pagehide', () => {
+    for (const { r, truong, o, t } of CHO.values()) {
+      clearTimeout(t);
+      try { fetch('/api/danh-gia', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acc: r.acc, asin: r.asin, truong, gia_tri: o.value.trim() }) }); } catch {}
+    }
+    CHO.clear();
+  });
+  window.addEventListener('beforeunload', (e) => { if (CHO.size) { for (const x of CHO.values()) luuNgay(x.r, x.truong, x.o); e.preventDefault(); e.returnValue = ''; } });
   async function luuTay(r, truong, v, o) {
+    if ((r[truong] || '') === v) { o.classList.remove('dang-go'); return; }
     try {
       await API.post('/api/danh-gia', { acc: r.acc, asin: r.asin, truong, gia_tri: v });
+      o.classList.remove('dang-go', 'loi');
       r[truong] = v;
       const src = dash.data('danh_gia_tay').data;
       const i = src.findIndex((x) => x.acc === r.acc && x.asin === r.asin && x.truong === truong);
       if (i >= 0) { if (v) src[i].gia_tri = v; else src.splice(i, 1); } else if (v) src.push({ acc: r.acc, asin: r.asin, truong, gia_tri: v });
       o.classList.add('da-luu'); setTimeout(() => o.classList.remove('da-luu'), 900);
-    } catch (e) { thongBao('Không lưu được: ' + e.message, true); o.classList.add('loi'); }
+    } catch (e) { thongBao('Không lưu được: ' + e.message, true); o.classList.remove('dang-go'); o.classList.add('loi'); }
+  }
+  /* Ghi một giá trị vào nhiều dòng (kéo giá trị, xoá nội dung nhiều dòng); trả số dòng lỗi */
+  async function ghiNhieu(rows, truong, v) {
+    let loi = 0;
+    for (let k = 0; k < rows.length; k += 6) {
+      await Promise.all(rows.slice(k, k + 6).map(async (r) => {
+        try {
+          await API.post('/api/danh-gia', { acc: r.acc, asin: r.asin, truong, gia_tri: v });
+          r[truong] = v;
+          const src = dash.data('danh_gia_tay').data;
+          const i = src.findIndex((x) => x.acc === r.acc && x.asin === r.asin && x.truong === truong);
+          if (i >= 0) { if (v) src[i].gia_tri = v; else src.splice(i, 1); } else if (v) src.push({ acc: r.acc, asin: r.asin, truong, gia_tri: v });
+        } catch { loi += 1; }
+      }));
+    }
+    return loi;
   }
   dash.draw('dg-bang', (tb) => {
     const R = dong();
@@ -408,7 +432,8 @@
           const c = td(null, 'c-tay');
           const o = el('input', 'nhom-o'); o.value = v || ''; o.setAttribute('list', 'ds-nhom-tay'); o.placeholder = 'tự điền…';
           o.setAttribute('aria-label', 'Tự phân nhóm ' + r.ma); o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
-          o.addEventListener('change', () => luuTay(r, f, o.value.trim(), o));
+          o.addEventListener('input', () => henLuu(r, f, o));
+          o.addEventListener('change', () => luuNgay(r, f, o));
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); } });
           c.append(o); KEO.gan(c, f, ri, o); continue;
         }
@@ -422,7 +447,8 @@
           const c = td(null, 'c-tay');
           const o = el('textarea'); o.rows = 1; o.value = v || ''; o.setAttribute('aria-label', (f === 'danh_gia' ? 'Đánh giá ' : 'Ghi chú ') + r.ma);
           o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
-          o.addEventListener('change', () => luuTay(r, f, o.value.trim(), o));
+          o.addEventListener('input', () => henLuu(r, f, o));
+          o.addEventListener('change', () => luuNgay(r, f, o));
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); o.blur(); } });
           c.append(o); KEO.gan(c, f, ri, o); continue;
         }
@@ -652,6 +678,20 @@
       await API.napLai();
     } catch (e) { thongBao('Không xoá được: ' + e.message, true); }
     b.disabled = false; b.textContent = 'Xoá khỏi danh sách quản lý';
+  });
+  /* Xoá nội dung Đánh giá / Ghi chú / Tự phân nhóm của các dòng đã tích (bấm 2 lần để chắc) */
+  for (const b of document.querySelectorAll('#dg-xoa-nd')) b.addEventListener('click', async () => {
+    const sel = document.getElementById('dg-xoa-cot');
+    const cot = sel.value === 'ca' ? ['danh_gia', 'ghi_chu_tay', 'nhom_tay'] : [sel.value];
+    const ten = sel.selectedOptions[0].textContent;
+    const R = (dash.data('dg_bang').data || []).filter((r) => S.chon.has(key(r)));
+    if (!b.dataset.chac) { b.dataset.chac = '1'; b.textContent = `Bấm lần nữa: xoá ${ten} của ${R.length} mẫu`; setTimeout(() => { delete b.dataset.chac; b.textContent = 'Xoá nội dung'; }, 4000); return; }
+    delete b.dataset.chac; b.disabled = true;
+    let loi = 0, n = 0;
+    for (const f of cot) { const ds = R.filter((r) => (r[f] || '') !== ''); n += ds.length; loi += await ghiNhieu(ds, f, ''); }
+    b.disabled = false; b.textContent = 'Xoá nội dung';
+    giuCuonChinh(() => dash.draw('dg-bang'));
+    thongBao(loi ? `Đã xoá ${n - loi} ô, lỗi ${loi} ô.` : `Đã xoá ${n} ô (${ten}) của ${R.length} mẫu đã chọn.`, !!loi);
   });
   for (const i of document.querySelectorAll('#dg-tim')) i.addEventListener('input', () => { S.tim = i.value.trim().toLowerCase(); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
   for (const i of document.querySelectorAll('#dg-nhom')) i.addEventListener('change', () => { S.nhom = i.value; dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
