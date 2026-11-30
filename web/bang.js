@@ -25,7 +25,7 @@
     ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd', true],
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
-    ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true],
+    ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true], ['lai_item', 'Lãi / item', 'usd2', true], ['pct_ban', '% đã bán', 'p', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
     ['ton_av', 'Available', 'n', true], ['ton_res', 'Reserved', 'n', true], ['ton_in', 'Inbound', 'n', true],
     ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
@@ -64,7 +64,7 @@
 
   /* ---------- lọc kiểu Excel ----------
      S.loc[f] = { vals: Set nhãn được giữ | null, dk: điều kiện số ">10", "10-20"… | '' } */
-  const LA_SO = (k) => ['usd', 'n', 'n1', 'p', 'p2'].includes(k);
+  const LA_SO = (k) => ['usd', 'usd2', 'n', 'n1', 'p', 'p2'].includes(k);
   const nhan = (r, f) => {
     if (f === 'nhom') return r.nhom ?? 'Chưa đủ số';
     const v = r[f];
@@ -130,6 +130,8 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
+      const GIAI = { lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Item đã bán ÷ (item đã bán + tồn Available + Reserved + Inbound) — item bán tính trong khoảng ngày đang chọn, chọn "Cả mùa" để ra % bán cả mùa' };
+      if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
       if (kieu === 'chon') {
@@ -202,7 +204,7 @@
     const tim = el('input', 'loc-tim'); tim.type = 'search'; tim.placeholder = 'Tìm giá trị…'; pop.append(tim);
     const tatCa = el('label', 'loc-muc tat-ca'); const cbAll = el('input'); cbAll.type = 'checkbox'; tatCa.append(cbAll, el('span', null, '(Chọn tất cả)')); pop.append(tatCa);
     const list = el('div', 'loc-list'); pop.append(list);
-    const fmt = (k) => (so && k !== '(Trống)' ? (kieu === 'usd' ? NB.fUSD(Number(k)) : kieu.startsWith('p') ? NB.fP(Number(k)) : k) : k);
+    const fmt = (k) => (so && k !== '(Trống)' ? (kieu === 'usd' || kieu === 'usd2' ? NB.fUSD(Number(k)) : kieu.startsWith('p') ? NB.fP(Number(k)) : k) : k);
     const cbs = [];
     const ve = () => {
       const q = tim.value.trim().toLowerCase();
@@ -405,7 +407,7 @@
           continue;
         }
         if (kieu === 's') { td(v || '—', 'trai c-' + f); continue; }
-        const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
+        const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'usd2' ? d3.format('$,.2f')(v).replace('$-', '-$') : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
         if ((f === 'tacos' && v != null && v > tacosMax) || ((f === 'loi_nhuan' || f === 'lai_uoc') && v < 0)) c.className = 'nb-bad';
       }

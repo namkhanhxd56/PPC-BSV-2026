@@ -134,6 +134,9 @@ dash.calc('dg_bang', {
         du_bao_rev: kh?.du_bao_units != null && gia ? kh.du_bao_units * gia : null,
         di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, mua_ngay: o.mua_ngay, ads_rep: o.ads_rep, anh: o.anh || '', anh_v: o.anh_v || 0,
         ton_av: o.ton?.av ?? null, ton_res: o.ton?.res ?? null, ton_in: o.ton?.inb ?? null, ton_ngay: o.ton?.ngay ?? null,
+        /* Lãi / item = Lãi ÷ item bán trong khoảng; % đã bán = item bán ÷ (item bán + tồn Available + Reserved + Inbound) */
+        lai_item: o.units ? Math.round((o.loi_nhuan / o.units) * 100) / 100 : null,
+        pct_ban: o.ton ? DG.chia(o.units, o.units + Number(o.ton.av || 0) + Number(o.ton.res || 0) + Number(o.ton.inb || 0)) : null,
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '', nhom_tay: o.tay.nhom_tay ?? '',
       };
     });
