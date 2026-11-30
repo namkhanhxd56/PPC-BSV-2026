@@ -11,6 +11,23 @@ window.API = (() => {
   async function napLai() {
     try {
       const d = await json(await fetch('/api/du-lieu'));
+      /* Trang dự án (/bsv-boh, /seaven): số 2026 chỉ giữ các acc có mẫu của người quản lý dự án.
+         Số 2025 (tham chiếu, "Toàn bộ store") và tổng "Toàn bộ store" 2026 giữ nguyên. Trang tổng (/) giữ hết. */
+      if (dash.duAn) {
+        const ten = dash.duAn.nguoi;
+        const acc = new Set((d.mau_quan_ly || []).filter((m) => (m.nguoi || 'Nguyễn Khánh') === ten).map((m) => m.acc));
+        const giu = (a, nam) => a === 'Toàn bộ store' || String(nam) === '2025' || acc.has(a);
+        d.ngay = d.ngay.filter((r) => giu(r[0], r[1]));
+        d.asin_ngay = d.asin_ngay.filter((r) => giu(r[0], r[1]));
+        d.ads_ngay = (d.ads_ngay || []).filter((r) => acc.has(r[0]));
+        d.san_pham = (d.san_pham || []).filter((r) => acc.has(r[0]));
+        d.ton_kho = (d.ton_kho || []).filter((r) => acc.has(r[0]));
+        d.ads_acc = (d.ads_acc || []).filter((r) => acc.has(r.acc));
+        d.di_sl = (d.di_sl || []).filter((r) => acc.has(r[0]));
+        d.ds_acc = (d.ds_acc || []).filter((a) => acc.has(a));
+        d.ngay_file_lai = (d.ngay_file_lai || []).filter(([a]) => acc.has(a));
+        if (d.nguon_sale?.pham_vi) d.nguon_sale.pham_vi = Object.fromEntries(Object.entries(d.nguon_sale.pham_vi).filter(([a]) => acc.has(a)));
+      }
       dash.setSources({
         ngay: doiObj(d.cot.ngay, d.ngay), asin_ngay: doiObj(d.cot.asin_ngay, d.asin_ngay), ads_ngay: doiObj(d.cot.ads_ngay, d.ads_ngay),
         san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_tat_ca: (d.mau_quan_ly || []).map((m) => ({ ...m, nguoi: m.nguoi || 'Nguyễn Khánh' })), cai_dat: d.cai_dat || {},
