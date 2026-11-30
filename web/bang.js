@@ -421,7 +421,20 @@
           if (r.units) c.append(el('small', null, NB.fP(v)));
           continue;
         }
-        if (kieu === 'nhom') { const c = td(null, 'trai'); c.append(el('span', 'nb-pill ' + (NHOM_CLS[v] || 'it'), v ?? 'Chưa đủ số')); continue; }
+        if (kieu === 'nhom') {
+          const c = td(null, 'trai'); const pill = el('span', 'nb-pill ' + (NHOM_CLS[v] || 'it'), v ?? 'Chưa đủ số'); c.append(pill);
+          /* Lịch sử nhóm theo ngày số liệu (bản chụp mỗi ngày) — hiện khi rê chuột; đổi nhóm so với lần trước thì có mũi tên */
+          const ls = dash.data('lich_su_nhom'); const hs = ls.status === 'ok' ? ls.data?.nhom?.[key(r)] : null;
+          if (hs) {
+            const ds = ls.data.ngay.map((d, i) => [d, hs[i]]).filter(([, n]) => n);
+            if (ds.length) {
+              pill.title = 'Lịch sử nhóm (theo ngày số liệu):\n' + ds.slice(-14).map(([d, n]) => `${dmy(d)}  ${n}`).join('\n');
+              const truoc = ds.length > 1 ? ds[ds.length - 2][1] : null;
+              if (truoc && truoc !== ds.at(-1)[1]) c.append(el('small', 'nhom-doi', `từ ${truoc}`));
+            }
+          }
+          continue;
+        }
         if (kieu === 'rank' || kieu === 'rank2') {
           const c = td(v ?? '—', 'trai nb-name');
           const kw = kieu === 'rank' ? r.rank_kw + (r.rank_sv ? ' (SV ' + NB.fN(r.rank_sv) + ')' : '') : r.rank_tot_kw + (r.rank_tot_ngay ? ' · ' + dmy(r.rank_tot_ngay) : '');
@@ -445,7 +458,7 @@
         }
         if (kieu === 'tay') {
           const c = td(null, 'c-tay');
-          const o = el('textarea'); o.rows = 1; o.value = v || ''; o.setAttribute('aria-label', (f === 'danh_gia' ? 'Đánh giá ' : 'Ghi chú ') + r.ma);
+          const o = el('textarea'); o.rows = 2; o.value = v || ''; o.setAttribute('aria-label', (f === 'danh_gia' ? 'Đánh giá ' : 'Ghi chú ') + r.ma);
           o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
           o.addEventListener('input', () => henLuu(r, f, o));
           o.addEventListener('change', () => luuNgay(r, f, o));

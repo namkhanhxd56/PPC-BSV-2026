@@ -106,6 +106,8 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.trang_thai_anh()))
             if p == "/api/du-bao/hanh-trinh":
                 return self._gui(200, _json(kho.hanh_trinh_du_bao()))
+            if p == "/api/lich-su-nhom":
+                return self._gui(200, _json(kho.lich_su_nhom()))
             if p == "/api/du-bao/csv":
                 body = kho.csv_hanh_trinh()
                 self.send_response(200)

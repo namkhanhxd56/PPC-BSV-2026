@@ -254,7 +254,8 @@ td.sua-duoc { cursor: text; }
 .nb-bang-chinh td.c-tay:hover .keo-o, .nb-bang-chinh td.c-tay:focus-within .keo-o { opacity: 1; }
 .nb-bang-chinh td.c-tay.keo-vung { background: color-mix(in srgb, var(--c1) 14%, transparent); box-shadow: inset 1px 0 0 var(--c1), inset -1px 0 0 var(--c1); }
 body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none; }
-.nb-bang-chinh td.c-tay textarea { width: 100%; box-sizing: border-box; min-height: 34px; font: inherit; font-size: 13px; resize: vertical; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--color-panel); color: var(--color-fg); }
+.nb-bang-chinh small.nhom-doi { display: block; margin-top: 3px; font-size: 11px; color: var(--color-fg-muted); }
+.nb-bang-chinh td.c-tay textarea { width: 100%; box-sizing: border-box; min-height: 52px; font: inherit; font-size: 13px; resize: vertical; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--color-panel); color: var(--color-fg); }
 .nb-bang-chinh td.c-tay textarea:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
 .nb-bang-chinh td.c-tay textarea.da-luu { border-color: var(--color-ok); }
 .nb-bang-chinh td.c-tay textarea.loi { border-color: var(--color-bad); }
@@ -522,7 +523,7 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
           <option value="tyle|Tất cả|sales">Theo tỷ lệ acc · tất cả account (sale $)</option>
         </select>
       </label>
-      <a class="nb-btn-sm" id="ht-csv" href="/api/du-bao/csv">Tải CSV theo từng mẫu</a>
+      <a class="nb-btn-sm" id="ht-csv" href="/api/du-bao/csv" title="Mỗi dòng = một bản chụp × một mẫu: dự báo + nhóm phân loại lúc chụp và các chỉ số xếp nhóm">Tải CSV theo từng mẫu (dự báo + nhóm)</a>
     </div>
     <div class="nb-chart small" data-draw="c-hanh-trinh" id="bieu-do-hanh-trinh"></div>
     <div class="nb-table-wrap">

@@ -1031,16 +1031,40 @@ def hanh_trinh_du_bao() -> list[dict]:
 
 
 def csv_hanh_trinh() -> bytes:
-    """Mỗi dòng = một bản chụp × một mẫu: dự báo orders còn lại (thấp / cơ sở / cao) + đã bán lúc chụp."""
+    """Mỗi dòng = một bản chụp × một mẫu: dự báo orders còn lại (thấp / cơ sở / cao) + đã bán lúc chụp
+    + nhóm phân loại lúc chụp và các chỉ số dùng để xếp nhóm (bản chụp từ 30/11/2026)."""
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["luc_luu", "so_lieu_den", "acc", "asin", "ma", "da_ban_luc_luu", "du_bao_con_lai", "thap", "cao", "ca_mua_du_kien", "mau_2025_khop_nhat"])
+    w.writerow(["luc_luu", "so_lieu_den", "acc", "asin", "ma", "da_ban_luc_luu", "du_bao_con_lai", "thap", "cao", "ca_mua_du_kien", "mau_2025_khop_nhat",
+                "nhom_theo_acc", "nhom_tat_ca_acc", "units_7_ngay", "units_7_ngay_truoc", "tacos_7_ngay", "bien_lai_7_ngay", "tang_so_voi_acc"])
     with ket_noi() as c:
         for r in c.execute("SELECT luc, ngay_du_lieu, theo_mau FROM du_bao_luu ORDER BY id"):
             for m in json.loads(r["theo_mau"] or "[]"):
-                acc, asin, ma, da, db, th, ca, k1 = (m + [None] * 8)[:8]
-                w.writerow([r["luc"], r["ngay_du_lieu"], acc, asin, ma, da, db, th, ca, (da or 0) + (db or 0), k1])
+                acc, asin, ma, da, db, th, ca, k1, n1, n2, u7, u0, tc, bl, tg = (m + [None] * 15)[:15]
+                w.writerow([r["luc"], r["ngay_du_lieu"], acc, asin, ma, da, db, th, ca, (da or 0) + (db or 0), k1, n1, n2, u7, u0, tc, bl, tg])
     return ("\ufeff" + out.getvalue()).encode("utf-8")
+
+
+def lich_su_nhom() -> dict:
+    """Nhóm phân loại theo từng ngày số liệu (lấy bản chụp cuối cùng của mỗi ngày).
+    Trả {ngay: [...], nhom: {"acc|asin": [nhóm theo acc ở từng ngày, None nếu chưa có]}}."""
+    with ket_noi() as c:
+        ds = c.execute("SELECT ngay_du_lieu, theo_mau FROM du_bao_luu WHERE id IN "
+                       "(SELECT MAX(id) FROM du_bao_luu GROUP BY ngay_du_lieu) ORDER BY ngay_du_lieu").fetchall()
+    ngay, nhom = [], {}
+    for r in ds:
+        rows = [m for m in json.loads(r["theo_mau"] or "[]") if len(m) >= 9]
+        if not rows:
+            continue
+        i = len(ngay)
+        ngay.append(r["ngay_du_lieu"])
+        for m in rows:
+            a = nhom.setdefault(f"{m[0]}|{m[1]}", [])
+            a.extend([None] * (i - len(a)))
+            a.append(m[8])
+    for a in nhom.values():
+        a.extend([None] * (len(ngay) - len(a)))
+    return {"ngay": ngay, "nhom": nhom}
 
 
 def _trang_thai_pg(c) -> dict:

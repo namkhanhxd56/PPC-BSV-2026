@@ -10,7 +10,7 @@
   function khoaHienTai() {
     const mh = dash.data('mo_hinh'), mq = dash.data('mau_quan_ly');
     if (mh.status !== 'ok' || mq.status !== 'ok' || !mh.data.length) return null;
-    return mh.data.map((r) => `${r.acc}:${r.ngay_cuoi}`).sort().join('|') + `|mau:${mq.data.length}`;
+    return mh.data.map((r) => `${r.acc}:${r.ngay_cuoi}`).sort().join('|') + `|mau:${mq.data.length}|v2`;  /* v2: bản chụp có thêm nhóm phân loại */
   }
 
   async function chup() {
@@ -21,6 +21,8 @@
     try {
       const chuan = CHUAN();
       const tong = { ty_le: {}, mau: {} };
+      /* Nhóm phân loại lúc chụp: theo từng acc (top % trong acc) và theo "Tất cả" (top % trên mọi acc) */
+      const nhomAcc = new Map(), nhomTatCa = new Map();
       for (const acc of [...(dash.data('ds_acc').data || []), 'Tất cả']) {
         tong.ty_le[acc] = {};
         for (const do_do of ['units', 'sales']) {
@@ -28,6 +30,7 @@
             const t = dash.data('tong_ket').data?.[0];
             if (t) tong.ty_le[acc][do_do] = { da_ban: t.da_ban, con_lai: t.con_lai, thap: t.con_lai_thap, cao: t.con_lai_cao, ca_mua: t.ca_mua, den: t.den, het: t.het };
             if (do_do === 'units') {
+              for (const b of dash.data('bcg').data || []) (acc === 'Tất cả' ? nhomTatCa : nhomAcc).set(b.acc + '|' + b.asin, b);
               const m = dash.data('theo_doi_tong').data?.[0];
               if (m) tong.mau[acc] = { da_ban: m.da_ban, con_lai: m.du_bao, thap: m.du_bao_thap, cao: m.du_bao_cao, ca_mua: m.ca_mua, so_ma: m.so_ma, dang_ban: m.dang_ban };
             }
@@ -35,7 +38,13 @@
         }
       }
       const theo_mau = dash.tinhVoi({ ...chuan, acc: 'Tất cả' }, () => (dash.data('theo_doi').data || [])
-        .map((r) => [r.acc, r.asin, r.ma, r.da_ban, r.du_bao_units, r.du_bao_thap, r.du_bao_cao, r.khop_1]));
+        .map((r) => {
+          const k = r.acc + '|' + r.asin, b = nhomAcc.get(k), t = nhomTatCa.get(k);
+          const so = (x, n) => (x == null ? null : Math.round(x * 10 ** n) / 10 ** n);
+          /* 0–7: dự báo như cũ; 8–14: nhóm theo acc, nhóm theo tất cả, units 7 ngày, units 7 ngày trước, TACoS, biên lãi, tăng so với acc */
+          return [r.acc, r.asin, r.ma, r.da_ban, r.du_bao_units, r.du_bao_thap, r.du_bao_cao, r.khop_1,
+            b?.nhom ?? 'Chưa bán', t?.nhom ?? 'Chưa bán', b?.units ?? 0, b?.units_truoc ?? 0, so(b?.tacos, 4), so(b?.bien_lai, 4), so(b?.tang_tuong_doi, 3)];
+        }));
       const ngay = (dash.data('mo_hinh').data || []).map((r) => r.ngay_cuoi).sort().at(-1);
       await API.post('/api/du-bao/luu', { khoa, ngay_du_lieu: ngay, tham_so: chuan, tong, theo_mau });
       khoaDaChup = khoa;
@@ -45,6 +54,7 @@
   }
   async function napHanhTrinh() {
     try { dash.setSources({ hanh_trinh: await (await fetch('/api/du-bao/hanh-trinh')).json() }); } catch {}
+    try { dash.setSources({ lich_su_nhom: await (await fetch('/api/lich-su-nhom')).json() }); } catch {}
   }
 
   /* Đọc giá trị theo lựa chọn "Xem" */
