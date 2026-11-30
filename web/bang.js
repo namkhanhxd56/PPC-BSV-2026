@@ -23,7 +23,7 @@
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Orders', 'n', true], ['don_ngay', 'Orders/ngày', 'n1', true],
     ['NGAY', 'Orders / Ads mỗi ngày', 'nhom-ngay', false],
-    ['ads', 'Ads spend', 'usd', true],
+    ['ads', 'Ads spend', 'usd2', true],
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
     ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true], ['lai_item', 'Lãi / item', 'usd2', true], ['pct_ban', '% đã bán', 'p', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
