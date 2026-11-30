@@ -76,6 +76,9 @@
     if (q === '-' || q.toLowerCase() === 'trống') return v == null || v === '';
     if (v == null) return false;
     const x = kieu === 'p' || kieu === 'p2' ? v * 100 : v;
+    /* Nhiều điều kiện cùng lúc (phải đúng hết): ">1 <2", ">1 và <2", ">1 & <2", ">1; <2", ">1<2" */
+    const phan = q.split(/\s*[&;]\s*|\s+(?:và|and)\s+|\s+(?=[<>=])|(?<=[\d%])(?=[<>=])/i).filter(Boolean);
+    if (phan.length > 1) return phan.every((p) => dungDk(v, p, kieu));
     const m = q.replace(',', '.').match(/^(>=|<=|>|<|=)?\s*(-?\d+(?:\.\d+)?)\s*(?:-\s*(-?\d+(?:\.\d+)?))?\s*%?$/);
     if (!m) return true;
     const a = Number(m[2]);
@@ -198,7 +201,8 @@
     let dk = null;
     if (so) {
       const lb = el('label', 'loc-dk', 'Điều kiện ');
-      dk = el('input'); dk.type = 'text'; dk.value = cu.dk || ''; dk.placeholder = kieu.startsWith('p') ? '>30  (theo %)' : '>10, <5, 10-20';
+      dk = el('input'); dk.type = 'text'; dk.value = cu.dk || ''; dk.placeholder = kieu.startsWith('p') ? '>30 <50  (theo %)' : '>1 <2, 10-20, <5';
+      dk.title = 'Một điều kiện: >10, <5, >=3, =0, 10-20. Hai đầu: gõ cả hai, vd ">1 <2" hoặc ">1 và <2" (phải đúng cả hai). "-" = ô trống.';
       lb.append(dk); pop.append(lb);
     }
     const tim = el('input', 'loc-tim'); tim.type = 'search'; tim.placeholder = 'Tìm giá trị…'; pop.append(tim);
