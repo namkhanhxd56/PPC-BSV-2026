@@ -227,7 +227,10 @@ dash.calc('khop', {
       /* Khoảng thấp – cao: phân vị TỔNG đến 24/12 của từng mẫu khớp (theo mức tin cậy), quy ra tỷ lệ so với trung vị,
          áp đều cho mọi ngày — tránh cộng biên từng ngày làm khoảng phình quá mức */
       const tongK = top.map((t) => { let x = 0; for (let i = L + 1; i <= END; i++) x += sc(t) * t.b.m[i]; return x; });
-      const medT = q(tongK, 0.5), rLo = medT > 0 ? q(tongK, TC[0]) / medT : 0.7, rHi = medT > 0 ? q(tongK, TC[1]) / medT : 1.3;
+      /* Nới khoảng theo tỷ lệ (mũ 1,5): thử lùi 15–22/11, tổng 7 ngày của từng mẫu nằm trong khoảng 50/80/90% lần lượt 57/82/89%
+         (không nới chỉ 45/70/79%); thử lại 23–25/11: 65/87/92% */
+      const NOI = 1.5;
+      const medT = q(tongK, 0.5), rLo = medT > 0 ? (q(tongK, TC[0]) / medT) ** NOI : 0.6, rHi = medT > 0 ? (q(tongK, TC[1]) / medT) ** NOI : 1.5;
       const d_co_so = [], d_thap = [], d_cao = [];
       for (let i = L + 1; i <= END; i++) {
         const v = top.map((t) => sc(t) * t.b.m[i]);

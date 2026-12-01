@@ -12,9 +12,28 @@
   const cacNgay = () => { const t = T(); const out = []; if (!t) return out; for (let d = t.tu; d <= (t.cot_den || t.den); d = DG.day(d, 1)) out.push(d); return out; };
 
   /* ---------- trạng thái bảng ---------- */
-  const S = { sap: { f: 'sales', chieu: -1 }, loc: {}, tim: '', nhom: '', chon: new Set(), moNgay: false };
-  try { const l = JSON.parse(localStorage.getItem('sale-orn-bang') || '{}'); S.moNgay = !!(l.moNgay ?? l.moDon); } catch {}
-  const luuMo = () => { try { localStorage.setItem('sale-orn-bang', JSON.stringify({ moNgay: S.moNgay })); } catch {} };
+  /* Nhóm cột Units / Ads: moMuc 0 = thu gọn (biểu đồ nhỏ), 1 = mở theo tuần, 2 = mở theo ngày (kèm cột cộng mỗi tuần) */
+  const S = { sap: { f: 'sales', chieu: -1 }, loc: {}, tim: '', nhom: '', chon: new Set(), moMuc: 0 };
+  try { const l = JSON.parse(localStorage.getItem('sale-orn-bang') || '{}'); S.moMuc = Number(l.moMuc ?? ((l.moNgay ?? l.moDon) ? 2 : 0)) || 0; } catch {}
+  const luuMo = () => { try { localStorage.setItem('sale-orn-bang', JSON.stringify({ moMuc: S.moMuc })); } catch {} };
+  /* Tuần thứ Hai -> Chủ nhật trong các ngày đang hiện */
+  function cacTuan(ngay) {
+    const out = [];
+    for (const d of ngay) {
+      const t = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (!out.length || t === 1) out.push({ t: 'tuan', ds: [] });
+      out.at(-1).ds.push(d);
+    }
+    for (const w of out) { w.a = w.ds[0]; w.b = w.ds.at(-1); }
+    return out;
+  }
+  /* Danh sách cột con đang hiện của nhóm Units / Ads */
+  function cotCon(ngay) {
+    const W = cacTuan(ngay);
+    if (S.moMuc === 1) return W;
+    if (S.moMuc === 2) return W.flatMap((w) => [...w.ds.map((d) => ({ t: 'ngay', d })), w]);
+    return [];
+  }
 
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
@@ -118,17 +137,27 @@
   const veLai = () => { dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); };
   dash.draw('dg-bang-head', (thead) => {
     const ngay = cacNgay();
-    const mo = () => S.moNgay;
-    const coNgay = S.moNgay && ngay.length;
+    const mo = () => S.moMuc > 0 && ngay.length;
+    const coNgay = mo();
+    const con = cotCon(ngay);
     const h1 = el('tr'), h2 = coNgay ? el('tr', 'nb-dong-ngay') : null;
     for (const [f, t, kieu, loc] of cotHien()) {
       const xuong = h2 ? 2 : 1;
       if (kieu === 'nhom-ngay') {
-        const nut = el('button', 'nb-sap', (mo(f) ? '▾ ' : '▸ ') + t);
-        nut.type = 'button'; nut.title = mo(f) ? 'Thu gọn các cột ngày' : 'Sổ ra từng ngày trong khoảng đang chọn';
-        nut.addEventListener('click', () => { S.moNgay = !S.moNgay; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
-        const th = el('th', 'nb-ngay-dau k-' + f); th.append(nut); keoChuyen(th, f);
-        if (mo(f)) { th.colSpan = ngay.length; for (const d of ngay) h2.append(el('th', 'nb-ngay', dmy(d))); } else th.rowSpan = xuong;
+        /* 2 nấc mở: Tuần (mỗi tuần 1 cột cộng) và Ngày (từng ngày + cột cộng cuối mỗi tuần); bấm lại nấc đang mở để thu gọn */
+        const th = el('th', 'nb-ngay-dau k-' + f);
+        th.append(el('span', 'nhom-ngay-ten', t + ' '));
+        for (const [n, ten, goi] of [[1, 'Tuần', 'Mở theo tuần (mỗi tuần cộng 1 cột)'], [2, 'Ngày', 'Mở theo từng ngày, kèm cột cộng mỗi tuần']]) {
+          const b = el('button', 'nb-btn-sm mo-nac' + (S.moMuc === n ? ' bat' : ''), (S.moMuc === n ? '▾ ' : '▸ ') + ten);
+          b.type = 'button'; b.title = S.moMuc === n ? 'Thu gọn' : goi; b.setAttribute('aria-pressed', String(S.moMuc === n));
+          b.addEventListener('click', (e) => { e.stopPropagation(); S.moMuc = S.moMuc === n ? 0 : n; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
+          th.append(b);
+        }
+        keoChuyen(th, f);
+        if (mo(f)) {
+          th.colSpan = con.length;
+          for (const x of con) h2.append(x.t === 'ngay' ? el('th', 'nb-ngay', dmy(x.d)) : el('th', 'nb-ngay nb-tuan', `Tuần ${dmy(x.a)}–${dmy(x.b)}`));
+        } else th.rowSpan = xuong;
         h1.append(th);
         continue;
       }
@@ -403,7 +432,19 @@
         if (kieu === 'asin') { const c = td(null, 'trai'); const a = el('a', 'nb-asin', r.asin); a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon'; c.append(a); continue; }
         if (kieu === 'nhom-ngay') {
           /* Một ô = orders (trên, tô xanh theo số) + ads spend (dưới). Bấm để mở biểu đồ chi tiết của mẫu. */
-          if (S.moNgay) for (const d of ngay) {
+          if (S.moMuc > 0) for (const sp of cotCon(ngay)) {
+            if (sp.t === 'tuan') {
+              /* Cột cộng tuần: units và ads của các ngày trong tuần */
+              let x = 0, a = 0, coSo = false, coSoLieu = false;
+              for (const d of sp.ds) { if (r.theo_ngay[d] != null) { x += r.theo_ngay[d]; coSoLieu = true; } a += r.ads_theo_ngay[d] || 0; if (r.ngay_co_so && d <= r.ngay_co_so) coSo = true; }
+              const c = td(null, 'nb-ngay nb-tuan o2 nb-mo-ct' + (x || a || coSo ? '' : ' rong'));
+              const tren = el('span', 'o2-u', coSoLieu || coSo ? NB.fN(x) : ''), duoi = el('span', 'o2-a', a ? '$' + d3.format(',.2f')(a) : '');
+              if (x > 0) { const m = Math.min(x / sp.ds.length, 5) / 5; tren.style.background = `color-mix(in srgb, var(--color-ok) ${Math.round(14 + m * 62)}%, var(--color-bg))`; if (m >= 0.8) tren.classList.add('dam'); }
+              c.append(tren, duoi); c.title = `Tuần ${dmy(sp.a)}–${dmy(sp.b)} · Units ${x} · Ads $${a.toFixed(2)} — bấm để xem biểu đồ`;
+              c.addEventListener('click', () => CT.mo(r));
+              continue;
+            }
+            const d = sp.d;
             const x = r.theo_ngay[d], a = r.ads_theo_ngay[d];
             const c = td(null, 'nb-ngay o2 nb-mo-ct' + (x || a || (r.ngay_co_so && d <= r.ngay_co_so) ? '' : ' rong'));
             /* Ngày đã có số (≤ ngày mới nhất của acc) mà mẫu không bán: hiện 0 */
@@ -493,7 +534,11 @@
     let daGhiTen = false;
     for (const [f, , kieu] of cotHien()) {
       if (kieu === 'nhom-ngay') {
-        if (S.moNgay) for (const d of ngay) { const s = R.reduce((t, r) => t + (Number(r.theo_ngay[d]) || 0), 0); trT.append(el('td', 'nb-ngay k-' + f, s ? NB.fN(s) : '')); }
+        if (S.moMuc > 0) for (const sp of cotCon(ngay)) {
+          const ds = sp.t === 'tuan' ? sp.ds : [sp.d];
+          const s = R.reduce((t, r) => t + ds.reduce((u, d) => u + (Number(r.theo_ngay[d]) || 0), 0), 0);
+          trT.append(el('td', 'nb-ngay k-' + f + (sp.t === 'tuan' ? ' nb-tuan' : ''), s ? NB.fN(s) : ''));
+        }
         else trT.append(el('td', 'k-' + f));
         continue;
       }
