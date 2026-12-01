@@ -848,15 +848,29 @@ dash.draw('bang', (tb) => {
       const v = r[f];
       if (kieu === 'anh') {
         const c = td(null, 'db-anh');
-        const src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? (/^https?:/.test(r.anh) ? r.anh : `https://lh3.googleusercontent.com/d/${r.anh}=w80`) : '';
-        if (src) { const im = document.createElement('img'); im.src = src; im.loading = 'lazy'; im.alt = r.ma || r.asin; im.width = 26; im.height = 26; im.addEventListener('error', () => im.remove()); c.append(im); }
+        const src = (w) => (r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? (/^https?:/.test(r.anh) ? r.anh : `https://lh3.googleusercontent.com/d/${r.anh}=w${w}`) : '');
+        if (src(120)) {
+          const a = document.createElement('a'); a.href = src(900); a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở ảnh lớn';
+          a.addEventListener('click', (e) => e.stopPropagation());
+          const im = document.createElement('img'); im.src = src(120); im.loading = 'lazy'; im.alt = r.ma || r.asin; im.width = 52; im.height = 52;
+          im.addEventListener('error', () => a.remove()); a.append(im); c.append(a);
+        }
         continue;
       }
       if (kieu === 'nhom') { const c = td(null, 'trai'); const p = document.createElement('span'); p.className = 'nb-pill ' + (NHOM_CLS[v] || 'it'); p.textContent = v ?? '—'; c.append(p); continue; }
+      if ((f === 'asin' || f === 'khop_1') && v) {
+        /* Bấm ASIN để mở trang Amazon (không chọn dòng) */
+        const c = td(null, 'trai'); const a = document.createElement('a'); a.className = 'nb-asin'; a.textContent = v;
+        a.href = 'https://www.amazon.com/dp/' + v; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon';
+        a.addEventListener('click', (e) => e.stopPropagation()); c.append(a); continue;
+      }
       if (kieu === 's') { td(v || '—', 'trai'); continue; }
       if (kieu === 'kl') {
         const c = td(null, 'trai'); if (!v) { c.textContent = '—'; continue; }
         const p = document.createElement('span'); p.className = 'nb-pill ' + ({ 'Thiếu hàng': 'cho', 'Thừa hàng': 'hoi', 'Đủ hàng': 'bo' }[v] || 'it'); p.textContent = v; c.append(p);
+        /* Số cái thiếu / thừa so với nhu cầu còn lại (làm tròn tới 10 cho dễ đặt hàng) */
+        const lech = r.chenh ?? 0, tron = (x) => Math.round(Math.abs(x) / 10) * 10 || Math.abs(x);
+        if (v !== 'Đủ hàng' && lech) { const s = document.createElement('small'); s.className = 'kl-so'; s.textContent = (lech < 0 ? 'thiếu ~' : 'thừa ~') + NB.fN(tron(lech)) + ' cái'; c.append(s); }
         p.title = `Nhu cầu còn lại ${NB.fN(r.du_bao_dung)} (${r.du_bao_tay != null ? 'chỉnh tay' : 'theo đường'}) · hàng còn lại theo KH ${NB.fN(r.ton)} (= ${r.hang_dau} ban đầu + ${NB.fN(r.di_hang)} đi thêm − ${NB.fN(r.da_ban)} đã bán) · chênh ${NB.fN(r.chenh)}`;
         continue;
       }
