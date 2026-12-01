@@ -16,9 +16,17 @@ dash.calc('mo_hinh', {
       /* Năm trước = TỔNG ornament toàn bộ store 2025 (file Sellerboard Summary), trừ acc có số 2025 của riêng nó */
       const ref = by[a]['2025'] ? a : (by['Toàn bộ store']?.['2025'] ? 'Toàn bộ store' : '630PM');
       const B = (by[ref] && by[ref]['2025']) || {};
-      const L = Object.keys(A).sort().at(-1);
+      /* Ngày cuối có số ĐỦ: bỏ các ngày cuối mới đồng bộ dở (sale < 50% trung vị 7 ngày trước đó — vd hôm nay giờ LA,
+         hay tổng toàn bộ store khi database BOHcom chưa về đủ số các store khác). Tối đa bỏ 3 ngày. */
+      const ks = Object.keys(A).sort();
+      let L = ks.at(-1), bo = 0;
+      while (bo < 3 && ks.length > 8) {
+        const i = ks.indexOf(L), truoc = ks.slice(Math.max(0, i - 7), i).map((d) => Number(A[d].sales) || 0).sort((x, y) => x - y);
+        const tv = truoc.length ? truoc[Math.floor(truoc.length / 2)] : 0;
+        if (tv > 0 && (Number(A[L].sales) || 0) < 0.5 * tv) { L = ks[i - 1]; bo++; } else break;
+      }
       const H = Object.keys(B).sort().at(-1) ?? L;
-      const row = { acc: a, ref, tham_chieu: ref + ' 2025', co_nam_truoc: !!by[a]['2025'], ngay_cuoi: L, ngay_het: H, cua_so: W };
+      const row = { acc: a, ref, tham_chieu: ref + ' 2025', co_nam_truoc: !!by[a]['2025'], ngay_cuoi: L, ngay_het: H, cua_so: W, ngay_bo: ks.filter((d) => d > L) };
       for (const m of ['sales', 'units']) {
         const ratio = (end) => {
           let x = 0, y = 0;
@@ -359,7 +367,8 @@ dash.calc('bcg', {
     const tacosMax = Number(p.tacos_max ?? 30) / 100, marginMin = Number(p.margin_min ?? 0) / 100, umin = Number(p.units_min ?? 3);
     const day = (s, k) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
     const M = {};
-    for (const r of mo_hinh) if (acc === 'Tất cả' ? r.acc !== 'Toàn bộ store' : r.acc === acc) M[r.acc] = r;
+    /* "Toàn bộ store" không có số theo mẫu → phân nhóm các mẫu quản lý như "Tất cả" */
+    for (const r of mo_hinh) if (acc === 'Tất cả' || acc === 'Toàn bộ store' ? r.acc !== 'Toàn bộ store' : r.acc === acc) M[r.acc] = r;
     const ten = new Map(san_pham.map((r) => [r.acc + '|' + r.asin, r]));
     const KH = new Map(khop.map((r) => [r.acc + '|' + r.asin, r]));
     const g = new Map(), tong = {};
