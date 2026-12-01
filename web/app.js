@@ -190,9 +190,20 @@ dash.calc('khop', {
     const TBm = muot(TB);
     for (const b of lib.values()) { b.lu = b.u.map(Math.log1p); b.la = b.a.map(Math.log1p); b.m = muot(b.u); }
     const q = (arr, f) => { const s = [...arr].sort((x, y) => x - y); const pos = (s.length - 1) * f; const lo = Math.floor(pos); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (pos - lo); };
+    /* Đà tăng của acc năm nay: units 7 ngày gần nhất ÷ 7 ngày trước đó (mọi mẫu của acc), lấy căn bậc hai (mức 0,5), kẹp 0,5–2,5.
+       Backtest 21–27/11/2026 (giả định số chỉ có đến ngày X, so 7 ngày sau): không có đà tăng thì dự báo thấp hơn thực tế ~32%;
+       có đà tăng acc 0,5 thì lệch tổng ~±11%; sai số tổng tuần từng mẫu ~56% (không đổi). Mẫu mới năm nay lên nhanh hơn nhịp mùa 2025. */
+    const DA = {};
+    for (const c of cur.values()) {
+      const L = ix(M[c.acc].ngay_cuoi), g = (DA[c.acc] ??= [0, 0]);
+      for (let i = L - 6; i <= L; i++) if (i >= 0) g[0] += c.u[i];
+      for (let i = L - 13; i <= L - 7; i++) if (i >= 0) g[1] += c.u[i];
+    }
+    const daAcc = (a) => { const g = DA[a]; return g ? Math.sqrt(Math.min(2.5, Math.max(0.5, (g[0] + 1) / (g[1] + 1)))) : 1; };
     const out = [];
     for (const c of cur.values()) {
       const L = ix(M[c.acc].ngay_cuoi);
+      const mDa = daAcc(c.acc);
       const from = Math.max(0, L - Wk + 1);
       let su = 0, sa = 0, tbw = 0;
       for (let i = from; i <= L; i++) { su += c.u[i]; sa += c.a[i]; tbw += TBm[i]; }
@@ -220,14 +231,14 @@ dash.calc('khop', {
       const d_co_so = [], d_thap = [], d_cao = [];
       for (let i = L + 1; i <= END; i++) {
         const v = top.map((t) => sc(t) * t.b.m[i]);
-        const base = alpha * q(v, 0.5) + (1 - alpha) * scTB * TBm[i];
+        const base = (alpha * q(v, 0.5) + (1 - alpha) * scTB * TBm[i]) * mDa;
         d_co_so.push(Math.round(base * 10) / 10); d_thap.push(Math.round(base * rLo * 10) / 10); d_cao.push(Math.round(base * rHi * 10) / 10);
       }
       const cong = (a) => Math.round(a.reduce((x, y) => x + y, 0));
       out.push({
         acc: c.acc, asin: c.asin, don_khop: su, spend_khop: Math.round(sa * 100) / 100,
         khop_1: top[0]?.asin ?? '', khop_2: top[1]?.asin ?? '', khop_3: top[2]?.asin ?? '',
-        lech_1: lech, tin_cay_khop: alpha,
+        lech_1: lech, tin_cay_khop: alpha, he_so_da: mDa,
         mau_khop: top.map((t) => t.asin).join(' '),
         he_so: top.map((t) => sc(t).toFixed(4)).join(' '),
         he_so_quy_mo: q(top.map(sc), 0.5),
