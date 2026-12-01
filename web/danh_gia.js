@@ -60,7 +60,9 @@ const DG = (() => {
     if (!ds.length) return lay('');
     return { rev: ds.reduce((s, x) => s + x.rev, 0), tu: ds.map((x) => x.tu).sort()[0], den: ds.map((x) => x.den).sort().at(-1) };
   }
-  return { day, sum, chia, khoang, rankCua, homNayLA, mucTieu };
+  /* Hàng ban đầu theo kế hoạch: mỗi mẫu 100 cái (số kế hoạch, chưa có số thật) */
+  const HANG_DAU = 100;
+  return { day, sum, chia, khoang, rankCua, homNayLA, mucTieu, HANG_DAU };
 })();
 
 dash.calc('dg_bang', {
@@ -136,7 +138,10 @@ dash.calc('dg_bang', {
         ton_av: o.ton?.av ?? null, ton_res: o.ton?.res ?? null, ton_in: o.ton?.inb ?? null, ton_ngay: o.ton?.ngay ?? null,
         /* Lãi / item = Lãi ÷ item bán trong khoảng; % đã bán = item bán ÷ (item bán + tồn Available + Reserved + Inbound) */
         lai_item: o.units ? Math.round((o.loi_nhuan / o.units) * 100) / 100 : null,
-        pct_ban: o.ton ? DG.chia(o.units, o.units + Number(o.ton.av || 0) + Number(o.ton.res || 0) + Number(o.ton.inb || 0)) : null,
+        /* Hàng theo kế hoạch (không dùng tồn thực tế): còn lại = đã đi thêm + ban đầu − đã bán cả mùa;
+           % đã bán = đã bán cả mùa ÷ (ban đầu + đã đi thêm) = đã bán ÷ (đã bán + còn lại theo KH) */
+        hang_dau: DG.HANG_DAU, con_lai_kh: o.di_hang + DG.HANG_DAU - o.mua_units,
+        pct_ban: DG.chia(o.mua_units, DG.HANG_DAU + o.di_hang),
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '', nhom_tay: o.tay.nhom_tay ?? '',
       };
     });

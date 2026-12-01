@@ -25,10 +25,10 @@
     ['NGAY', 'Units / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd2', true],
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
-    ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true], ['lai_item', 'Lãi / item', 'usd2', true], ['pct_ban', '% đã bán', 'p', true],
+    ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true], ['lai_item', 'Lãi / item', 'usd2', true], ['pct_ban', '% đã bán (theo KH)', 'p', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
     ['ton_av', 'Available', 'n', true], ['ton_res', 'Reserved', 'n', true], ['ton_in', 'Inbound', 'n', true],
-    ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true],
+    ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['hang_dau', 'Hàng ban đầu', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true], ['con_lai_kh', 'Hàng còn lại theo KH', 'n', true],
     ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
   const TEN_COT = Object.fromEntries(COT.map(([f, t]) => [f, t || (f === 'them' ? 'Nút đi hàng' : f === 'chon' ? 'Ô chọn' : f)]));
@@ -133,7 +133,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Item đã bán ÷ (item đã bán + tồn Available + Reserved + Inbound) — item bán tính trong khoảng ngày đang chọn, chọn "Cả mùa" để ra % bán cả mùa' };
+      const GIAI = { lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -483,12 +483,12 @@
         if (kieu === 's') { td(v || '—', 'trai c-' + f); continue; }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'usd2' ? d3.format('$,.2f')(v).replace('$-', '-$') : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
-        if ((f === 'tacos' && v != null && v > tacosMax) || ((f === 'loi_nhuan' || f === 'lai_uoc') && v < 0)) c.className = 'nb-bad';
+        if ((f === 'tacos' && v != null && v > tacosMax) || ((f === 'loi_nhuan' || f === 'lai_uoc' || f === 'con_lai_kh') && v < 0)) c.className = 'nb-bad';
       }
       frag.append(tr);
     }
     /* Dòng Tổng (các dòng đang hiện, theo bộ lọc) — dính ở đáy khung bảng */
-    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', di_hang: 'n' };
+    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', di_hang: 'n', hang_dau: 'n', con_lai_kh: 'n' };
     const trT = el('tr', 'dong-tong');
     let daGhiTen = false;
     for (const [f, , kieu] of cotHien()) {

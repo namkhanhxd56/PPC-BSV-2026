@@ -258,8 +258,10 @@ dash.calc('xem_khop', {
 dash.calc('theo_doi', {
   title: 'Mẫu đang quản lý',
   description: 'Mỗi mẫu trong danh sách quản lý: đã bán từ 01/11, 7 ngày gần nhất, TACoS, nhóm BCG, mẫu 2025 khớp nhất và dự báo orders còn lại theo khớp đường.',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg', 'ton_kho', 'du_bao_tay'],
-  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg, ton_kho, du_bao_tay) => {
+  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg', 'ton_kho', 'du_bao_tay', 'di_sl'],
+  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg, ton_kho, du_bao_tay, di_sl) => {
+    const DI = new Map();
+    for (const d of di_sl) DI.set(d.acc + '|' + d.asin, (DI.get(d.acc + '|' + d.asin) ?? 0) + Number(d.so_luong || 0));
     const acc = dash.params().acc ?? '630PM';
     /* Tồn mới nhất của từng acc (Available + Reserved + Inbound) */
     const ngayTon = {}, TON = new Map();
@@ -292,16 +294,18 @@ dash.calc('theo_doi', {
       const k = m.acc + '|' + m.asin, o = agg.get(k), kh = KH.get(k), b = BC.get(k);
       const da_ban = o?.units ?? 0;
       const ls = TAY.get(k) || [], tay = ls.length ? ls.at(-1).so_luong : null;
-      const ton = TON.has(k) ? TON.get(k) : null;
+      const ton_tt = TON.has(k) ? TON.get(k) : null;
+      /* Ước lượng hàng theo KẾ HOẠCH, không theo tồn thực tế: còn lại = ban đầu (100) + đã đi thêm − đã bán cả mùa */
+      const di = DI.get(k) ?? 0, ton = DG.HANG_DAU + di - da_ban;
       /* Nhu cầu còn lại = dự báo chỉnh tay nếu có, không thì dự báo theo đường xu hướng (khớp mẫu 2025) */
       const can = tay ?? kh?.du_bao_units ?? null;
       const toc = (o?.u7 ?? 0) / 7;
       /* Kết luận: tồn < 90% nhu cầu = Thiếu; tồn > 130% nhu cầu (và dư ≥ 20 cái) = Thừa; còn lại Đủ */
-      const ket_luan = ton == null || can == null ? null
+      const ket_luan = can == null ? null
         : ton < can * 0.9 ? 'Thiếu hàng' : ton > can * 1.3 && ton - can >= 20 ? 'Thừa hàng' : 'Đủ hàng';
       return {
-        ton, du_bao_tay: tay, du_bao_dung: can, lich_su_tay: ls, chenh: ton != null && can != null ? ton - can : null,
-        ngay_du_ban: ton != null && toc > 0 ? Math.round(ton / toc) : null, ket_luan,
+        ton, ton_tt, hang_dau: DG.HANG_DAU, di_hang: di, du_bao_tay: tay, du_bao_dung: can, lich_su_tay: ls, chenh: ton != null && can != null ? ton - can : null,
+        ngay_du_ban: toc > 0 ? Math.max(0, Math.round(ton / toc)) : null, ket_luan,
         ma: m.ma, acc: m.acc, asin: m.asin, sku: m.sku, niche: m.niche, chay_ads: m.chay_ads, anh: m.anh || '', anh_v: m.anh_v || 0,
         units_cs: b?.units ?? 0, sales_cs: b?.sales ?? 0, tang_tuong_doi: b?.tang_tuong_doi ?? null, moi: !!b?.moi, tacos_cs: b?.tacos ?? null, bien_lai: b?.bien_lai ?? null,
         trang_thai: !o ? 'Chưa có số' : da_ban === 0 ? 'Chưa bán' : 'Đang bán',
@@ -770,7 +774,8 @@ const DB_COT = [
   ['khop_1', 'Khớp nhất (2025)', 's'], ['do_lech', 'Độ lệch', 'n2'],
   ['du_bao_units', 'Dự báo units còn lại (theo đường)', 'n'], ['du_bao_thap', 'Thấp', 'n'], ['du_bao_cao', 'Cao', 'n'],
   ['du_bao_tay', 'Dự báo chỉnh tay', 'tay'], ['ca_mua', 'Cả mùa', 'n'],
-  ['ton', 'Tồn (Avail+Res+Inb)', 'n'], ['ngay_du_ban', 'Đủ bán (ngày, theo tốc độ 7 ngày)', 'n'], ['chenh', 'Tồn − dự báo', 'n'], ['ket_luan', 'Kết luận', 'kl'],
+  ['hang_dau', 'Hàng ban đầu', 'n'], ['di_hang', 'Đã đi thêm', 'n'], ['ton', 'Hàng còn lại theo KH', 'n'], ['ngay_du_ban', 'Đủ bán (ngày, theo tốc độ 7 ngày)', 'n'],
+  ['chenh', 'Còn lại KH − dự báo', 'n'], ['ket_luan', 'Kết luận', 'kl'], ['ton_tt', 'Tồn thực tế (tham khảo)', 'n'],
 ];
 const DB_SO = (k) => ['n', 'n2', 'usd', 'p', 'x', 'tay'].includes(k);
 const dbNhan = (r, f) => (r[f] == null || r[f] === '' ? '(Trống)' : String(r[f]));
@@ -852,7 +857,7 @@ dash.draw('bang', (tb) => {
       if (kieu === 'kl') {
         const c = td(null, 'trai'); if (!v) { c.textContent = '—'; continue; }
         const p = document.createElement('span'); p.className = 'nb-pill ' + ({ 'Thiếu hàng': 'cho', 'Thừa hàng': 'hoi', 'Đủ hàng': 'bo' }[v] || 'it'); p.textContent = v; c.append(p);
-        p.title = `Nhu cầu còn lại ${NB.fN(r.du_bao_dung)} (${r.du_bao_tay != null ? 'chỉnh tay' : 'theo đường'}) · tồn ${NB.fN(r.ton)} · chênh ${NB.fN(r.chenh)}`;
+        p.title = `Nhu cầu còn lại ${NB.fN(r.du_bao_dung)} (${r.du_bao_tay != null ? 'chỉnh tay' : 'theo đường'}) · hàng còn lại theo KH ${NB.fN(r.ton)} (= ${r.hang_dau} ban đầu + ${NB.fN(r.di_hang)} đi thêm − ${NB.fN(r.da_ban)} đã bán) · chênh ${NB.fN(r.chenh)}`;
         continue;
       }
       if (kieu === 'tay') {
