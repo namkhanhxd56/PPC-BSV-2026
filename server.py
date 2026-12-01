@@ -115,6 +115,8 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p == "/api/du-bao/do-chinh-xac":
+                return self._gui(200, _json(kho.do_chinh_xac()))
             if p == "/api/lich-su-nhom":
                 return self._gui(200, _json(kho.lich_su_nhom()))
             if p == "/api/du-bao/csv":

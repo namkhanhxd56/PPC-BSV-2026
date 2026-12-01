@@ -151,20 +151,28 @@ dash.calc('tong_ket', {
 });
 
 dash.calc('khop', {
-  title: 'Khớp đường mẫu 2026 với mẫu 2025',
-  description: 'Mỗi mẫu năm nay so với mọi mẫu năm trước khác (bỏ chính ASIN đó) theo orders và spend mỗi ngày trong các ngày gần nhất; dự báo = các đường khớp nhất đi tiếp phần mùa còn lại.',
-  inputs: ['asin_ngay', 'mo_hinh'],
-  fn: (asin_ngay, mo_hinh) => {
+  title: 'Dự báo từng mẫu theo ngày đến 24/12',
+  description: 'Mỗi mẫu: dự báo units từng ngày từ ngày sau ngày có số gần nhất đến 24/12. Trộn (1) các mẫu ornament 2025 có đường orders + spend giống nhất và (2) hình dạng mùa của tổng ornament 2025, co theo mức bán của chính mẫu trong các ngày khớp.',
+  inputs: ['asin_ngay', 'mo_hinh', 'ngay'],
+  fn: (asin_ngay, mo_hinh, ngay) => {
+    /* Mô hình "tỷ lệ theo mùa" (seasonal ratio / analog forecasting):
+       dự báo ngày d = mức bán hiện tại của mẫu × (đường 2025 ngày d ÷ đường 2025 trong các ngày khớp).
+       - Đường 2025 dời 364 ngày cho trùng thứ trong tuần, làm mượt 3 ngày (bớt nhiễu ngày lẻ).
+       - Đường riêng: trung vị các mẫu 2025 khớp nhất (K mẫu). Đường chung: tổng ornament 2025.
+       - Trộn theo độ tin cậy khớp α = 1 − độ lệch/1,5 (kẹp 0,2–0,9): khớp tốt → tin đường riêng, khớp kém → dựa đường chung.
+       - Khoảng thấp–cao: phân vị của các mẫu khớp theo mức tin cậy chọn (50% / 80% / 90%). */
     const p = dash.params();
     const Wk = Math.min(30, Math.max(5, Number(p.so_ngay_khop ?? 14)));
     const K = Math.min(30, Math.max(1, Number(p.so_mau ?? 10)));
+    const TC = { 50: [0.25, 0.75], 80: [0.1, 0.9], 90: [0.05, 0.95] }[Number(p.tin_cay ?? 80)] ?? [0.1, 0.9];
     const M = {};
     for (const r of mo_hinh) M[r.acc] = r;
     if (!Object.keys(M).length) return [];
     const D0 = Date.UTC(2026, 10, 1);
     const ix = (s) => Math.round((Date.parse(s + 'T00:00:00Z') - D0) / 864e5);
-    const H = Math.max(...Object.values(M).map((r) => ix(r.ngay_het)));
-    const N = H + 1;
+    const ngayCua = (i) => new Date(D0 + i * 864e5).toISOString().slice(0, 10);
+    const END = ix('2026-12-24');
+    const N = Math.max(END, ...Object.values(M).map((r) => ix(r.ngay_het))) + 2;
     const lib = new Map(), cur = new Map();
     for (const r of asin_ngay) {
       const i = ix(r.ngay_khop);
@@ -175,45 +183,64 @@ dash.calc('khop', {
       else continue;
       o.u[i] += Number(r.units); o.a[i] += Number(r.ads);
     }
-    const L1 = new Map();
-    for (const b of lib.values()) { b.lu = b.u.map(Math.log1p); b.la = b.a.map(Math.log1p); }
+    const muot = (u) => { const v = new Float64Array(N); for (let i = 0; i < N; i++) { let s = 0, n = 0; for (let j = i - 1; j <= i + 1; j++) if (j >= 0 && j < N) { s += u[j]; n++; } v[i] = s / n; } return v; };
+    /* Đường chung: tổng ornament 2025 (theo ngày khớp) */
+    const TB = new Float64Array(N);
+    for (const r of ngay) if (r.nam === '2025' && r.acc === 'Toàn bộ store') { const i = ix(r.ngay_khop); if (i >= 0 && i < N) TB[i] += Number(r.units); }
+    const TBm = muot(TB);
+    for (const b of lib.values()) { b.lu = b.u.map(Math.log1p); b.la = b.a.map(Math.log1p); b.m = muot(b.u); }
     const q = (arr, f) => { const s = [...arr].sort((x, y) => x - y); const pos = (s.length - 1) * f; const lo = Math.floor(pos); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (pos - lo); };
     const out = [];
     for (const c of cur.values()) {
       const L = ix(M[c.acc].ngay_cuoi);
       const from = Math.max(0, L - Wk + 1);
-      let su = 0, sa = 0;
-      for (let i = from; i <= L; i++) { su += c.u[i]; sa += c.a[i]; }
+      let su = 0, sa = 0, tbw = 0;
+      for (let i = from; i <= L; i++) { su += c.u[i]; sa += c.a[i]; tbw += TBm[i]; }
       if (su <= 0) continue;
       const lu = [], la = [];
       for (let i = from; i <= L; i++) { lu.push(Math.log1p(c.u[i])); la.push(Math.log1p(c.a[i])); }
       const cand = [];
       for (const b of lib.values()) {
         if (b.asin === c.asin) continue;
-        let d = 0, bu = 0, rem = 0;
-        for (let i = from, j = 0; i <= L; i++, j++) { const x = lu[j] - b.lu[i], y = la[j] - b.la[i]; d += x * x + y * y; bu += b.u[i]; }
-        for (let i = L + 1; i <= H; i++) rem += b.u[i];
-        cand.push({ asin: b.asin, d: d / (L - from + 1), bu, rem });
+        let d = 0, bu = 0;
+        for (let i = from, j = 0; i <= L; i++, j++) { const x = lu[j] - b.lu[i], y = la[j] - b.la[i]; d += x * x + y * y; bu += b.m[i]; }
+        cand.push({ b, asin: b.asin, d: d / (L - from + 1), bu });
       }
       cand.sort((x, y) => x.d - y.d);
       const top = cand.slice(0, K);
       if (!top.length) continue;
       const sc = (t) => Math.min(4, Math.max(0.25, (su + 3) / (t.bu + 3)));
-      const f = top.map((t) => sc(t) * t.rem);
+      const lech = Math.sqrt(top[0].d);
+      const alpha = Math.min(0.9, Math.max(0.2, 1 - lech / 1.5));
+      const scTB = tbw > 0 ? su / tbw : 0;
+      /* Khoảng thấp – cao: phân vị TỔNG đến 24/12 của từng mẫu khớp (theo mức tin cậy), quy ra tỷ lệ so với trung vị,
+         áp đều cho mọi ngày — tránh cộng biên từng ngày làm khoảng phình quá mức */
+      const tongK = top.map((t) => { let x = 0; for (let i = L + 1; i <= END; i++) x += sc(t) * t.b.m[i]; return x; });
+      const medT = q(tongK, 0.5), rLo = medT > 0 ? q(tongK, TC[0]) / medT : 0.7, rHi = medT > 0 ? q(tongK, TC[1]) / medT : 1.3;
+      const d_co_so = [], d_thap = [], d_cao = [];
+      for (let i = L + 1; i <= END; i++) {
+        const v = top.map((t) => sc(t) * t.b.m[i]);
+        const base = alpha * q(v, 0.5) + (1 - alpha) * scTB * TBm[i];
+        d_co_so.push(Math.round(base * 10) / 10); d_thap.push(Math.round(base * rLo * 10) / 10); d_cao.push(Math.round(base * rHi * 10) / 10);
+      }
+      const cong = (a) => Math.round(a.reduce((x, y) => x + y, 0));
       out.push({
         acc: c.acc, asin: c.asin, don_khop: su, spend_khop: Math.round(sa * 100) / 100,
         khop_1: top[0]?.asin ?? '', khop_2: top[1]?.asin ?? '', khop_3: top[2]?.asin ?? '',
-        lech_1: top[0] ? Math.sqrt(top[0].d) : null,
+        lech_1: lech, tin_cay_khop: alpha,
         mau_khop: top.map((t) => t.asin).join(' '),
         he_so: top.map((t) => sc(t).toFixed(4)).join(' '),
         he_so_quy_mo: q(top.map(sc), 0.5),
-        du_bao_units: Math.round(q(f, 0.5)),
-        du_bao_thap: Math.round(q(f, 0.2)), du_bao_cao: Math.round(q(f, 0.8)),
+        /* Tổng dự báo = cộng các ngày chưa đến, từ ngày sau ngày có số gần nhất đến 24/12 */
+        ngay_dau: ngayCua(L + 1), d_co_so, d_thap, d_cao,
+        du_bao_units: cong(d_co_so), du_bao_thap: cong(d_thap), du_bao_cao: cong(d_cao),
+        toc_7: (() => { let s = 0; for (let i = Math.max(0, L - 6); i <= L; i++) s += c.u[i]; return s / 7; })(),
       });
     }
     return out;
   },
 });
+
 
 dash.calc('xem_khop', {
   title: 'Mẫu đang xem và 3 mẫu 2025 khớp nhất',
@@ -304,6 +331,9 @@ dash.calc('theo_doi', {
       const ket_luan = can == null ? null
         : ton < can * 0.9 ? 'Thiếu hàng' : ton > can * 1.3 && ton - can >= 20 ? 'Thừa hàng' : 'Đủ hàng';
       return {
+        ngay_dau: kh?.ngay_dau ?? null, d_co_so: kh?.d_co_so ?? null, d_thap: kh?.d_thap ?? null, d_cao: kh?.d_cao ?? null,
+        tin_cay_khop: kh?.tin_cay_khop ?? null, toc_7: kh?.toc_7 ?? (o?.u7 ?? 0) / 7,
+        he_tay: tay != null && kh?.du_bao_units > 0 ? tay / kh.du_bao_units : tay === 0 ? 0 : 1,
         ton, ton_tt, hang_dau: DG.HANG_DAU, di_hang: di, du_bao_tay: tay, du_bao_dung: can, lich_su_tay: ls, chenh: ton != null && can != null ? ton - can : null,
         ngay_du_ban: toc > 0 ? Math.max(0, Math.round(ton / toc)) : null, ket_luan,
         ma: m.ma, acc: m.acc, asin: m.asin, sku: m.sku, niche: m.niche, chay_ads: m.chay_ads, anh: m.anh || '', anh_v: m.anh_v || 0,
@@ -342,44 +372,43 @@ dash.calc('theo_doi_tong', {
 
 dash.calc('theo_doi_ngay', {
   title: 'Mẫu đang quản lý theo ngày',
-  description: 'Orders thực tế mỗi ngày của các mẫu quản lý; dự báo = cộng từng mẫu, mỗi mẫu theo hình dạng trung bình các mẫu 2025 khớp, co giãn cho tổng bằng mức cơ sở (trung vị) của mẫu đó.',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh'],
-  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh) => {
+  description: 'Units thực tế mỗi ngày của các mẫu quản lý; dự báo từng ngày đến 24/12 = cộng dự báo ngày của từng mẫu (đã nhân theo dự báo chỉnh tay nếu có), kèm khoảng thấp – cao.',
+  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'du_bao_tay'],
+  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, du_bao_tay) => {
     const acc = dash.params().acc ?? '630PM';
     const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     const accs = [...new Set(mau_quan_ly.filter((r) => acc === 'Tất cả' || acc === 'Toàn bộ store' || r.acc === acc).map((r) => r.acc))];
     const M = Object.fromEntries(mo_hinh.filter((r) => accs.includes(r.acc)).map((r) => [r.acc, r]));
     if (!Object.keys(M).length) return [];
     const keys = new Set(mau_quan_ly.filter((r) => M[r.acc]).map((r) => r.acc + '|' + r.asin));
-    const mine = khop.filter((r) => keys.has(r.acc + '|' + r.asin));
-    const need = new Set(mine.flatMap((r) => r.mau_khop.split(' ')));
-    const lib = new Map(), act = new Map();
-    for (const r of asin_ngay) {
-      if (r.nam === '2025' && need.has(r.asin)) { const m = lib.get(r.asin) ?? new Map(); m.set(r.ngay_khop, (m.get(r.ngay_khop) ?? 0) + Number(r.units)); lib.set(r.asin, m); }
-      else if (r.nam === '2026' && keys.has(r.acc + '|' + r.asin) && r.ngay_khop <= M[r.acc].ngay_cuoi) { const k = r.acc + '|' + r.ngay_khop; act.set(k, (act.get(k) ?? 0) + Number(r.units)); }
-    }
+    const TAY = new Map(); for (const x of du_bao_tay) TAY.set(x.acc + '|' + x.asin, x.so_luong);
+    const act = new Map();
+    for (const r of asin_ngay) if (r.nam === '2026' && keys.has(r.acc + '|' + r.asin) && r.ngay_khop <= M[r.acc].ngay_cuoi) { const k = r.acc + '|' + r.ngay_khop; act.set(k, (act.get(k) ?? 0) + Number(r.units)); }
     const fc = new Map();
-    for (const r of mine) {
-      const ids = r.mau_khop.split(' '), sc = r.he_so.split(' ').map(Number), L = M[r.acc].ngay_cuoi;
-      const curve = [];
-      for (let d = day(L, 1); d <= M[r.acc].ngay_het; d = day(d, 1)) curve.push([d, ids.reduce((s, a, i) => s + sc[i] * (lib.get(a)?.get(d) ?? 0), 0) / ids.length]);
-      const tot = curve.reduce((s, x) => s + x[1], 0);
-      const k = tot > 0 ? (r.du_bao_units ?? 0) / tot : 0;
-      for (const [d, v] of curve) fc.set(r.acc + '|' + d, (fc.get(r.acc + '|' + d) ?? 0) + v * k);
+    const cong = (k, d, i, v) => { const o = fc.get(k + '|' + d) ?? [0, 0, 0]; o[i] += v; fc.set(k + '|' + d, o); };
+    for (const r of khop) {
+      if (!keys.has(r.acc + '|' + r.asin)) continue;
+      const tay = TAY.get(r.acc + '|' + r.asin), he = tay != null && r.du_bao_units > 0 ? tay / r.du_bao_units : tay === 0 ? 0 : 1;
+      r.d_co_so.forEach((v, j) => { const d = day(r.ngay_dau, j); cong(r.acc, d, 0, v * he); cong(r.acc, d, 1, r.d_thap[j] * he); cong(r.acc, d, 2, r.d_cao[j] * he); });
     }
     const minL = Object.values(M).map((r) => r.ngay_cuoi).sort()[0];
-    const het = Object.values(M).map((r) => r.ngay_het).sort().at(-1);
     const out = [];
-    let lk = 0;
-    for (let d = '2026-11-01'; d <= het; d = day(d, 1)) {
-      let v = 0;
-      for (const a of Object.keys(M)) v += d <= M[a].ngay_cuoi ? (act.get(a + '|' + d) ?? 0) : (fc.get(a + '|' + d) ?? 0);
-      lk += v;
-      out.push({ ngay: d, thuc: d <= minL ? v : null, du_bao: d > minL ? v : null, lk_thuc: d <= minL ? lk : null, lk_du_bao: d >= minL ? lk : null });
+    let lk = 0, lkT = 0, lkC = 0;
+    for (let d = '2026-11-01'; d <= '2026-12-24'; d = day(d, 1)) {
+      let v = 0, th = 0, ca = 0;
+      for (const a of Object.keys(M)) {
+        if (d <= M[a].ngay_cuoi) { const x = act.get(a + '|' + d) ?? 0; v += x; th += x; ca += x; }
+        else { const o = fc.get(a + '|' + d) ?? [0, 0, 0]; v += o[0]; th += o[1]; ca += o[2]; }
+      }
+      lk += v; lkT += d > minL ? th : v; lkC += d > minL ? ca : v;
+      if (d <= minL) { lkT = lk; lkC = lk; }
+      out.push({ ngay: d, thuc: d <= minL ? v : null, du_bao: d > minL ? v : null, thap: d > minL ? th : null, cao: d > minL ? ca : null,
+        lk_thuc: d <= minL ? lk : null, lk_du_bao: d >= minL ? lk : null, lk_thap: d >= minL ? lkT : null, lk_cao: d >= minL ? lkC : null });
     }
     return out;
   },
 });
+
 
 dash.calc('bcg', {
   title: 'Phân loại ASIN (Ngôi sao / Bò sữa / Câu hỏi / Con chó)',
@@ -535,7 +564,7 @@ const FIELDS = [
   ['f-acc', 'acc', (v) => v], ['f-do', 'do_do', (v) => v], ['f-cua-so', 'cua_so', Number],
   ['f-top', 'top_pct', Number], ['f-tang', 'tang_nguong', Number], ['f-tacos', 'tacos_max', Number],
   ['f-margin', 'margin_min', Number], ['f-umin', 'units_min', Number],
-  ['f-so-ngay-khop', 'so_ngay_khop', Number], ['f-so-mau', 'so_mau', Number],
+  ['f-so-ngay-khop', 'so_ngay_khop', Number], ['f-so-mau', 'so_mau', Number], ['f-tin-cay', 'tin_cay', Number],
 ];
 function syncFields() {
   const p = dash.params();
@@ -772,7 +801,7 @@ const DB_COT = [
   ['units_cs', 'Orders (cửa sổ)', 'n'], ['sales_cs', 'Sale (cửa sổ)', 'usd'], ['tang_tuong_doi', 'Tăng so với acc', 'x'],
   ['tacos_cs', 'TACoS', 'p'], ['bien_lai', 'Biên lãi', 'p'], ['da_ban', 'Đã bán (mùa)', 'n'],
   ['khop_1', 'Khớp nhất (2025)', 's'], ['do_lech', 'Độ lệch', 'n2'],
-  ['du_bao_units', 'Dự báo units còn lại (theo đường)', 'n'], ['du_bao_thap', 'Thấp', 'n'], ['du_bao_cao', 'Cao', 'n'],
+  ['du_bao_units', 'Dự báo units đến 24/12 (theo đường)', 'n'], ['du_bao_thap', 'Thấp', 'n'], ['du_bao_cao', 'Cao', 'n'],
   ['du_bao_tay', 'Dự báo chỉnh tay', 'tay'], ['ca_mua', 'Cả mùa', 'n'],
   ['hang_dau', 'Hàng ban đầu', 'n'], ['di_hang', 'Đã đi thêm', 'n'], ['ton', 'Hàng còn lại theo KH', 'n'], ['ngay_du_ban', 'Đủ bán (ngày, theo tốc độ 7 ngày)', 'n'],
   ['chenh', 'Còn lại KH − dự báo', 'n'], ['ket_luan', 'Kết luận', 'kl'], ['ton_tt', 'Tồn thực tế (tham khảo)', 'n'],
@@ -802,7 +831,7 @@ function dbDong() {
     return (typeof x === 'string' ? x.localeCompare(y, 'vi') : x - y) * DB.sap.chieu;
   });
 }
-const dbVeLai = () => { dash.draw('db-head'); dash.draw('bang'); dash.draw('bang-note'); };
+const dbVeLai = () => { for (const n of ['db-head', 'bang', 'bang-note', 'dbt-head', 'dbt-bang', 'dbt-ngay', 'dbt-chinh-xac']) dash.draw(n); };
 dash.draw('db-head', (thead) => {
   const tr = document.createElement('tr');
   for (const [f, t, kieu] of DB_COT) {
@@ -996,8 +1025,8 @@ function veTD(el, lk) {
   const d = dash.data('theo_doi_ngay');
   if (d.status !== 'ok' || !d.data?.length) return NB.state(el, d, 'Chưa có mẫu quản lý nào cho acc này.');
   const R = d.data.map((r) => ({ ...r, t: NB.parse(r.ngay) }));
-  const fa = lk ? 'lk_thuc' : 'thuc', fb = lk ? 'lk_du_bao' : 'du_bao';
-  const yMax = d3.max(R, (r) => Math.max(r[fa] ?? 0, r[fb] ?? 0));
+  const fa = lk ? 'lk_thuc' : 'thuc', fb = lk ? 'lk_du_bao' : 'du_bao', fl = lk ? 'lk_thap' : 'thap', fh = lk ? 'lk_cao' : 'cao';
+  const yMax = d3.max(R, (r) => Math.max(r[fa] ?? 0, r[fb] ?? 0, r[fh] ?? 0));
   const c = NB.chart(el, { height: lk ? 180 : 240, x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: d3.format('~s'), label: lk ? 'Orders cộng dồn của các mẫu quản lý, thực tế và dự báo' : 'Orders mỗi ngày của các mẫu quản lý, thực tế và dự báo' });
   c.off = c.slot / 2;
   const cx = (r) => c.x(r.t) + c.slot / 2;
@@ -1005,12 +1034,16 @@ function veTD(el, lk) {
   if (!lk) c.svg.append('g').selectAll('rect').data(R.filter((r) => r.thuc != null)).join('rect').attr('x', (r) => c.x(r.t) + (c.slot - c.bw) / 2).attr('width', c.bw).attr('y', (r) => c.y(r.thuc)).attr('height', (r) => c.y(0) - c.y(r.thuc)).style('fill', col);
   else c.svg.append('path').datum(R.filter((r) => r.lk_thuc != null)).attr('d', d3.line().x(cx).y((r) => c.y(r.lk_thuc))).style('fill', 'none').style('stroke', col).style('stroke-width', 2.5);
   const F = R.filter((r) => r[fb] != null);
+  /* Khoảng thấp – cao theo mức tin cậy đang chọn */
+  const B = R.filter((r) => r[fl] != null && r[fh] != null);
+  if (B.length) c.svg.append('path').datum(B).attr('d', d3.area().x(cx).y0((r) => c.y(r[fl])).y1((r) => c.y(r[fh]))).style('fill', col).style('opacity', 0.15);
   if (F.length) c.svg.append('path').datum(F).attr('d', d3.line().x(cx).y((r) => c.y(r[fb]))).style('fill', 'none').style('stroke', col).style('stroke-width', 3.2).style('stroke-dasharray', '7 4');
   if (lk && F.length) { const e = F.at(-1); c.svg.append('text').attr('class', 'nb-axis-t').attr('x', cx(e)).attr('y', c.y(e[fb]) - 8).attr('text-anchor', 'end').style('fill', 'var(--color-fg)').text(NB.fN(e[fb])); }
   NB.hover(el, c, R, (r) => [
     [NB.fDL(r.t)],
     r[fa] != null ? ['Thực tế', NB.fN(r[fa]), col] : null,
     r[fb] != null && r[fa] == null ? ['Dự báo', NB.fN(r[fb]), col, 'dash'] : null,
+    r[fl] != null && r[fa] == null ? ['Thấp – cao', NB.fN(r[fl]) + ' – ' + NB.fN(r[fh])] : null,
   ]);
 }
 dash.draw('c-td-ngay', (el) => veTD(el, false));
@@ -1056,3 +1089,133 @@ dash.draw('td-note', (el) => {
   const R = tdRows();
   el.textContent = R ? NB.fN(R.length) + ' mẫu, xếp theo cả mùa dự kiến. Bấm một mẫu đang bán để xem nó đang bám theo đường mẫu nào năm 2025. "Đã bán" tính từ 01/11/2026.' : '';
 });
+
+
+/* ---------- Dự báo hàng theo tuần đến 24/12 + so dự báo hôm trước với thực tế ---------- */
+(() => {
+  const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const dmy = (s) => s.slice(8, 10) + '/' + s.slice(5, 7);
+  const HET = '2026-12-24';
+  /* Tuần thứ Hai → Chủ nhật, từ ngày dự báo sớm nhất đến 24/12 */
+  function cacTuan(R) {
+    const dau = R.map((r) => r.ngay_dau).filter(Boolean).sort()[0];
+    if (!dau) return [];
+    const out = [];
+    let a = dau;
+    while (a <= HET) {
+      const t = new Date(a + 'T00:00:00Z').getUTCDay();
+      let b = day(a, (7 - t) % 7); if (b > HET) b = HET;
+      out.push([a, b]); a = day(b, 1);
+    }
+    return out;
+  }
+  /* Thực tế từng mẫu theo ngày */
+  function thucTe() {
+    const d = dash.data('asin_ngay'), m = new Map();
+    if (d.status !== 'ok') return m;
+    for (const r of d.data) if (r.nam === '2026') m.set(r.acc + '|' + r.asin + '|' + r.ngay_khop, (m.get(r.acc + '|' + r.asin + '|' + r.ngay_khop) ?? 0) + Number(r.units));
+    return m;
+  }
+  /* So dự báo lập hôm trước (ngày đầu của bản chụp) với thực tế ngày đó */
+  function soSanh(R) {
+    const cx = dash.data('do_chinh_xac'), mh = dash.data('mo_hinh');
+    if (cx.status !== 'ok' || mh.status !== 'ok') return null;
+    const keys = new Set(R.map((r) => r.acc + '|' + r.asin));
+    const cuoi = Object.fromEntries(mh.data.map((r) => [r.acc, r.ngay_cuoi]));
+    const TT = thucTe(), ngay = new Map(), mau = new Map();
+    for (const b of cx.data || []) {
+      for (const [k, [dau, v, tay, tong]] of Object.entries(b.mau)) {
+        if (!keys.has(k) || !v?.length) continue;
+        const acc = k.split('|')[0];
+        if (!cuoi[acc] || dau > cuoi[acc]) continue;  /* ngày đó chưa có số thực tế */
+        const he = tay != null && tong > 0 ? tay / tong : tay === 0 ? 0 : 1;
+        const f = v[0] * he, a = TT.get(k + '|' + dau) ?? 0;
+        const o = ngay.get(dau) ?? { f: 0, a: 0, n: 0 }; o.f += f; o.a += a; o.n++; ngay.set(dau, o);
+        const x = mau.get(k) ?? []; x.push([dau, f, a]); mau.set(k, x);
+      }
+    }
+    return { ngay: [...ngay.entries()].sort((x, y) => (x[0] < y[0] ? 1 : -1)), mau };
+  }
+  const R0 = () => (typeof dbDong === 'function' ? dbDong() : null);
+
+  dash.draw('dbt-head', (thead) => {
+    const R = R0(); thead.replaceChildren(); if (!R) return;
+    const tr = document.createElement('tr');
+    const th = (t, cls, title) => { const e = document.createElement('th'); e.textContent = t; if (cls) e.className = cls; if (title) e.title = title; tr.append(e); };
+    th('Ảnh', 'trai'); th('Mã', 'trai'); th('ASIN', 'trai'); th('Acc', 'trai');
+    th('Tốc độ 7 ngày (cái/ngày)', null, 'Units bán bình quân mỗi ngày trong 7 ngày có số gần nhất');
+    for (const [a, b] of cacTuan(R)) th(`${dmy(a)}–${dmy(b)}`, null, `Dự báo units từ ${dmy(a)} đến ${dmy(b)}`);
+    th('Tổng dự báo đến 24/12', null, 'Cộng dự báo các ngày chưa đến (đã nhân theo dự báo chỉnh tay nếu có)');
+    th('Thấp – cao'); th('Hàng còn lại theo KH'); th('Thiếu / thừa', 'trai');
+    th('Tin cậy khớp', null, 'Mức tin đường của các mẫu 2025 khớp (phần còn lại dựa vào đường tổng ornament 2025)');
+    th('Sai lệch dự báo (7 ngày)', null, 'Tổng |dự báo hôm trước − thực tế| ÷ tổng thực tế, 7 ngày gần nhất có so được');
+    thead.append(tr);
+  });
+
+  dash.draw('dbt-bang', (tb) => {
+    const R = R0(); tb.replaceChildren(); if (!R) return;
+    const W = cacTuan(R), ss = soSanh(R);
+    const tong = { tuan: W.map(() => 0), du: 0, th: 0, ca: 0, con: 0, toc: 0 };
+    for (const r of R) {
+      const tr = document.createElement('tr');
+      const td = (t, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (t != null) c.textContent = t; tr.append(c); return c; };
+      const ca = td(null, 'db-anh');
+      const src = r.anh_v ? `/anh/${encodeURIComponent(r.acc)}/${r.asin}?v=${r.anh_v}` : r.anh ? (/^https?:/.test(r.anh) ? r.anh : `https://lh3.googleusercontent.com/d/${r.anh}=w100`) : '';
+      if (src) { const im = document.createElement('img'); im.src = src; im.loading = 'lazy'; im.alt = r.ma || r.asin; im.width = 44; im.height = 44; im.addEventListener('error', () => im.remove()); ca.append(im); }
+      td(r.ma || '—', 'trai');
+      const cAsin = td(null, 'trai'); const a = document.createElement('a'); a.className = 'nb-asin'; a.textContent = r.asin; a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; cAsin.append(a);
+      td(r.acc, 'trai');
+      td(d3.format(',.1f')(r.toc_7 ?? 0)); tong.toc += r.toc_7 ?? 0;
+      const he = r.he_tay ?? 1, d = r.d_co_so || [];
+      W.forEach(([x, y], i) => {
+        let s = 0;
+        if (r.ngay_dau) d.forEach((v, j) => { const n = day(r.ngay_dau, j); if (n >= x && n <= y) s += v * he; });
+        tong.tuan[i] += s; td(r.ngay_dau ? NB.fN(Math.round(s)) : '—');
+      });
+      const du = r.du_bao_dung, th = Math.round((r.du_bao_thap ?? 0) * he), cao = Math.round((r.du_bao_cao ?? 0) * he);
+      const cd = td(du == null ? '—' : NB.fN(du)); if (r.du_bao_tay != null) { const s = document.createElement('small'); s.textContent = 'chỉnh tay'; cd.append(s); }
+      td(du == null ? '—' : `${NB.fN(th)} – ${NB.fN(cao)}`);
+      td(NB.fN(r.ton));
+      const ck = td(null, 'trai');
+      if (r.ket_luan) {
+        const p = document.createElement('span'); p.className = 'nb-pill ' + ({ 'Thiếu hàng': 'cho', 'Thừa hàng': 'hoi', 'Đủ hàng': 'bo' }[r.ket_luan] || 'it'); p.textContent = r.ket_luan; ck.append(p);
+        if (r.ket_luan !== 'Đủ hàng' && r.chenh) { const s = document.createElement('small'); s.textContent = (r.chenh < 0 ? 'thiếu ~' : 'thừa ~') + NB.fN(Math.round(Math.abs(r.chenh) / 10) * 10 || Math.abs(r.chenh)) + ' cái'; ck.append(s); }
+      } else ck.textContent = '—';
+      td(r.tin_cay_khop == null ? '—' : NB.fP(r.tin_cay_khop));
+      const ls = ss?.mau.get(r.acc + '|' + r.asin)?.sort((x, y) => (x[0] < y[0] ? -1 : 1)).slice(-7) ?? [];
+      const sa = ls.reduce((s, x) => s + x[2], 0), se = ls.reduce((s, x) => s + Math.abs(x[1] - x[2]), 0);
+      const cl = td(ls.length ? (sa > 0 ? NB.fP(se / sa) : '—') : 'chưa có');
+      if (ls.length) cl.title = ls.map(([n, f, a]) => `${dmy(n)}: dự báo ${d3.format(',.1f')(f)} · thực tế ${a}`).join('\n');
+      if (du != null) { tong.du += du; tong.th += th; tong.ca += cao; }
+      tong.con += r.ton ?? 0;
+      tb.append(tr);
+    }
+    const tr = document.createElement('tr'); tr.className = 'dong-tong';
+    const td = (t) => { const c = document.createElement('td'); c.textContent = t; tr.append(c); };
+    td(''); td(`Tổng ${NB.fN(R.length)} mẫu`); td(''); td(''); td(d3.format(',.1f')(tong.toc));
+    tong.tuan.forEach((v) => td(NB.fN(Math.round(v)))); td(NB.fN(tong.du)); td(`${NB.fN(tong.th)} – ${NB.fN(tong.ca)}`); td(NB.fN(tong.con)); td(''); td(''); td('');
+    tb.append(tr);
+  });
+
+  dash.draw('dbt-ngay', (tb) => {
+    const R = R0(); tb.replaceChildren(); if (!R) return;
+    const ss = soSanh(R);
+    if (!ss || !ss.ngay.length) { const tr = document.createElement('tr'), c = document.createElement('td'); c.colSpan = 5; c.textContent = 'Chưa có — dự báo từng ngày bắt đầu được lưu từ bản cập nhật này; sau 1–2 ngày có số mới là so được.'; tr.append(c); tb.append(tr); return; }
+    for (const [n, o] of ss.ngay.slice(0, 21)) {
+      const tr = document.createElement('tr');
+      for (const t of [dmy(n), NB.fN(Math.round(o.f)), NB.fN(o.a), o.a > 0 ? (o.f >= o.a ? '+' : '') + NB.fP((o.f - o.a) / o.a) : '—', NB.fN(o.n)]) { const c = document.createElement('td'); c.textContent = t; tr.append(c); }
+      tb.append(tr);
+    }
+  });
+  dash.draw('dbt-chinh-xac', (el) => {
+    const R = R0(); if (!R) { el.textContent = ''; return; }
+    const ss = soSanh(R);
+    let f = 0, a = 0, e = 0;
+    for (const [, o] of (ss?.ngay || []).slice(0, 7)) { f += o.f; a += o.a; e += Math.abs(o.f - o.a); }
+    const du = R.reduce((s, r) => s + (r.du_bao_dung ?? 0), 0), con = R.reduce((s, r) => s + (r.ton ?? 0), 0);
+    const thieu = R.filter((r) => r.ket_luan === 'Thiếu hàng'), thieuSo = thieu.reduce((s, r) => s - Math.min(0, r.chenh ?? 0), 0);
+    el.textContent = `Tổng dự báo còn bán đến 24/12: ${NB.fN(du)} cái · hàng còn lại theo KH: ${NB.fN(con)} cái · ${NB.fN(thieu.length)} mẫu thiếu, cần thêm khoảng ${NB.fN(Math.round(thieuSo / 10) * 10)} cái.`
+      + (a > 0 ? ` Độ chính xác 7 ngày gần nhất (dự báo lập hôm trước): dự báo ${NB.fN(Math.round(f))} so với thực tế ${NB.fN(a)} cái, lệch ${NB.fP((f - a) / a)} tổng, sai số tuyệt đối ${NB.fP(e / a)}.` : ' Độ chính xác: chưa đủ ngày để so (dự báo từng ngày bắt đầu lưu từ bản này).');
+  });
+  for (const b of document.querySelectorAll('#dbt-copy')) b.addEventListener('click', () => { const t = document.getElementById('bang-tuan'); if (t && window.CHON) CHON.copyBang(t); });
+})();

@@ -1078,19 +1078,50 @@ def csv_hanh_trinh() -> bytes:
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
+def _ban_chup_theo_ngay(c, so_ngay: int | None = None) -> list[tuple[str, dict]]:
+    """Gộp mọi bản chụp của cùng một ngày số liệu theo từng mẫu (bản sau đè bản trước) — trang /bsv-boh và /seaven
+    chụp riêng phần mẫu của mình nên phải gộp, không lấy mỗi bản cuối."""
+    ngay_ds = [r[0] for r in c.execute("SELECT DISTINCT ngay_du_lieu FROM du_bao_luu ORDER BY ngay_du_lieu DESC")]
+    if so_ngay:
+        ngay_ds = ngay_ds[:so_ngay]
+    out = []
+    for n in sorted(ngay_ds):
+        gop = {}
+        for r in c.execute("SELECT theo_mau FROM du_bao_luu WHERE ngay_du_lieu=? ORDER BY id", (n,)):
+            for m in json.loads(r["theo_mau"] or "[]"):
+                if len(m) >= 2:
+                    k = f"{m[0]}|{m[1]}"
+                    if len(m) >= len(gop.get(k, [])):  # bản có nhiều trường hơn (mới hơn) đè bản cũ
+                        gop[k] = m
+        out.append((n, gop))
+    return out
+
+
+def do_chinh_xac(so_ngay: int = 30) -> list:
+    """Dự báo từng ngày đã lưu (bản chụp cuối của mỗi ngày số liệu, tối đa `so_ngay` ngày gần nhất):
+    [{ngay_du_lieu, mau: {"acc|asin": [ngày dự báo đầu, [7 ngày đầu], dự báo chỉnh tay, tổng đến 24/12]}}] — để so với thực tế."""
+    with ket_noi() as c:
+        ds = _ban_chup_theo_ngay(c, so_ngay)
+    out = []
+    for n, gop in ds:
+        mau = {k: [m[18], m[19][:7], m[15], round(sum(m[19]))] for k, m in gop.items() if len(m) >= 20 and m[18] and m[19]}
+        if mau:
+            out.append({"ngay_du_lieu": n, "mau": mau})
+    return out
+
+
 def lich_su_nhom() -> dict:
     """Nhóm phân loại theo từng ngày số liệu (lấy bản chụp cuối cùng của mỗi ngày).
     Trả {ngay: [...], nhom: {"acc|asin": [nhóm theo acc ở từng ngày, None nếu chưa có]}}."""
     with ket_noi() as c:
-        ds = c.execute("SELECT ngay_du_lieu, theo_mau FROM du_bao_luu WHERE id IN "
-                       "(SELECT MAX(id) FROM du_bao_luu GROUP BY ngay_du_lieu) ORDER BY ngay_du_lieu").fetchall()
+        ds = _ban_chup_theo_ngay(c)
     ngay, nhom = [], {}
-    for r in ds:
-        rows = [m for m in json.loads(r["theo_mau"] or "[]") if len(m) >= 9]
+    for n, gop in ds:
+        rows = [m for m in gop.values() if len(m) >= 9]
         if not rows:
             continue
         i = len(ngay)
-        ngay.append(r["ngay_du_lieu"])
+        ngay.append(n)
         for m in rows:
             a = nhom.setdefault(f"{m[0]}|{m[1]}", [])
             a.extend([None] * (i - len(a)))

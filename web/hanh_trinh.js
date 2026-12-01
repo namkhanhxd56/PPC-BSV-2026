@@ -5,12 +5,12 @@
   let khoaDaChup = null, dangChup = false;
 
   /* Tham số chuẩn cho mọi bản chụp (không theo bộ lọc người xem đang chỉnh) */
-  const CHUAN = () => { const m = dash.macDinh(); return { cua_so: m.cua_so, so_ngay_khop: m.so_ngay_khop, so_mau: m.so_mau, top_pct: m.top_pct, tang_nguong: m.tang_nguong, tacos_max: m.tacos_max, margin_min: m.margin_min, units_min: m.units_min }; };
+  const CHUAN = () => { const m = dash.macDinh(); return { cua_so: m.cua_so, so_ngay_khop: m.so_ngay_khop, so_mau: m.so_mau, tin_cay: m.tin_cay, top_pct: m.top_pct, tang_nguong: m.tang_nguong, tacos_max: m.tacos_max, margin_min: m.margin_min, units_min: m.units_min }; };
 
   function khoaHienTai() {
     const mh = dash.data('mo_hinh'), mq = dash.data('mau_quan_ly');
     if (mh.status !== 'ok' || mq.status !== 'ok' || !mh.data.length) return null;
-    return mh.data.map((r) => `${r.acc}:${r.ngay_cuoi}`).sort().join('|') + `|mau:${mq.data.length}|v3`;  /* v2: bản chụp có thêm nhóm phân loại */
+    return mh.data.map((r) => `${r.acc}:${r.ngay_cuoi}`).sort().join('|') + `|mau:${mq.data.length}|v4`;  /* v2: bản chụp có thêm nhóm phân loại */
   }
 
   async function chup() {
@@ -45,7 +45,9 @@
           return [r.acc, r.asin, r.ma, r.da_ban, r.du_bao_units, r.du_bao_thap, r.du_bao_cao, r.khop_1,
             b?.nhom ?? 'Chưa bán', t?.nhom ?? 'Chưa bán', b?.units ?? 0, b?.units_truoc ?? 0, so(b?.tacos, 4), so(b?.bien_lai, 4), so(b?.tang_tuong_doi, 3),
             /* 15–17: dự báo chỉnh tay, tồn, kết luận hàng lúc chụp */
-            r.du_bao_tay ?? null, r.ton ?? null, r.ket_luan ?? null];
+            r.du_bao_tay ?? null, r.ton ?? null, r.ket_luan ?? null,
+            /* 18–19: ngày dự báo đầu tiên + dự báo units từng ngày (theo đường, chưa nhân chỉnh tay) đến 24/12 */
+            r.ngay_dau ?? null, r.d_co_so ?? null];
         }));
       const ngay = (dash.data('mo_hinh').data || []).map((r) => r.ngay_cuoi).sort().at(-1);
       await API.post('/api/du-bao/luu', { khoa, ngay_du_lieu: ngay, tham_so: chuan, tong, theo_mau });
@@ -57,6 +59,7 @@
   async function napHanhTrinh() {
     try { dash.setSources({ hanh_trinh: await (await fetch('/api/du-bao/hanh-trinh')).json() }); } catch {}
     try { dash.setSources({ lich_su_nhom: await (await fetch('/api/lich-su-nhom')).json() }); } catch {}
+    try { dash.setSources({ do_chinh_xac: await (await fetch('/api/du-bao/do-chinh-xac')).json() }); } catch {}
   }
 
   /* Đọc giá trị theo lựa chọn "Xem" */

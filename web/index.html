@@ -212,6 +212,11 @@ td.sua-duoc { cursor: text; }
 .nb-bang-chinh td.c-tay input.nhom-o:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
 .nb-bang-chinh td.c-tay input.nhom-o.da-luu { border-color: var(--color-ok); }
 .nb-bang-db td, .nb-bang-db th { padding: 6px 10px; }
+.nb-bang-tuan td, .nb-bang-tuan th { padding: 6px 10px; white-space: nowrap; }
+.nb-bang-tuan td.db-anh img { display: block; width: 44px; height: 44px; object-fit: cover; border-radius: 4px; border: 1px solid var(--color-border-line); background: #fff; }
+.nb-bang-tuan td.tuan-qua { color: var(--color-fg-muted); }
+.nb-bang-tuan tr.dong-tong td { position: sticky; bottom: 0; background: var(--color-panel); font-weight: 600; }
+.nb-bang-tuan small { display: block; font-size: 11px; color: var(--color-fg-muted); }
 .nb-bang-db td.db-tay input { width: 84px; font: inherit; font-size: 13px; padding: 3px 6px; text-align: right; border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); }
 .nb-bang-db td.db-tay input:focus { outline: none; border-color: var(--c1); }
 .nb-bang-db td.db-tay small { display: block; font-size: 11px; color: var(--color-fg-muted); }
@@ -513,6 +518,17 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
     <p class="nb-sub">Bảng từng mẫu nằm ở cuối mục Phân loại bên dưới (đã gộp làm một).</p>
   </section>
 
+  <section class="nb-section" id="du-bao-tuan">
+    <h2>Dự báo hàng theo tuần đến 24/12</h2>
+    <p class="nb-sub">Mỗi mẫu được dự báo <b>từng ngày</b> từ ngày sau ngày có số gần nhất đến 24/12, rồi cộng theo tuần (thứ Hai → Chủ nhật). Cách tính: mức bán hiện tại của mẫu × nhịp tăng giảm từng ngày của năm 2025 cùng thứ (dời 364 ngày) — trộn giữa các mẫu 2025 có đường giống nhất và đường tổng ornament 2025 theo <b>độ tin cậy khớp</b> (khớp tốt thì tin đường riêng, khớp kém thì dựa đường chung). Khoảng thấp – cao theo mức tin cậy chọn ở mục Khớp đường (mặc định 80%). Dự báo chạy lại mỗi khi có số ngày mới; dự báo của từng ngày được lưu lại để so với thực tế. Mẫu có dự báo chỉnh tay thì cả đường ngày được nhân theo số chỉnh tay. <b>Tổng dự báo = cộng các ngày chưa đến</b>.</p>
+    <p class="nb-lead" data-draw="dbt-chinh-xac"></p>
+    <details class="nb-section-sub"><summary>Dự báo hôm trước so với thực tế, từng ngày (tổng các mẫu đang xem)</summary>
+      <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Ngày</th><th>Dự báo (lập hôm trước)</th><th>Thực tế</th><th>Lệch</th><th>Số mẫu so được</th></tr></thead><tbody data-draw="dbt-ngay"></tbody></table></div>
+    </details>
+    <div class="nb-controls"><button type="button" class="nb-btn-sm" id="dbt-copy" title="Copy mọi dòng đang hiện, kèm tiêu đề">Copy bảng tuần</button><span class="nb-sub">Lọc / sắp xếp theo bảng từng mẫu bên dưới (cùng bộ lọc).</span></div>
+    <div class="nb-table-wrap tall cao"><table class="nb-table nb-bang-tuan" id="bang-tuan"><thead data-draw="dbt-head"></thead><tbody data-draw="dbt-bang"></tbody></table></div>
+  </section>
+
   <section class="nb-section" id="hanh-trinh-du-bao">
     <h2>Hành trình dự báo — lưu lại để cuối mùa đối chiếu</h2>
     <p class="nb-sub">Mỗi khi có thêm số ngày mới, tool tự chụp lại dự báo (dùng tham số chuẩn: cửa sổ 7 ngày, khớp 14 ngày, 10 mẫu khớp — không theo bộ lọc bạn đang chỉnh) và lưu trên tool. Cuối mùa so các bản chụp với số thực tế để biết dự báo lệch bao nhiêu và lệch từ lúc nào. Bản chụp theo từng mẫu tải về ở nút CSV.</p>
@@ -609,6 +625,13 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
         </label>
         <label class="nb-field" for="f-so-mau">Số mẫu khớp để dự báo
           <input id="f-so-mau" type="number" min="1" max="30" step="1">
+        </label>
+        <label class="nb-field" for="f-tin-cay">Mức tin cậy (khoảng thấp – cao)
+          <select class="dash-select" id="f-tin-cay">
+            <option value="50">50% (khoảng hẹp)</option>
+            <option value="80">80% (mặc định)</option>
+            <option value="90">90% (khoảng rộng)</option>
+          </select>
         </label>
       </div>
       <ul class="nb-legend" data-draw="khop-legend" data-source="xem_khop"></ul>
