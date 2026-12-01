@@ -212,6 +212,9 @@ td.sua-duoc { cursor: text; }
 .nb-bang-chinh td.c-tay input.nhom-o:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
 .nb-bang-chinh td.c-tay input.nhom-o.da-luu { border-color: var(--color-ok); }
 .nb-bang-db td, .nb-bang-db th { padding: 6px 10px; }
+.nb-bang-db td.db-tay input { width: 84px; font: inherit; font-size: 13px; padding: 3px 6px; text-align: right; border: 1px solid var(--color-border-line); border-radius: 6px; background: var(--color-bg); color: var(--color-fg); }
+.nb-bang-db td.db-tay input:focus { outline: none; border-color: var(--c1); }
+.nb-bang-db td.db-tay small { display: block; font-size: 11px; color: var(--color-fg-muted); }
 .nb-bang-db td.db-anh { padding: 2px 6px; width: 30px; }
 .nb-bang-db td.db-anh img { display: block; width: 26px; height: 26px; object-fit: cover; border-radius: 4px; border: 1px solid var(--color-border-line); background: #fff; }
 .nb-han-di { margin: 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--color-bad) 10%, var(--color-bg)); border-left: 4px solid var(--color-bad); font-weight: 600; }
@@ -413,9 +416,9 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 <div class="nb" lang="vi" id="khung-du-bao">
   <header id="tieu-de">
     <h1>Mùa Noel 2026 vs 2025</h1>
-    <p class="nb-sub">Năm 2026 theo từng acc chỉ tính các mẫu trong danh sách quản lý; chọn Acc = "Toàn bộ store" để xem tổng ornament mọi store (database BOHcom). Năm 2025 = tổng ornament toàn bộ store (file Sellerboard Summary), dùng để so nhịp mùa và khớp đường. Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
+    <p class="nb-sub">Năm 2026 chỉ tính các mẫu trong danh sách quản lý<span class="chi-tong">; chọn Acc = "Toàn bộ store" để xem tổng ornament mọi store (database BOHcom)</span>. Năm 2025 = tổng ornament toàn bộ store (file Sellerboard Summary), dùng để so nhịp mùa và khớp đường. Đường năm trước là tổng các mẫu ornament năm trước, không phải từng ASIN so với chính nó.</p>
     <p class="nb-lead" data-read lang="vi">
-      <b data-draw="tk-acc">—</b> đã bán <b data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</b> <span data-draw="tk-do">—</span> từ 01/11 đến <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span><span data-draw="tk-chon"></span><span class="cau-co">, <b data-draw="tk-tang" data-source="tong_ket" data-field="tang" data-row="0">—</b> so với tổng tập mẫu ornament 2025 cùng kỳ (hai tập mẫu khác nhau: năm nay chỉ tính mẫu bạn quản lý, nên con số này chỉ để xem nhịp mùa)</span><span class="cau-khong">; acc này chưa có số 2025 nên dự báo mượn hình dạng mùa của 630PM 2025</span>.
+      <b data-draw="tk-acc">—</b> đã bán <b data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</b> <span data-draw="tk-do">—</span> từ 01/11 đến <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span><span data-draw="tk-chon"></span><span class="cau-co">, <b data-draw="tk-tang" data-source="tong_ket" data-field="tang" data-row="0">—</b> so với tổng tập mẫu ornament 2025 cùng kỳ (hai tập mẫu khác nhau: năm nay chỉ tính mẫu bạn quản lý, nên con số này chỉ để xem nhịp mùa)</span><span class="cau-khong">; dự báo dùng hình dạng mùa của tổng ornament 2025 (chỉ lấy nhịp tăng giảm theo ngày, không so quy mô năm trước với năm nay)</span>.
       Dự báo cơ sở còn bán thêm <b data-draw="tk-con-lai" data-source="tong_ket" data-field="con_lai" data-row="0">—</b> đến <span data-draw="tk-het" data-source="tong_ket" data-field="het" data-row="0">—</span>, trong khoảng <span data-draw="tk-thap" data-source="tong_ket" data-field="con_lai_thap" data-row="0">—</span> – <span data-draw="tk-cao" data-source="tong_ket" data-field="con_lai_cao" data-row="0">—</span>.
     </p>
   </header>
@@ -453,7 +456,7 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
     <div class="nb-card">
       <span class="nb-card-label">Đã bán mùa này (01/11 → <span data-draw="tk-den" data-source="tong_ket" data-field="den" data-row="0">—</span>)</span>
       <span class="nb-big" data-draw="tk-da-ban" data-source="tong_ket" data-field="da_ban" data-row="0">—</span>
-      <span class="nb-card-note">Toàn bộ store 2025 cùng kỳ: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
+      <span class="nb-card-note" id="tk-cung-ky-note">Toàn bộ store 2025 cùng kỳ: <span data-draw="tk-cung-ky" data-source="tong_ket" data-field="cung_ky" data-row="0">—</span></span>
     </div>
     <div class="nb-card">
       <span class="nb-card-label">Ads spend mùa này</span>
@@ -613,7 +616,8 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
       <h3 class="nb-h3">Spend mỗi ngày</h3>
       <div class="nb-chart small" data-draw="c-khop-spend" data-source="xem_khop" id="bieu-do-khop-spend"></div>
     </div>
-    <div class="nb-controls"><button type="button" class="nb-btn-sm" id="db-copy-bang" title="Copy mọi dòng đang hiện, kèm tiêu đề">Copy cả bảng</button><span class="nb-sub">Kéo chuột trên ô để chọn vùng · Cmd/Ctrl + bấm tiêu đề để chọn cột (thêm Shift để chọn nhiều cột) · Cmd/Ctrl + C để copy.</span></div>
+    <p class="nb-sub">Kết luận hàng: so tồn hiện có (Available + Reserved + Inbound) với nhu cầu còn lại = dự báo chỉnh tay nếu có, không thì dự báo theo đường xu hướng. Tồn dưới 90% nhu cầu = <b>Thiếu hàng</b>; trên 130% (và dư ≥ 20 cái) = <b>Thừa hàng</b>; còn lại = <b>Đủ hàng</b>. Hàng đã đặt xưởng nhưng chưa vào Inbound chưa được tính. Gõ số vào cột "Dự báo chỉnh tay" để sửa dự báo của mẫu; mỗi lần sửa được lưu kèm dự báo theo đường và tồn lúc đó (rê chuột vào ô để xem lịch sử).</p>
+    <div class="nb-controls"><button type="button" class="nb-btn-sm" id="db-copy-bang" title="Copy mọi dòng đang hiện, kèm tiêu đề">Copy cả bảng</button><a class="nb-btn-sm" href="/api/du-bao/dieu-chinh.csv">Tải lịch sử chỉnh dự báo (CSV)</a><span class="nb-sub">Kéo chuột trên ô để chọn vùng · Cmd/Ctrl + bấm tiêu đề để chọn cột (thêm Shift để chọn nhiều cột) · Cmd/Ctrl + C để copy.</span></div>
     <div class="nb-table-wrap tall cao" id="bang-asin">
       <table class="nb-table nb-bang-db"><thead data-draw="db-head"></thead><tbody data-draw="bang"></tbody></table>
     </div>

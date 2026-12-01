@@ -10,7 +10,7 @@
   function khoaHienTai() {
     const mh = dash.data('mo_hinh'), mq = dash.data('mau_quan_ly');
     if (mh.status !== 'ok' || mq.status !== 'ok' || !mh.data.length) return null;
-    return mh.data.map((r) => `${r.acc}:${r.ngay_cuoi}`).sort().join('|') + `|mau:${mq.data.length}|v2`;  /* v2: bản chụp có thêm nhóm phân loại */
+    return mh.data.map((r) => `${r.acc}:${r.ngay_cuoi}`).sort().join('|') + `|mau:${mq.data.length}|v3`;  /* v2: bản chụp có thêm nhóm phân loại */
   }
 
   async function chup() {
@@ -43,7 +43,9 @@
           const so = (x, n) => (x == null ? null : Math.round(x * 10 ** n) / 10 ** n);
           /* 0–7: dự báo như cũ; 8–14: nhóm theo acc, nhóm theo tất cả, units 7 ngày, units 7 ngày trước, TACoS, biên lãi, tăng so với acc */
           return [r.acc, r.asin, r.ma, r.da_ban, r.du_bao_units, r.du_bao_thap, r.du_bao_cao, r.khop_1,
-            b?.nhom ?? 'Chưa bán', t?.nhom ?? 'Chưa bán', b?.units ?? 0, b?.units_truoc ?? 0, so(b?.tacos, 4), so(b?.bien_lai, 4), so(b?.tang_tuong_doi, 3)];
+            b?.nhom ?? 'Chưa bán', t?.nhom ?? 'Chưa bán', b?.units ?? 0, b?.units_truoc ?? 0, so(b?.tacos, 4), so(b?.bien_lai, 4), so(b?.tang_tuong_doi, 3),
+            /* 15–17: dự báo chỉnh tay, tồn, kết luận hàng lúc chụp */
+            r.du_bao_tay ?? null, r.ton ?? null, r.ket_luan ?? null];
         }));
       const ngay = (dash.data('mo_hinh').data || []).map((r) => r.ngay_cuoi).sort().at(-1);
       await API.post('/api/du-bao/luu', { khoa, ngay_du_lieu: ngay, tham_so: chuan, tong, theo_mau });

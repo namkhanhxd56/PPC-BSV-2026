@@ -106,6 +106,15 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.trang_thai_anh()))
             if p == "/api/du-bao/hanh-trinh":
                 return self._gui(200, _json(kho.hanh_trinh_du_bao()))
+            if p == "/api/du-bao/dieu-chinh.csv":
+                body = kho.csv_du_bao_tay()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="lich-su-chinh-du-bao.csv"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if p == "/api/lich-su-nhom":
                 return self._gui(200, _json(kho.lich_su_nhom()))
             if p == "/api/du-bao/csv":
@@ -204,6 +213,8 @@ class H(BaseHTTPRequestHandler):
             d = json.loads(self._body() or b"{}")
             if p == "/api/acc/them":
                 return self._gui(200, _json({"acc": kho.them_acc(d.get("ten")), "ds_acc": kho.ds_acc()}))
+            if p == "/api/du-bao/dieu-chinh":
+                return self._gui(200, _json(kho.luu_du_bao_tay(d, self._nguoi())))
             if p == "/api/du-bao/luu":
                 return self._gui(200, _json(kho.luu_du_bao(d)))
             if p == "/api/tai-len/xoa":

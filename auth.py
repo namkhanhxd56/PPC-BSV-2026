@@ -89,6 +89,8 @@ ROUTES = {
     "/api/du-bao/hanh-trinh": ("sale.view", "view"),
     "/api/du-bao/csv": ("sale.view", "view"),
     "/api/lich-su-nhom": ("sale.view", "view"),
+    "/api/du-bao/dieu-chinh.csv": ("sale.view", "view"),
+    "/api/du-bao/dieu-chinh": ("sale.edit", "edit"),
     "/main.js": ("sale.view", "view"),
     "/api/du-lieu": ("sale.view", "view"),
     "/api/rank": ("sale.view", "view"),

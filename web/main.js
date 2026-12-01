@@ -24,6 +24,7 @@ window.API = (() => {
         d.ton_kho = (d.ton_kho || []).filter((r) => acc.has(r[0]));
         d.ads_acc = (d.ads_acc || []).filter((r) => acc.has(r.acc));
         d.di_sl = (d.di_sl || []).filter((r) => acc.has(r[0]));
+        d.du_bao_tay = (d.du_bao_tay || []).filter((r) => acc.has(r[0]));
         d.ds_acc = (d.ds_acc || []).filter((a) => acc.has(a));
         d.ngay_file_lai = (d.ngay_file_lai || []).filter(([a]) => acc.has(a));
         if (d.nguon_sale?.pham_vi) d.nguon_sale.pham_vi = Object.fromEntries(Object.entries(d.nguon_sale.pham_vi).filter(([a]) => acc.has(a)));
@@ -34,6 +35,7 @@ window.API = (() => {
         ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
+        du_bao_tay: (d.du_bao_tay || []).map(([acc, asin, so_luong, du_bao_mo_hinh, ton, ghi_chu, nguoi, luc]) => ({ acc, asin, so_luong, du_bao_mo_hinh, ton, ghi_chu, nguoi, luc })),
         tai_len: d.tai_len, tong_store: d.tong_store || {}, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' }, nguon_sale: d.nguon_sale || {} },
         nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [], lai_cogs: d.lai_cogs || {},
       }, 'ok');
@@ -135,7 +137,8 @@ window.thuocDuAn = (acc, nam) => {
       sel.replaceChildren(...dau.map(([v, t]) => new Option(t, v)), ...d.data.map((a) => new Option(a, a)), ...cuoi.map(([v, t]) => new Option(t, v)));
       if ([...sel.options].some((o) => o.value === cu)) sel.value = cu;
     };
-    for (const s of document.querySelectorAll('#f-acc')) dien(s, [], [['Tất cả', 'Tất cả account'], ['Toàn bộ store', 'Toàn bộ store (tổng ornament mọi store)']]);
+    /* Trang dự án: chỉ nói về dự án — không có lựa chọn "Toàn bộ store" */
+    for (const s of document.querySelectorAll('#f-acc')) dien(s, [], dash.duAn ? [['Tất cả', 'Tất cả account của dự án']] : [['Tất cả', 'Tất cả account'], ['Toàn bộ store', 'Toàn bộ store (tổng ornament mọi store)']]);
     for (const s of document.querySelectorAll('#tai-acc')) dien(s, [['', 'Tự nhận']], []);
     for (const s of document.querySelectorAll('#form-them-mau select[name="acc"]')) dien(s, [], []);
     for (const s of document.querySelectorAll('#f-acc')) s.value = dash.params().acc ?? '630PM';
@@ -149,9 +152,10 @@ window.thuocDuAn = (acc, nam) => {
     const khoa = accs.join('|');
     if (khoa !== accNguoiCu) {
       accNguoiCu = khoa;
-      sel.replaceChildren(...accs.map((a) => new Option(a, a)), new Option('Tất cả account', 'Tất cả'), new Option('Toàn bộ store', 'Toàn bộ store'));
+      sel.replaceChildren(...accs.map((a) => new Option(a, a)), new Option(dash.duAn ? 'Tất cả account của dự án' : 'Tất cả account', 'Tất cả'), ...(dash.duAn ? [] : [new Option('Toàn bộ store', 'Toàn bộ store')]));
     }
     const p = dash.params().acc ?? '630PM';
+    if (dash.duAn && p === 'Toàn bộ store') { dash.setParams({ acc: 'Tất cả' }); return; }
     if (p !== 'Tất cả' && p !== 'Toàn bộ store' && accs.length && !accs.includes(p)) { dash.setParams({ acc: accs.length === 1 ? accs[0] : 'Tất cả' }); return; }
     if (document.activeElement !== sel) sel.value = p;
   });
@@ -174,6 +178,9 @@ dash.calc('mau_quan_ly', {
   if (dash.duAn) {
     sel.closest('label').hidden = true;
     const b = document.querySelector('.brand'); if (b) b.textContent = 'PPC 2026 · ' + dash.duAn.ten;
+    /* Trang dự án chỉ nói về dự án: ẩn bảng tổng ornament theo store và dòng so với 2025 toàn bộ store */
+    for (const id of ['tong-store-sec', 'tk-cung-ky-note']) { const e = document.getElementById(id); if (e) e.hidden = true; }
+    for (const e of document.querySelectorAll('.chi-tong')) e.hidden = true;
     document.title = 'PPC 2026 · ' + dash.duAn.ten;
     for (const el of document.querySelectorAll('#form-nguoi-ql input[name="nguoi"], #form-them-mau input[name="nguoi"]')) el.value = dash.duAn.nguoi;
   }

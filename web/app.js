@@ -258,9 +258,16 @@ dash.calc('xem_khop', {
 dash.calc('theo_doi', {
   title: 'Mẫu đang quản lý',
   description: 'Mỗi mẫu trong danh sách quản lý: đã bán từ 01/11, 7 ngày gần nhất, TACoS, nhóm BCG, mẫu 2025 khớp nhất và dự báo orders còn lại theo khớp đường.',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg'],
-  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg) => {
+  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg', 'ton_kho', 'du_bao_tay'],
+  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg, ton_kho, du_bao_tay) => {
     const acc = dash.params().acc ?? '630PM';
+    /* Tồn mới nhất của từng acc (Available + Reserved + Inbound) */
+    const ngayTon = {}, TON = new Map();
+    for (const t of ton_kho) if (!ngayTon[t.acc] || t.ngay > ngayTon[t.acc]) ngayTon[t.acc] = t.ngay;
+    for (const t of ton_kho) if (t.ngay === ngayTon[t.acc]) TON.set(t.acc + '|' + t.asin, (Number(t.av) || 0) + (Number(t.res) || 0) + (Number(t.inb) || 0));
+    /* Dự báo chỉnh tay: dòng mới nhất là số đang dùng; giữ cả lịch sử để xem lại */
+    const TAY = new Map();
+    for (const x of du_bao_tay) (TAY.get(x.acc + '|' + x.asin) ?? TAY.set(x.acc + '|' + x.asin, []).get(x.acc + '|' + x.asin)).push(x);
     const day = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
     const M = Object.fromEntries(mo_hinh.map((r) => [r.acc, r]));
     const KH = new Map(khop.map((r) => [r.acc + '|' + r.asin, r]));
@@ -284,7 +291,17 @@ dash.calc('theo_doi', {
     return list.map((m) => {
       const k = m.acc + '|' + m.asin, o = agg.get(k), kh = KH.get(k), b = BC.get(k);
       const da_ban = o?.units ?? 0;
+      const ls = TAY.get(k) || [], tay = ls.length ? ls.at(-1).so_luong : null;
+      const ton = TON.has(k) ? TON.get(k) : null;
+      /* Nhu cầu còn lại = dự báo chỉnh tay nếu có, không thì dự báo theo đường xu hướng (khớp mẫu 2025) */
+      const can = tay ?? kh?.du_bao_units ?? null;
+      const toc = (o?.u7 ?? 0) / 7;
+      /* Kết luận: tồn < 90% nhu cầu = Thiếu; tồn > 130% nhu cầu (và dư ≥ 20 cái) = Thừa; còn lại Đủ */
+      const ket_luan = ton == null || can == null ? null
+        : ton < can * 0.9 ? 'Thiếu hàng' : ton > can * 1.3 && ton - can >= 20 ? 'Thừa hàng' : 'Đủ hàng';
       return {
+        ton, du_bao_tay: tay, du_bao_dung: can, lich_su_tay: ls, chenh: ton != null && can != null ? ton - can : null,
+        ngay_du_ban: ton != null && toc > 0 ? Math.round(ton / toc) : null, ket_luan,
         ma: m.ma, acc: m.acc, asin: m.asin, sku: m.sku, niche: m.niche, chay_ads: m.chay_ads, anh: m.anh || '', anh_v: m.anh_v || 0,
         units_cs: b?.units ?? 0, sales_cs: b?.sales ?? 0, tang_tuong_doi: b?.tang_tuong_doi ?? null, moi: !!b?.moi, tacos_cs: b?.tacos ?? null, bien_lai: b?.bien_lai ?? null,
         trang_thai: !o ? 'Chưa có số' : da_ban === 0 ? 'Chưa bán' : 'Đang bán',
@@ -293,7 +310,7 @@ dash.calc('theo_doi', {
         tacos: o && o.sales > 0 ? o.ads / o.sales : null, nhom: b?.nhom ?? (o && o.units > 0 ? 'Chưa đủ số' : 'Chưa bán'),
         khop_1: kh?.khop_1 ?? '', khop_2: kh?.khop_2 ?? '', khop_3: kh?.khop_3 ?? '', do_lech: kh?.lech_1 ?? null,
         du_bao_thap: kh?.du_bao_thap ?? null, du_bao_units: kh?.du_bao_units ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
-        ca_mua: da_ban + (kh?.du_bao_units ?? 0),
+        ca_mua: da_ban + (can ?? 0),
       };
     }).sort((a, b) => b.ca_mua - a.ca_mua);
   },
@@ -310,6 +327,11 @@ dash.calc('theo_doi_tong', {
       so_ma: theo_doi.length, dang_ban: dem('Đang bán'), chua_ban: dem('Chưa bán'), chua_co_so: dem('Chưa có số'),
       da_ban: sum('da_ban'), don_7_ngay: sum('don_7_ngay'), du_bao: sum('du_bao_units'), du_bao_thap: sum('du_bao_thap'), du_bao_cao: sum('du_bao_cao'),
       ca_mua: sum('ca_mua'), lech_cao: theo_doi.filter((r) => r.do_lech != null && r.do_lech > 1).length,
+      du_bao_dung: sum('du_bao_dung'), so_chinh_tay: theo_doi.filter((r) => r.du_bao_tay != null).length,
+      thieu: theo_doi.filter((r) => r.ket_luan === 'Thiếu hàng').length, thua: theo_doi.filter((r) => r.ket_luan === 'Thừa hàng').length,
+      du_hang: theo_doi.filter((r) => r.ket_luan === 'Đủ hàng').length,
+      can_them: theo_doi.reduce((s, r) => s + (r.chenh != null && r.chenh < 0 ? -r.chenh : 0), 0),
+      du_ra: theo_doi.reduce((s, r) => s + (r.ket_luan === 'Thừa hàng' ? r.chenh : 0), 0),
     }];
   },
 });
@@ -746,9 +768,11 @@ const DB_COT = [
   ['units_cs', 'Orders (cửa sổ)', 'n'], ['sales_cs', 'Sale (cửa sổ)', 'usd'], ['tang_tuong_doi', 'Tăng so với acc', 'x'],
   ['tacos_cs', 'TACoS', 'p'], ['bien_lai', 'Biên lãi', 'p'], ['da_ban', 'Đã bán (mùa)', 'n'],
   ['khop_1', 'Khớp nhất (2025)', 's'], ['do_lech', 'Độ lệch', 'n2'],
-  ['du_bao_units', 'Dự báo orders còn lại', 'n'], ['du_bao_thap', 'Thấp', 'n'], ['du_bao_cao', 'Cao', 'n'], ['ca_mua', 'Cả mùa', 'n'],
+  ['du_bao_units', 'Dự báo units còn lại (theo đường)', 'n'], ['du_bao_thap', 'Thấp', 'n'], ['du_bao_cao', 'Cao', 'n'],
+  ['du_bao_tay', 'Dự báo chỉnh tay', 'tay'], ['ca_mua', 'Cả mùa', 'n'],
+  ['ton', 'Tồn (Avail+Res+Inb)', 'n'], ['ngay_du_ban', 'Đủ bán (ngày, theo tốc độ 7 ngày)', 'n'], ['chenh', 'Tồn − dự báo', 'n'], ['ket_luan', 'Kết luận', 'kl'],
 ];
-const DB_SO = (k) => ['n', 'n2', 'usd', 'p', 'x'].includes(k);
+const DB_SO = (k) => ['n', 'n2', 'usd', 'p', 'x', 'tay'].includes(k);
 const dbNhan = (r, f) => (r[f] == null || r[f] === '' ? '(Trống)' : String(r[f]));
 function dbQua(r, boQua) {
   const loc = dash.params().nhom ?? '';
@@ -825,6 +849,32 @@ dash.draw('bang', (tb) => {
       }
       if (kieu === 'nhom') { const c = td(null, 'trai'); const p = document.createElement('span'); p.className = 'nb-pill ' + (NHOM_CLS[v] || 'it'); p.textContent = v ?? '—'; c.append(p); continue; }
       if (kieu === 's') { td(v || '—', 'trai'); continue; }
+      if (kieu === 'kl') {
+        const c = td(null, 'trai'); if (!v) { c.textContent = '—'; continue; }
+        const p = document.createElement('span'); p.className = 'nb-pill ' + ({ 'Thiếu hàng': 'cho', 'Thừa hàng': 'hoi', 'Đủ hàng': 'bo' }[v] || 'it'); p.textContent = v; c.append(p);
+        p.title = `Nhu cầu còn lại ${NB.fN(r.du_bao_dung)} (${r.du_bao_tay != null ? 'chỉnh tay' : 'theo đường'}) · tồn ${NB.fN(r.ton)} · chênh ${NB.fN(r.chenh)}`;
+        continue;
+      }
+      if (kieu === 'tay') {
+        const c = td(null, 'db-tay');
+        const i = document.createElement('input'); i.type = 'number'; i.min = '0'; i.step = '1'; i.inputMode = 'numeric';
+        i.value = v ?? ''; i.placeholder = r.du_bao_units != null ? String(r.du_bao_units) : '—';
+        i.setAttribute('aria-label', 'Dự báo chỉnh tay ' + (r.ma || r.asin)); i.dataset.cap = 'sale.edit'; i.dataset.need = 'edit';
+        const ls = r.lich_su_tay || [];
+        i.title = ls.length ? 'Lịch sử chỉnh:\n' + ls.slice(-10).map((x) => `${x.luc.replace('T', ' ').slice(5, 16)} · ${x.so_luong ?? 'bỏ chỉnh'} (đường ${x.du_bao_mo_hinh ?? '—'}, tồn ${x.ton ?? '—'})${x.nguoi ? ' · ' + x.nguoi : ''}`).join('\n') : 'Gõ số units bạn dự kiến còn bán (để trống = dùng dự báo theo đường). Mỗi lần sửa được lưu lại lịch sử.';
+        for (const ev of ['click', 'mousedown', 'keydown']) i.addEventListener(ev, (e) => e.stopPropagation());
+        i.addEventListener('change', async () => {
+          const moi = i.value.trim() === '' ? null : Math.max(0, Math.round(Number(i.value)));
+          if (moi === (v ?? null)) return;
+          try {
+            await API.post('/api/du-bao/dieu-chinh', { acc: r.acc, asin: r.asin, so_luong: moi, du_bao_mo_hinh: r.du_bao_units, ton: r.ton });
+            dash.data('du_bao_tay').data.push({ acc: r.acc, asin: r.asin, so_luong: moi, du_bao_mo_hinh: r.du_bao_units, ton: r.ton, ghi_chu: '', nguoi: '', luc: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19) });
+            dash.setSources({}); thongBao(`Đã lưu dự báo ${r.ma || r.asin}: ${moi ?? 'bỏ chỉnh tay'}.`);
+          } catch (e) { thongBao('Không lưu được: ' + e.message, true); i.value = v ?? ''; }
+        });
+        if (ls.length > 1) { const s = document.createElement('small'); s.textContent = `${ls.length} lần chỉnh`; c.append(i, s); } else c.append(i);
+        continue;
+      }
       if (f === 'tang_tuong_doi') { td(r.moi ? 'mới' : NB.fX(v)); continue; }
       const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'p' ? NB.fP(v) : kieu === 'n2' ? d3.format('.2f')(v) : NB.fN(v);
       const c = td(txt);
@@ -844,7 +894,10 @@ dash.draw('bang-note', (el) => {
   const R = dbDong();
   if (!R) { el.textContent = ''; return; }
   const loc = dash.params().nhom ?? '', n = Object.keys(DB.loc).length;
-  el.textContent = `${NB.fN(R.length)} mẫu` + (loc ? ` · nhóm ${loc}` : '') + (n ? ` · đang lọc ${n} cột (▼)` : '') + '. Bấm ▾ ở tiêu đề để lọc như Excel, bấm tên cột để sắp xếp, bấm một dòng để xem mẫu đó bám theo đường mẫu nào năm 2025.';
+  const kl = { 'Thiếu hàng': 0, 'Đủ hàng': 0, 'Thừa hàng': 0 }; let canThem = 0;
+  for (const r of R) { if (r.ket_luan) kl[r.ket_luan]++; if (r.chenh != null && r.chenh < 0) canThem -= r.chenh; }
+  el.textContent = `${NB.fN(R.length)} mẫu` + (loc ? ` · nhóm ${loc}` : '') + (n ? ` · đang lọc ${n} cột (▼)` : '')
+    + ` · Thiếu hàng ${kl['Thiếu hàng']} mẫu (thiếu tổng ${NB.fN(canThem)} cái so với dự báo) · Đủ hàng ${kl['Đủ hàng']} · Thừa hàng ${kl['Thừa hàng']}` + '. Bấm ▾ ở tiêu đề để lọc như Excel, bấm tên cột để sắp xếp, bấm một dòng để xem mẫu đó bám theo đường mẫu nào năm 2025.';
 });
 
 /* ---------- Khớp đường ---------- */

@@ -180,6 +180,9 @@ def khoi_tao() -> None:
         CREATE TABLE IF NOT EXISTS pg_don (
           acc TEXT, ngay TEXT, asin TEXT, trang_thai TEXT, so_luong INTEGER, tien REAL, sl_co_gia INTEGER,
           PRIMARY KEY (acc, ngay, asin, trang_thai));
+        CREATE TABLE IF NOT EXISTS du_bao_tay (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, asin TEXT, so_luong INTEGER, du_bao_mo_hinh INTEGER,
+          ton INTEGER, ghi_chu TEXT, nguoi TEXT, luc TEXT);
         CREATE TABLE IF NOT EXISTS du_bao_luu (
           id INTEGER PRIMARY KEY AUTOINCREMENT, luc TEXT, khoa TEXT UNIQUE, ngay_du_lieu TEXT,
           tham_so TEXT, tong TEXT, theo_mau TEXT);
@@ -839,6 +842,35 @@ def them_mau(d: dict) -> dict:
 TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay"}
 
 
+def luu_du_bao_tay(d: dict, nguoi: str) -> dict:
+    """Chỉnh dự báo units còn lại của một mẫu. Mỗi lần chỉnh là MỘT DÒNG MỚI (không ghi đè) để giữ lịch sử;
+    số đang dùng = dòng mới nhất của mẫu. so_luong rỗng = bỏ chỉnh tay, quay về dự báo theo đường."""
+    acc, asin = str(d.get("acc", "")), str(d.get("asin", "")).upper()
+    if not acc or not asin.startswith("B0"):
+        raise LoiNhap("thiếu acc / ASIN")
+    v = d.get("so_luong")
+    v = None if v in (None, "") else int(round(float(str(v).replace(",", ""))))
+    if v is not None and not (0 <= v <= 1_000_000):
+        raise LoiNhap("số lượng dự báo không hợp lệ")
+    so = lambda x: None if x in (None, "") else int(round(float(x)))
+    with _khoa, ket_noi() as c:
+        c.execute("INSERT INTO du_bao_tay (acc, asin, so_luong, du_bao_mo_hinh, ton, ghi_chu, nguoi, luc) VALUES (?,?,?,?,?,?,?,?)",
+                  (acc, asin, v, so(d.get("du_bao_mo_hinh")), so(d.get("ton")), str(d.get("ghi_chu") or "")[:500], nguoi, bay_gio()))
+    return {"ok": True}
+
+
+def csv_du_bao_tay() -> bytes:
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["luc", "nguoi", "acc", "asin", "ma", "du_bao_chinh_tay", "du_bao_theo_duong_luc_chinh", "ton_luc_chinh", "ghi_chu"])
+    with ket_noi() as c:
+        ma = {(r["acc"], r["asin"]): r["ma"] for r in c.execute("SELECT acc, asin, ma FROM mau")}
+        for r in c.execute("SELECT * FROM du_bao_tay ORDER BY id"):
+            w.writerow([r["luc"], r["nguoi"], r["acc"], r["asin"], ma.get((r["acc"], r["asin"]), ""),
+                        "" if r["so_luong"] is None else r["so_luong"], r["du_bao_mo_hinh"], r["ton"], r["ghi_chu"]])
+    return ("\ufeff" + out.getvalue()).encode("utf-8")
+
+
 def luu_danh_gia(d: dict, nguoi: str) -> None:
     acc, asin, truong = str(d.get("acc", "")), str(d.get("asin", "")), str(d.get("truong", ""))
     if acc not in ACCS or not asin.startswith("B0") or truong not in TRUONG_TAY:
@@ -1036,12 +1068,13 @@ def csv_hanh_trinh() -> bytes:
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["luc_luu", "so_lieu_den", "acc", "asin", "ma", "da_ban_luc_luu", "du_bao_con_lai", "thap", "cao", "ca_mua_du_kien", "mau_2025_khop_nhat",
-                "nhom_theo_acc", "nhom_tat_ca_acc", "units_7_ngay", "units_7_ngay_truoc", "tacos_7_ngay", "bien_lai_7_ngay", "tang_so_voi_acc"])
+                "nhom_theo_acc", "nhom_tat_ca_acc", "units_7_ngay", "units_7_ngay_truoc", "tacos_7_ngay", "bien_lai_7_ngay", "tang_so_voi_acc",
+                "du_bao_chinh_tay", "ton", "ket_luan_hang"])
     with ket_noi() as c:
         for r in c.execute("SELECT luc, ngay_du_lieu, theo_mau FROM du_bao_luu ORDER BY id"):
             for m in json.loads(r["theo_mau"] or "[]"):
-                acc, asin, ma, da, db, th, ca, k1, n1, n2, u7, u0, tc, bl, tg = (m + [None] * 15)[:15]
-                w.writerow([r["luc"], r["ngay_du_lieu"], acc, asin, ma, da, db, th, ca, (da or 0) + (db or 0), k1, n1, n2, u7, u0, tc, bl, tg])
+                acc, asin, ma, da, db, th, ca, k1, n1, n2, u7, u0, tc, bl, tg, tay, ton, kl = (m + [None] * 18)[:18]
+                w.writerow([r["luc"], r["ngay_du_lieu"], acc, asin, ma, da, db, th, ca, (da or 0) + (db or 0), k1, n1, n2, u7, u0, tc, bl, tg, tay, ton, kl])
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
@@ -1293,6 +1326,8 @@ def du_lieu() -> dict:
         ngay_file_lai = sorted({(r[0], r[1]) for r in c.execute("SELECT DISTINCT acc, ngay FROM sb WHERE ngay >= ?", (nam_nay + "-01-01",))})
         di_sl = [[r["acc"], r["asin"], r["lan"], r["so_luong"]] for r in c.execute("SELECT * FROM di_sl")]
         tay = [[r["acc"], r["asin"], r["truong"], r["gia_tri"]] for r in c.execute("SELECT * FROM danh_gia_tay")]
+        db_tay = [[r["acc"], r["asin"], r["so_luong"], r["du_bao_mo_hinh"], r["ton"], r["ghi_chu"], (r["nguoi"] or "").split("@")[0], r["luc"]]
+                  for r in c.execute("SELECT * FROM du_bao_tay ORDER BY id")]
         tl = [dict(r) for r in c.execute("SELECT * FROM tai_len ORDER BY id DESC LIMIT 60")]
         for r in tl:
             b = bi_thay_boi(c, r)
@@ -1317,7 +1352,7 @@ def du_lieu() -> dict:
             "san_pham": ["acc", "asin", "sku", "ten"],
         },
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
-        "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
+        "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "du_bao_tay": db_tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
