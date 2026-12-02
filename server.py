@@ -258,6 +258,8 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.luu_cai_dat(d)))
             if p == "/api/du-an":
                 return self._gui(200, _json({"du_an": kho.luu_du_an(d)}))
+        except kho.CanNgay as e:  # tải file: không tự đọc được ngày → giao diện hỏi ngày
+            return self._gui(400, _json({"loi": str(e), "can_ngay": True}))
         except kho.LoiNhap as e:
             return self._loi(400, str(e))
         except (ValueError, KeyError) as e:

@@ -26,8 +26,47 @@
     });
     return b;
   }
+  /* Hỏi ngày cho 1 file khi tool không tự đọc được (tên file và nội dung đều không ghi ngày). Trả 'YYYY-MM-DD' hoặc null (bỏ qua). */
+  function hoiNgay(tenFile, lyDo) {
+    return new Promise((xong) => {
+      const dlg = document.createElement('dialog');
+      dlg.className = 'hoi-ngay';
+      dlg.setAttribute('aria-labelledby', 'hoi-ngay-tieu-de');
+      const f = document.createElement('form'); f.method = 'dialog';
+      const h = document.createElement('h3'); h.id = 'hoi-ngay-tieu-de'; h.textContent = 'File này là số của ngày nào?';
+      const p = document.createElement('p'); p.className = 'nb-sub'; p.textContent = `${tenFile} — ${lyDo}. Chọn ngày của số liệu để nạp.`;
+      const lb = document.createElement('label'); lb.className = 'nb-field'; lb.textContent = 'Ngày của số liệu ';
+      const inp = document.createElement('input'); inp.type = 'date'; inp.required = true; inp.autocomplete = 'off';
+      inp.max = new Date().toISOString().slice(0, 10);
+      lb.append(inp);
+      const nut = document.createElement('div'); nut.className = 'nb-controls';
+      const ok = document.createElement('button'); ok.type = 'submit'; ok.className = 'nb-btn'; ok.value = 'ok'; ok.textContent = 'Nạp với ngày này';
+      const bo = document.createElement('button'); bo.type = 'button'; bo.className = 'nb-btn-sm'; bo.textContent = 'Bỏ qua file này';
+      bo.addEventListener('click', () => dlg.close('bo'));
+      nut.append(ok, bo);
+      f.append(h, p, lb, nut); dlg.append(f); document.body.append(dlg);
+      dlg.addEventListener('close', () => { const v = dlg.returnValue === 'ok' && inp.value ? inp.value : null; dlg.remove(); xong(v); });
+      dlg.showModal(); inp.focus();
+    });
+  }
+  /* Gửi 1 file; lỗi "không đọc được ngày" (can_ngay) thì hỏi ngày rồi gửi lại */
+  async function guiFile(f, h) {
+    for (;;) {
+      const res = await fetch('/api/tai-len', { method: 'POST', body: f, headers: h });
+      let o = {};
+      try { o = await res.json(); } catch {}
+      if (res.ok) return o;
+      if (o.can_ngay && !h['X-Ngay']) {
+        const ngay = await hoiNgay(f.name, o.loi);
+        if (!ngay) throw new Error('bỏ qua — chưa chọn ngày của số liệu');
+        h = { ...h, 'X-Ngay': ngay };
+        continue;
+      }
+      throw new Error(o.loi || `Máy chủ trả ${res.status}`);
+    }
+  }
   async function taiLen(files, o) {
-    const acc = document.getElementById(o.acc).value, ngay = o.ngay ? document.getElementById(o.ngay).value : '';
+    const acc = document.getElementById(o.acc).value;
     const dsEl = document.getElementById(o.ds);
     const list = [...files].filter((f) => /\.(xlsx|csv|txt|tsv)$/i.test(f.name) && !f.name.startsWith('~$'));
     if (!list.length) return;
@@ -38,9 +77,9 @@
         /* Trang dự án 1 store (vd /seaven): file Summary_… của Sellerboard là của store đó, không phải 630PM */
         const accDuAn = [...new Set((dash.data('mau_quan_ly').data || []).map((m) => m.acc))];
         const accGui = acc || (dash.duAn && accDuAn.length === 1 && /^summary_/i.test(f.name) ? accDuAn[0] : '');
-        const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(accGui), 'X-Ngay': encodeURIComponent(ngay) };
+        const h = { 'X-Filename': encodeURIComponent(f.name), 'X-Acc': encodeURIComponent(accGui) };
         if (o.nam) h['X-Nam'] = String(o.nam);
-        const r = await API.post('/api/tai-len', f, h);
+        const r = await guiFile(f, h);
         const kn = r.tu === r.den ? r.tu : r.tu + ' → ' + r.den;
         const gio = (x) => x.replace('T', ' ').slice(0, 16);
         let ghi = '';
@@ -63,7 +102,7 @@
     v.addEventListener('dragleave', () => v.classList.remove('keo'));
     v.addEventListener('drop', (e) => { e.preventDefault(); v.classList.remove('keo'); taiLen(e.dataTransfer.files, o); });
   }
-  noiVung('tai-vung', 'tai-file', { acc: 'tai-acc', ngay: 'tai-ngay', ds: 'tai-ds' });
+  noiVung('tai-vung', 'tai-file', { acc: 'tai-acc', ds: 'tai-ds' });
   dash.draw('tc-tom-tat', (tb) => {
     const d = dash.data('pham_vi');
     tb.replaceChildren();

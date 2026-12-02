@@ -13,6 +13,10 @@ import re
 import bang
 from kho import ACCS, LoiNhap, NAM_NAY, _khoa, bay_gio, ds_acc, ket_noi, them_acc
 
+
+class CanNgay(LoiNhap):
+    """Không tự đọc được ngày (tên file và nội dung file đều không có) → giao diện hỏi ngày rồi gửi lại kèm X-Ngay."""
+
 # ------------------------------------------------------------------ tiện ích
 
 def _norm(s) -> str:
@@ -164,7 +168,7 @@ def doc_sellerboard(data: bytes, ten_file: str, ngay_chon: str | None = None):
         if ngay_co_dinh:
             return ngay_co_dinh
         if ci["Date"] is None:
-            raise LoiNhap("file nhiều ngày nhưng không có cột Date — chọn ngày khi tải lên")
+            raise CanNgay("tên file không ghi ngày và file không có cột Date")
         raw = r[ci["Date"]] if ci["Date"] < len(r) else ""
         for uu in (True, False):
             d = _doc_ngay(raw, uu)
@@ -226,7 +230,7 @@ def doc_ads(data: bytes, ten_file: str, ngay_chon: str | None = None):
     ngay_co_dinh = _ngay_thang_ten(ten_file) or (khoang[0] if khoang and khoang[0] == khoang[1] else None) \
         or (dt.date.fromisoformat(ngay_chon) if ngay_chon else None)
     if ci["ngay"] is None and not ngay_co_dinh:
-        raise LoiNhap("không biết ngày của file: file không có cột ngày và tên file không có dạng Products_Nov_2_2026 — đổi tên file theo ngày, hoặc chọn ô 'Ngày của số liệu' rồi tải lại")
+        raise CanNgay("file không có cột ngày và tên file không có dạng Products_Nov_2_2026")
     get = lambda r, k: (r[ci[k]] if ci[k] is not None and ci[k] < len(r) else "")
     g = {}
     for r in rows:
@@ -292,7 +296,7 @@ def _ngay_mot(ten_file: str, ngay_chon: str | None):
             pass
     if ngay_chon:
         return dt.date.fromisoformat(ngay_chon)
-    raise LoiNhap("không đọc được ngày trong tên file — giữ nguyên tên file Sellerboard hoặc chọn ô Ngày")
+    raise CanNgay("không đọc được ngày trong tên file")
 
 
 def doc_ton_kho(data: bytes, ten_file: str, ngay_chon: str | None = None):

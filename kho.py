@@ -1227,5 +1227,5 @@ def lich_su_ton(acc: str, asin: str) -> dict:
 
 # Đọc / nạp file tải lên nằm ở nap_file.py (tách riêng cho cộng tác viên); giữ tên cũ kho.<hàm> cho mọi nơi đang gọi.
 from nap_file import (  # noqa: E402
-    BANG_LOAI, TEN_LOAI, THANG, _bang_chinh, _cot, _doc_ngay, _ngay_mot, _ngay_thang_ten, _ngay_tu_ten, _norm, _so, acc_tu_ten, bi_thay_boi, doan_acc, doc_ads, doc_ads_acc, doc_sellerboard, doc_ton_kho, nhan_dang, nhap_file, xoa_tai_len,
+    BANG_LOAI, CanNgay, TEN_LOAI, THANG, _bang_chinh, _cot, _doc_ngay, _ngay_mot, _ngay_thang_ten, _ngay_tu_ten, _norm, _so, acc_tu_ten, bi_thay_boi, doan_acc, doc_ads, doc_ads_acc, doc_sellerboard, doc_ton_kho, nhan_dang, nhap_file, xoa_tai_len,
 )

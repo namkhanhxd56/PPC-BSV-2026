@@ -1,4 +1,5 @@
 <!-- Khung tab Dữ liệu: server chèn vào index.html (chỗ đánh dấu TAB:tab_du_lieu). Code: web/du_lieu.js; mục Dự án ở web/so_sanh.js -->
+<style>.hoi-ngay { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); color: var(--color-fg); padding: 16px 20px; max-width: min(460px, calc(100vw - 32px)); } .hoi-ngay::backdrop { background: rgb(0 0 0 / .35); } .hoi-ngay h3 { margin: 0 0 6px; } .hoi-ngay form { display: grid; gap: 12px; } .hoi-ngay p { word-break: break-all; }</style>
   <section id="tab-du-lieu" hidden>
 <div class="nb" lang="vi">
   <header>
@@ -23,7 +24,6 @@
       <label class="nb-field">Acc
         <select class="dash-select" id="tai-acc" aria-label="Acc của file"><option value="">Tự nhận</option><option>630PM</option><option>Shinavie</option><option>Shinewis</option></select>
       </label>
-      <label class="nb-field" for="tai-ngay">Ngày của số liệu (chỉ khi file và tên file đều không ghi ngày) <input id="tai-ngay" type="date" autocomplete="off"></label>
     </div>
     <label class="tai-vung" id="tai-vung" data-cap="sale.upload" data-need="edit">
       <input type="file" id="tai-file" multiple accept=".xlsx,.csv,.txt,.tsv" data-cap="sale.upload" data-need="edit">
