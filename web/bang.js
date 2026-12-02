@@ -430,7 +430,11 @@
           khung.append(doi); c.append(khung);
           continue;
         }
-        if (kieu === 'asin') { const c = td(null, 'trai'); const a = el('a', 'nb-asin', r.asin); a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon'; c.append(a); continue; }
+        if (kieu === 'asin') { const c = td(null, 'trai'); const a = el('a', 'nb-asin', r.asin); a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon'; c.append(a);
+          const sb = el('button', 'sua-asin', '✎'); sb.type = 'button'; sb.title = 'Sửa ASIN (nhập nhầm ASIN)'; sb.setAttribute('aria-label', 'Sửa ASIN của ' + (r.ma || r.asin));
+          sb.dataset.cap = 'sale.upload'; sb.dataset.need = 'edit';
+          sb.addEventListener('click', (e) => { e.stopPropagation(); suaAsin(c, r); });
+          c.append(sb); continue; }
         if (kieu === 'nhom-ngay') {
           /* Một ô = orders (trên, tô xanh theo số) + ads spend (dưới). Bấm để mở biểu đồ chi tiết của mẫu. */
           if (S.moMuc > 0) for (const sp of cotCon(ngay)) {
@@ -572,6 +576,29 @@
   function giuCuonChinh(fn) {
     const w = document.querySelector('#dg-tung-mau .nb-table-wrap'); const t = w?.scrollTop, l = w?.scrollLeft, y = window.scrollY;
     fn(); if (w) { w.scrollTop = t; w.scrollLeft = l; } window.scrollTo(window.scrollX, y);
+  }
+  /* Đổi ASIN của mẫu: dữ liệu nhập tay đi theo; server tự kéo lại sale/ads Postgres cho ASIN mới */
+  function suaAsin(c, r) {
+    if (c.querySelector('input')) return;
+    const cu = r.asin, giu = [...c.childNodes];
+    const i = el('input', 'sua-o'); i.value = cu; i.maxLength = 10; i.setAttribute('aria-label', 'ASIN mới cho ' + (r.ma || cu));
+    c.textContent = ''; c.append(i); i.focus(); i.select();
+    let xong = false;
+    const tra = () => { c.textContent = ''; c.append(...giu); };
+    const ket = async (luu) => {
+      if (xong) return; xong = true;
+      const v = i.value.trim().toUpperCase();
+      if (!luu || v === cu) return tra();
+      if (!/^B0[A-Z0-9]{8}$/.test(v)) { tra(); return thongBao('ASIN mới phải dạng B0XXXXXXXX (10 ký tự).', true); }
+      if (!confirm(`Đổi ASIN của ${r.ma || ''} (${r.acc}) từ ${cu} sang ${v}?\n\nPhân nhóm, đánh giá, plan, đi hàng, dự báo chỉnh tay và ảnh chuyển sang ASIN mới. Tool sẽ kéo lại sale/ads từ Postgres; số Sellerboard của ASIN mới lấy từ các file đã tải.`)) return tra();
+      try {
+        const o = await API.post('/api/mau/sua-asin', { acc: r.acc, asin: cu, asin_moi: v });
+        thongBao(`Đã đổi ASIN ${o.ma || ''}: ${cu} → ${v}. Đang kéo lại sale/ads từ Postgres…`);
+        await API.napLai();
+      } catch (e) { tra(); thongBao('Không đổi được ASIN: ' + e.message, true); }
+    };
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ket(true); } else if (e.key === 'Escape') ket(false); });
+    i.addEventListener('blur', () => ket(true));
   }
   function suaTaiCho(c, r, f) {
     if (c.querySelector('input')) return;

@@ -115,6 +115,7 @@ ROUTES = {
     "/api/mau/anh-len": ("sale.upload", "edit"),
     "/api/mau/tai-anh": ("sale.upload", "edit"),
     "/api/mau/sua": ("sale.upload", "edit"),
+    "/api/mau/sua-asin": ("sale.upload", "edit"),
     "/api/anh-trang-thai": ("sale.view", "view"),
     "/api/mau/them": ("sale.upload", "edit"),
     "/api/danh-gia": ("sale.edit", "edit"),

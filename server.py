@@ -21,6 +21,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -222,7 +223,6 @@ class H(BaseHTTPRequestHandler):
                 asin = unquote(self.headers.get("X-Asin") or "").strip()
                 return self._gui(200, _json(kho.luu_anh(acc, asin, data)))
             if p == "/api/mau/tai-anh":
-                import threading
                 threading.Thread(target=kho.tai_anh_ve, daemon=True).start()
                 return self._gui(202, _json(kho.trang_thai_anh()))
             if p == "/api/mau/nhap-sheet":
@@ -242,6 +242,11 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.xoa_tai_len(d.get("id"), self._nguoi())))
             if p == "/api/mau/sua":
                 return self._gui(200, _json(kho.sua_mau(d)))
+            if p == "/api/mau/sua-asin":
+                r = kho.sua_asin(d)
+                # kéo lại sale/ads Postgres cho ASIN mới (chạy ngầm; đang đồng bộ thì bỏ qua, lần tự động sau sẽ kéo)
+                threading.Thread(target=dong_bo.dong_bo, args=("đổi ASIN " + r["ma"],), daemon=True).start()
+                return self._gui(200, _json(r))
             if p == "/api/mau/xoa":
                 return self._gui(200, _json({"so_mau": kho.xoa_mau(d.get("items"))}))
             if p == "/api/mau/them":
@@ -282,7 +287,6 @@ def main():
         except Exception as e:
             print("  khôi phục: LỖI —", e)
     kho.khoi_tao()
-    import threading
     def _chuyen_mot_lan():
         """Từ 22/11/2026 thông tin mẫu + ảnh sống trên tool (Volume); sheet chỉ còn dùng cho Ranking.
         Lúc khởi động: kho chưa có mẫu → chép Sheet1 một lần; mẫu có ID ảnh mà chưa có file → chép ảnh về Volume."""

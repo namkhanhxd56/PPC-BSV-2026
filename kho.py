@@ -399,6 +399,44 @@ def sua_mau(d: dict) -> dict:
     return {"ok": True}
 
 
+BANG_THEO_MAU = ("phan_nhom", "danh_gia_tay", "di_sl", "di_hang", "du_bao_tay")  # dữ liệu nhập tay gắn theo (acc, asin)
+
+
+def sua_asin(d: dict) -> dict:
+    """Đổi ASIN của một mẫu (nhập nhầm ASIN). Chuyển theo mọi dữ liệu nhập tay (phân nhóm, đánh giá, plan,
+    đi hàng, dự báo chỉnh tay, ảnh). ASIN cũ ghi vào mau_xoa để lần nhập Sheet1 sau không thêm lại; mẫu thành
+    'thêm tay' để lần nhập Sheet1 không xoá. Số sale/ads theo ASIN mới cần kéo lại từ Postgres / Sellerboard."""
+    acc = str(d.get("acc", "")).strip()
+    cu, moi = str(d.get("asin", "")).strip().upper(), str(d.get("asin_moi", "")).strip().upper()
+    if acc not in ACCS or not re.fullmatch(r"B0[A-Z0-9]{8}", cu):
+        raise LoiNhap("không thấy mẫu này trong danh sách")
+    if not re.fullmatch(r"B0[A-Z0-9]{8}", moi):
+        raise LoiNhap("ASIN mới phải dạng B0XXXXXXXX (10 ký tự)")
+    if moi == cu:
+        raise LoiNhap("ASIN mới trùng ASIN cũ")
+    with _khoa, ket_noi() as c:
+        m = c.execute("SELECT ma FROM mau WHERE acc=? AND asin=?", (acc, cu)).fetchone()
+        if not m:
+            raise LoiNhap("không thấy mẫu này trong danh sách")
+        trung = c.execute("SELECT ma FROM mau WHERE acc=? AND asin=?", (acc, moi)).fetchone()
+        if trung:
+            raise LoiNhap(f"{acc} đã có mẫu {trung['ma'] or ''} dùng ASIN {moi} — xoá mẫu đó trước")
+        c.execute("UPDATE mau SET asin=?, them_tay=1 WHERE acc=? AND asin=?", (moi, acc, cu))
+        for b in BANG_THEO_MAU:
+            if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (b,)).fetchone():
+                continue
+            c.execute(f"UPDATE OR REPLACE {b} SET asin=? WHERE acc=? AND asin=?", (moi, acc, cu))
+        c.execute("DELETE FROM mau_xoa WHERE acc=? AND asin=?", (acc, moi))
+        c.execute("INSERT OR REPLACE INTO mau_xoa VALUES (?,?,?)", (acc, cu, bay_gio()))
+    f = file_anh(acc, cu)
+    if f and not file_anh(acc, moi):
+        try:
+            f.rename(f.with_name(f"{acc}_{moi}{f.suffix}"))
+        except OSError:
+            pass
+    return {"ok": True, "acc": acc, "asin": moi, "asin_cu": cu, "ma": m["ma"] or ""}
+
+
 def xoa_mau(items: list) -> int:
     """Xoá mẫu khỏi danh sách quản lý (nhớ lại để lần nhập Sheet1 sau không thêm lại)."""
     ds = [(str(x.get("acc", "")), str(x.get("asin", ""))) for x in items or []]
