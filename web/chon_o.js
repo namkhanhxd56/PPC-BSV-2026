@@ -9,7 +9,7 @@ window.CHON = (() => {
   /* Ô điền tay (Đánh giá, Ghi chú, Tự phân nhóm): bấm vào là gõ; giữ chuột kéo sang ô khác (hoặc Shift + bấm) là chọn vùng như sheet */
   let choKeo = null; /* { table, td, r, c } khi nhấn chuột trong ô nhập, chưa kéo ra ngoài */
 
-  const sach = (t) => String(t ?? '').replace(/[▾▼↓↑⟳▸]/g, '').replace(/\s*\n\s*/g, ' · ').replace(/\t/g, ' ').replace(/^[\s·]+|[\s·]+$/g, '');
+  const sach = (t) => String(t ?? '').replace(/[▾▼↓↑⟳▸✎]/g, '').replace(/\s*\n\s*/g, ' · ').replace(/\t/g, ' ').replace(/^[\s·]+|[\s·]+$/g, '');
   /* Giá trị copy của một ô: ô nhập lấy chữ trong ô, ảnh để trống, còn lại lấy chữ hiển thị */
   function giaTri(td) {
     if (!td) return '';

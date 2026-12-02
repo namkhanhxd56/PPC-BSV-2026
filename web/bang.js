@@ -431,7 +431,7 @@
           continue;
         }
         if (kieu === 'asin') { const c = td(null, 'trai'); const a = el('a', 'nb-asin', r.asin); a.href = 'https://www.amazon.com/dp/' + r.asin; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Mở trang Amazon'; c.append(a);
-          const sb = el('button', 'sua-asin', '✎'); sb.type = 'button'; sb.title = 'Sửa ASIN (nhập nhầm ASIN)'; sb.setAttribute('aria-label', 'Sửa ASIN của ' + (r.ma || r.asin));
+          const sb = el('button', 'sua-asin');  /* hình bút vẽ bằng CSS ::before → không lẫn vào chữ khi copy ô/cột */ sb.type = 'button'; sb.title = 'Sửa ASIN (nhập nhầm ASIN)'; sb.setAttribute('aria-label', 'Sửa ASIN của ' + (r.ma || r.asin));
           sb.dataset.cap = 'sale.upload'; sb.dataset.need = 'edit';
           sb.addEventListener('click', (e) => { e.stopPropagation(); suaAsin(c, r); });
           c.append(sb); continue; }
