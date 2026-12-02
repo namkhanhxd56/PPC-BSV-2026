@@ -383,17 +383,29 @@ dash.calc('dg_trang1', {
   dash.draw('c-dg-ngay', (el) => {
     const d = dash.data('dg_ngay');
     if (d.status !== 'ok' || !d.data?.length) return NB.state(el, d, 'Chưa có số Sellerboard 2026 cho các mẫu quản lý.');
-    const R = d.data.map((r) => ({ ...r, t: NB.parse(r.ngay) }));
-    const yMax = d3.max(R, (r) => Math.max(r.sales, r.ads));
-    const c = NB.chart(el, { x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax, yFmt: (v) => '$' + (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v)), label: 'Sale và ads spend mỗi ngày của các mẫu quản lý' });
+    /* Cột sale chia 2 phần: từ Ads (dưới) + Organic (trên) = tổng sale — trục trái.
+       Ads spend là đường, trục riêng bên phải để thấy rõ thay đổi (spend nhỏ hơn sale nhiều lần). */
+    const R = d.data.map((r) => { const ppc = Math.min(Math.max(0, r.sales_ppc || 0), r.sales); return { ...r, t: NB.parse(r.ngay), s_ads: ppc, s_org: Math.max(0, r.sales - ppc) }; });
+    const fT = (v) => '$' + (v < 1000 ? d3.format(',.2~f')(v) : d3.format('~s')(v));
+    /* Trục phải gấp đôi spend lớn nhất: đường ads nằm khoảng nửa dưới–giữa biểu đồ, không chạm đỉnh, không đè lên đầu cột */
+    const y2 = d3.scaleLinear().domain([0, Math.max(1, d3.max(R, (r) => r.ads)) * 2]).nice();
+    const mr = Math.max(...y2.ticks(5).map((v) => fT(v).length)) * 7 + 14;
+    const c = NB.chart(el, { x0: R[0].t, x1: d3.utcDay.offset(R.at(-1).t, 1), yMax: d3.max(R, (r) => r.sales), yFmt: fT, mr, label: 'Sale mỗi ngày (cột, trục trái: organic và từ ads) và ads spend (đường, trục phải) của các mẫu quản lý' });
     c.off = c.slot / 2;
+    y2.range(c.y.range());
     const W = R.filter((r) => r.trong_khoang);
     if (W.length) c.svg.insert('rect', ':first-child').attr('x', c.x(W[0].t)).attr('y', 8).attr('width', c.x(d3.utcDay.offset(W.at(-1).t, 1)) - c.x(W[0].t)).attr('height', c.H - 32).style('fill', 'var(--color-panel)');
-    c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', (r) => c.x(r.t) + (c.slot - c.bw) / 2).attr('width', c.bw)
-      .attr('y', (r) => c.y(r.sales)).attr('height', (r) => c.y(0) - c.y(r.sales)).style('fill', NB.C(0)).style('opacity', (r) => (r.trong_khoang ? 1 : 0.45));
-    c.svg.append('path').datum(R).attr('d', d3.line().x((r) => c.x(r.t) + c.slot / 2).y((r) => c.y(r.ads))).style('fill', 'none').style('stroke', NB.C(1)).style('stroke-width', 2);
+    const bx = (r) => c.x(r.t) + (c.slot - c.bw) / 2, mo = (r) => (r.trong_khoang ? 1 : 0.45);
+    c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', bx).attr('width', c.bw)
+      .attr('y', (r) => c.y(r.s_ads)).attr('height', (r) => c.y(0) - c.y(r.s_ads)).style('fill', NB.C(0)).style('opacity', mo);
+    c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', bx).attr('width', c.bw)
+      .attr('y', (r) => c.y(r.sales)).attr('height', (r) => c.y(r.s_ads) - c.y(r.sales)).style('fill', 'var(--color-ok)').style('opacity', mo);
+    const cx = (r) => c.x(r.t) + c.slot / 2;
+    c.svg.append('path').datum(R).attr('d', d3.line().x(cx).y((r) => y2(r.ads))).style('fill', 'none').style('stroke', NB.C(1)).style('stroke-width', 2.2);
+    c.svg.append('g').selectAll('circle').data(R.filter((r) => r.ads > 0)).join('circle').attr('cx', cx).attr('cy', (r) => y2(r.ads)).attr('r', 2.6).style('fill', NB.C(1));
+    c.svg.append('g').attr('class', 'nb-axis').selectAll('text').data(y2.ticks(5)).join('text').attr('x', c.W - c.mr + 6).attr('y', (v) => y2(v)).attr('dy', '0.32em').attr('text-anchor', 'start').style('fill', NB.C(1)).text(fT);
     NB.hover(el, c, R, (r) => [
-      [NB.fDL(r.t)], ['Sale', NB.fUSD(r.sales), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Orders', NB.fN(r.units)],
+      [NB.fDL(r.t)], ['Sale', NB.fUSD(r.sales)], ['· Organic', NB.fUSD(r.s_org), 'var(--color-ok)'], ['· Từ ads', NB.fUSD(r.s_ads), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Orders', NB.fN(r.units)],
       ['TACoS', NB.fP(r.tacos)], ['Orders ads / Total', `${NB.fN(r.units_ppc)} / ${NB.fN(r.units)} (${NB.fP(r.orders_ads_pct)})`],
       r.ctr != null ? ['CTR', d3.format('.2%')(r.ctr)] : ['CTR', 'chưa có file ads'], r.cr_ads != null ? ['CR ads', NB.fP(r.cr_ads)] : null,
     ]);
