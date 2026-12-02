@@ -262,6 +262,24 @@ td.sua-duoc { cursor: text; }
 .nb-bang-chinh th.nb-ngay, .nb-bang-chinh td.nb-ngay { min-width: 46px; text-align: right; font-size: 12px; background: color-mix(in srgb, var(--c1) 4%, var(--color-bg)); }
 .nb-bang-chinh td.nb-ngay.rong { color: var(--color-fg-muted); }
 .nb-bang-chinh td.c-tay { min-width: 180px; padding: 4px 6px; position: relative; }
+.nb-bang-chinh td.c-tay.c-tay-so { min-width: 92px; }
+.nb-bang-chinh td.c-tay.c-tay-so input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; text-align: right; padding: 5px 7px; border: 1px solid transparent; border-radius: 6px; background: var(--color-panel); color: var(--color-fg); }
+.nb-bang-chinh td.c-tay.c-tay-so input:focus { border-color: var(--c1); outline: none; background: var(--color-bg); }
+.nb-bang-chinh td.c-tay.c-tay-so input.da-luu { border-color: var(--color-ok); }
+.chon-du-an { flex-direction: row !important; display: flex; align-items: center; gap: 6px; }
+.ss-tot { color: var(--color-ok); } .ss-xau { color: var(--color-bad); } .ss-vua { color: var(--color-warn); }
+.ss-bang th { cursor: pointer; user-select: none; }
+.ss-bang th.khong-sap { cursor: default; }
+.ss-bang tbody tr { cursor: pointer; }
+.ss-bang tbody tr.on td { background: color-mix(in srgb, var(--c1) 12%, var(--color-bg)); }
+.ss-bang td small { display: block; color: var(--color-fg-muted); font-size: 11px; }
+.ss-bang td.trai, .ss-bang th.trai { text-align: left; }
+.ss-nhom { display: grid; gap: 6px; margin-top: var(--cds-gap-md); }
+.ss-nhom h3 { margin: 0; font-size: var(--cds-font-size-body); }
+.ss-anh { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; vertical-align: middle; }
+.ss-cot-chon { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 10px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); font-size: 12px; }
+.ss-cot-chon label { display: inline-flex; align-items: center; gap: 4px; }
+.ss-mui { font-size: 11px; margin-left: 4px; }
 .nb-bang-chinh td.c-tay .keo-o { position: absolute; right: 2px; bottom: 2px; width: 8px; height: 8px; background: var(--c1); border: 1px solid var(--color-bg); border-radius: 1px; cursor: crosshair; opacity: 0; }
 .nb-bang-chinh td.c-tay:hover .keo-o, .nb-bang-chinh td.c-tay:focus-within .keo-o { opacity: 1; }
 .nb-bang-chinh td.c-tay.keo-vung { background: color-mix(in srgb, var(--c1) 14%, transparent); box-shadow: inset 1px 0 0 var(--c1), inset -1px 0 0 var(--c1); }
@@ -302,7 +320,12 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 <body>
 <div class="top"><div class="top-in">
   <span class="brand">PPC BSV 2026</span>
+  <label class="nb-field chon-du-an">Dự án
+    <select class="dash-select" id="f-du-an" aria-label="Dự án"></select>
+  </label>
   <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="so-sanh">So sánh tổng quan</button>
+    <button type="button" role="tab" data-tab="realtime">Realtime hôm nay</button>
     <button type="button" role="tab" data-tab="danh-gia">Đánh giá</button>
     <button type="button" role="tab" data-tab="du-bao">Dự báo</button>
     <button type="button" role="tab" data-tab="du-lieu">Dữ liệu</button>
@@ -320,6 +343,47 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 <main>
   <p id="thong-bao" hidden></p>
   <div class="nhac-cap-nhat" id="nhac-cap-nhat" data-draw="nhac-cap-nhat" role="status" hidden></div>
+  <section id="tab-so-sanh" hidden>
+<div class="nb" lang="vi">
+  <header>
+    <h1>So sánh tổng quan</h1>
+    <p class="nb-sub">So từng người care theo lợi nhuận. <b>Gross = Lãi Sellerboard</b> (đã trừ giá vốn, phí Amazon, ads); ngày chưa có file Sellerboard dùng Lãi ước tính. Mặc định là ngày mới nhất có số; chọn khoảng để xem cả giai đoạn. "So với TB 3 ngày" = trung bình mỗi ngày của khoảng đang xem so với trung bình 3 ngày ngay trước khoảng.</p>
+  </header>
+  <div class="nb-controls">
+    <label class="nb-field">Từ ngày <input type="date" id="ss-tu"></label>
+    <label class="nb-field">Đến ngày <input type="date" id="ss-den"></label>
+    <button type="button" class="nb-btn-sm" id="ss-moi-nhat">Ngày mới nhất</button>
+    <button type="button" class="nb-btn-sm" id="ss-7">7 ngày</button>
+    <label class="nb-field">Cảnh báo hàng khi bán ngày cuối ÷ on-hand &gt; <span><input type="number" id="ss-nguong" min="1" max="100" step="1" style="width:4.5em" data-cap="sale.edit" data-need="edit"> %</span></label>
+  </div>
+  <div class="nb-kpis" data-draw="ss-the"></div>
+  <section class="nb-section">
+    <h2>So sánh từng người</h2>
+    <p class="nb-sub">Bấm tên cột để sắp xếp · bấm một người để xem từng mã của họ bên dưới.</p>
+    <div class="nb-table-wrap" data-draw="ss-nguoi"></div>
+  </section>
+  <section class="nb-section" id="ss-chi-tiet" data-draw="ss-chi-tiet"></section>
+</div>
+  </section>
+  <section id="tab-realtime" hidden>
+<div class="nb" lang="vi">
+  <header>
+    <h1>Realtime hôm nay <span class="nb-pill it">Tạm tính</span></h1>
+    <p class="nb-sub">Chỉ ngày Amazon hôm nay (giờ Mỹ PT; 00:00 PT = 15:00 giờ VN). Số lấy từ <b>collector GoLogin</b> khi có (mới hơn 15 phút, cập nhật mỗi 5 giây) và từ <b>đơn hàng Postgres BOHcom</b> (theo chu kỳ cập nhật của BOHcom; trang đọc lại mỗi 60 giây). Gross tạm tính = Lãi ước tính (sale + phí/cái của acc − ads − giá vốn List); số chốt là Sellerboard ở tab So sánh. Mũi tên so với lần cập nhật trước.</p>
+  </header>
+  <div class="nb-controls">
+    <span class="nb-sub" data-draw="rt-nguon">—</span>
+    <button type="button" class="nb-btn-sm" id="rt-lam-moi">Làm mới</button>
+    <label class="nb-field" style="flex-direction:row;display:flex;align-items:center;gap:6px"><input type="checkbox" id="rt-chi-lo" style="width:auto"> Chỉ hiện mã đang lỗ</label>
+  </div>
+  <div class="nb-kpis" data-draw="rt-the"></div>
+  <section class="nb-section">
+    <h2>Từng người</h2>
+    <div class="nb-table-wrap" data-draw="rt-nguoi"></div>
+  </section>
+  <section class="nb-section" data-draw="rt-chi-tiet"></section>
+</div>
+  </section>
   <section id="tab-danh-gia" hidden>
 <div class="nb" lang="vi">
   <header>
@@ -673,6 +737,17 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
     <h1>Dữ liệu</h1>
     <p class="nb-sub">Tải file hằng ngày, nhập danh sách mẫu, đặt mục tiêu. Nạp lại cùng acc và ngày thì số cũ bị thay, không cộng dồn. Chỉ nhận số năm 2026: file có ngày năm khác bị từ chối.</p>
   </header>
+  <section class="nb-section" id="du-an-sec">
+    <h2>Dự án</h2>
+    <p class="nb-sub">Mỗi dự án có trang riêng (đường dẫn /tên-trang) và một người care; mẫu thuộc dự án theo cột Người quản lý của mẫu. Chọn dự án ở ô <b>Dự án</b> trên cùng.</p>
+    <div class="nb-table-wrap" style="max-height:none" data-draw="du-an-ds"></div>
+    <form class="nb-controls" id="form-du-an" data-cap="sale.edit" data-need="edit">
+      <label class="nb-field">Đường dẫn <input name="slug" required placeholder="vd boh-3" pattern="[a-z0-9][a-z0-9-]{1,29}" style="width:9em"></label>
+      <label class="nb-field">Tên dự án <input name="ten" required placeholder="vd BOH 3" style="width:10em"></label>
+      <label class="nb-field">Người care <input name="nguoi" required list="ds-nguoi-goi-y" style="width:11em"></label>
+      <button type="submit" class="nb-btn-sm">Lưu dự án</button>
+    </form>
+  </section>
   <section class="nb-section" id="tai-file-sec">
     <h2>Tải file hằng ngày (năm nay)</h2>
     <p class="nb-sub">Mỗi ngày tải 3 file Sellerboard của từng acc (giữ nguyên tên file — ngày và acc lấy từ tên): <b>Dashboard by product</b> (orders, sale, ads spend theo ASIN), <b>Advertising Performance Report</b> (số ads tổng của acc, chọn đúng 1 ngày) , <b>Stock history report</b> (tồn kho: Available, Reserved, Inbound — chỉ giữ file mới nhất của mỗi acc, file cũ tự xoá; orders và ads thì lưu cả lịch sử). File Ads console cũ vẫn nhận được nhưng không cần nữa; số đã nạp trước đây vẫn giữ. Ô này cũng nhận <b>List COGS</b> (xem mục Giá vốn bên dưới).</p>
@@ -761,6 +836,7 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 </div>
   </section>
 </main>
+<!--DU_AN-->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="/shim.js"></script>
 <script src="/loc.js"></script>
@@ -774,5 +850,6 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 <script src="/hanh_trinh.js"></script>
 <script src="/chon_o.js"></script>
 <script src="/main.js"></script>
+<script src="/so_sanh.js"></script>
 </body>
 </html>

@@ -199,6 +199,17 @@ def sale_ads(acc_id: str, tu: str, den: str, asins: list[str]) -> dict:
     return {"sale": sale, "ads": ads, "acc_sale": acc_sale, "acc_ads": acc_ads}
 
 
+
+def ads_ngay(acc_id: str, ngay: str, asins: list[str]) -> list[dict]:
+    """Ads spend 1 ngày theo ASIN (mọi loại ads) — cho tab Realtime. Ads API thường trễ, có thể chưa có số hôm nay."""
+    return db_pg.truy_van("""
+        SELECT upper(m.asin) AS asin, COALESCE(sum(m.cost), 0) AS spend
+        FROM "SpAdvertisedProductDailyMetric" m
+        WHERE m."amazonAccountId" = %s AND m.date = %s::date AND upper(m.asin) = ANY(%s)
+        GROUP BY 1
+    """, (acc_id, ngay, asins))
+
+
 def don_hang(acc_id: str, tu: str, den: str, asins: list[str]) -> list[dict]:
     """Từng đơn (AmazonOrderItem) gộp theo ngày marketplace × ASIN × trạng thái: số cái, tiền (itemPrice = tổng dòng),
     số cái đã có giá. Đơn pending Amazon chưa trả giá thì itemPrice = 0 → tool tính theo giá gần nhất của mẫu."""

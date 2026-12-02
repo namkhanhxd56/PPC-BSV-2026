@@ -36,10 +36,9 @@ GOC = Path(__file__).resolve().parent
 WEB = GOC / "web"
 PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
-DU_AN = {"bsv-boh", "seaven"}  # khớp DU_AN trong web/shim.js
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
-        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
+        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/so_sanh.js": ("so_sanh.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
 
 
 def _json(o) -> bytes:
@@ -79,11 +78,15 @@ class H(BaseHTTPRequestHandler):
         ok, _ = auth.guard(self, p, "GET")
         if not ok:
             return
-        if p.strip("/").lower() in DU_AN:  # trang dự án (/bsv-boh, /seaven): cùng giao diện, lọc theo người quản lý
+        ds_da = kho.ds_du_an()
+        if p.strip("/").lower() in {x["slug"] for x in ds_da}:  # trang dự án (/bsv-boh, /seaven…): cùng giao diện, lọc theo người care
             p = "/"
         if p in TINH:
             f, ct = TINH[p]
-            return self._gui(200, (WEB / f).read_bytes(), ct)
+            body = (WEB / f).read_bytes()
+            if f == "index.html":  # danh sách dự án cho ô chọn Dự án + shim (biết trang này là dự án nào)
+                body = body.replace(b"<!--DU_AN-->", ("<script>window.DU_AN_DS=" + json.dumps(ds_da, ensure_ascii=False).replace("</", "<\\/") + "</script>").encode(), 1)
+            return self._gui(200, body, ct)
         if p.startswith("/anh/"):
             parts = p.split("/")
             f = kho.file_anh(parts[2], parts[3]) if len(parts) == 4 else None
@@ -102,6 +105,8 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "/api/du-lieu":
                 return self._gui(200, _json(kho.du_lieu()))
+            if p == "/api/realtime":
+                return self._gui(200, _json(kho.realtime("lam-moi" in (self.path.split("?") + [""])[1])))
             if p == "/api/anh-trang-thai":
                 return self._gui(200, _json(kho.trang_thai_anh()))
             if p == "/api/du-bao/hanh-trinh":
@@ -173,6 +178,16 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0]
         if auth.handle_routes(self):
             return
+        if p == "/api/realtime/day":
+            # Collector GoLogin (máy khác) đẩy snapshot hôm nay — xác thực bằng khoá riêng REALTIME_PUSH_KEY, không qua đăng nhập
+            khoa = os.environ.get("REALTIME_PUSH_KEY", "").strip()
+            import hmac
+            if not khoa or not hmac.compare_digest(khoa, (self.headers.get("X-Realtime-Key") or "").strip()):
+                return self._loi(401, "sai hoặc thiếu X-Realtime-Key")
+            try:
+                return self._gui(200, _json(kho.luu_rt_day(json.loads(self._body() or b"{}"))))
+            except (kho.LoiNhap, ValueError) as e:
+                return self._loi(400, str(e))
         ok, _ = auth.guard(self, p, "POST")
         if not ok:
             return
@@ -237,6 +252,8 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json({"ok": True}))
             if p == "/api/cai-dat":
                 return self._gui(200, _json(kho.luu_cai_dat(d)))
+            if p == "/api/du-an":
+                return self._gui(200, _json({"du_an": kho.luu_du_an(d)}))
         except kho.LoiNhap as e:
             return self._loi(400, str(e))
         except (ValueError, KeyError) as e:

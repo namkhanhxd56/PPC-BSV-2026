@@ -11,11 +11,13 @@ window.dash = (() => {
   try { Object.assign(params, JSON.parse(localStorage.getItem('sale-orn-params') || '{}')); } catch {}
   params.asin_xem = '';
   /* Dự án theo đường dẫn: /bsv-boh = Nguyễn Khánh, /seaven = Quang Anh. Trang / là trang tổng (chọn người ở ô Người QL). */
-  const DU_AN = { 'bsv-boh': { nguoi: 'Nguyễn Khánh', ten: 'BSV BOH' }, seaven: { nguoi: 'Quang Anh', ten: 'Seaven' } };
+  /* Danh sách dự án do server chèn vào trang (window.DU_AN_DS, lưu ở tool — thêm ở tab Dữ liệu) */
+  const DS_DU_AN = Array.isArray(window.DU_AN_DS) && window.DU_AN_DS.length ? window.DU_AN_DS : [{ slug: 'bsv-boh', ten: 'BOH 2', nguoi: 'Nguyễn Khánh' }, { slug: 'seaven', ten: 'Seaven', nguoi: 'Quang Anh' }];
+  const DU_AN = Object.fromEntries(DS_DU_AN.map((x) => [x.slug, x]));
   const duAn = DU_AN[(location.pathname.split('/')[1] || '').toLowerCase()] || null;
   if (duAn) params.nguoi = duAn.nguoi;
   /* Khoảng ngày chọn tay không lưu qua lần mở sau — để có số ngày mới là bảng tự chạy tới ngày đó */
-  delete params.dg_tu; delete params.dg_den;
+  delete params.dg_tu; delete params.dg_den; delete params.ss_tu; delete params.ss_den;
   const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
 
   function data(id) {
@@ -61,11 +63,11 @@ window.dash = (() => {
     draw(name, fn) { if (fn) draws.set(name, fn); else chay(name); },
     onData(fn) { onDatas.push(fn); },
     params: () => params,
-    duAn,
+    duAn, dsDuAn: DS_DU_AN,
     setParams(o) {
       for (const [k, v] of Object.entries(o)) { if (v === null || v === undefined) params[k] = MAC_DINH[k] ?? ''; else params[k] = v; }
       if (duAn) params.nguoi = duAn.nguoi;  /* trang dự án: không đổi người */
-      try { const { asin_xem, dg_tu, dg_den, ...luu } = params; if (duAn) delete luu.nguoi; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
+      try { const { asin_xem, dg_tu, dg_den, ss_tu, ss_den, ...luu } = params; if (duAn) delete luu.nguoi; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
       cache = {}; veLai();
     },
     resetParams() { params = { ...MAC_DINH }; cache = {}; veLai(); },

@@ -48,6 +48,7 @@
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
     ['ton_av', 'Available', 'n', true], ['ton_res', 'Reserved', 'n', true], ['ton_in', 'Inbound', 'n', true],
     ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['hang_dau', 'Hàng ban đầu', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true], ['con_lai_kh', 'Hàng còn lại theo KH', 'n', true],
+    ['plan_gross', 'Plan Gross/ngày', 'tay-so', true], ['plan_spend', 'Plan Ads/ngày', 'tay-so', true],
     ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
   const TEN_COT = Object.fromEntries(COT.map(([f, t]) => [f, t || (f === 'them' ? 'Nút đi hàng' : f === 'chon' ? 'Ô chọn' : f)]));
@@ -504,6 +505,18 @@
           o.addEventListener('input', () => henLuu(r, f, o));
           o.addEventListener('change', () => luuNgay(r, f, o));
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); o.blur(); } });
+          c.append(o); KEO.gan(c, f, ri, o); continue;
+        }
+        if (kieu === 'tay-so') {
+          /* Plan mỗi ngày của mẫu ($) — dùng ở tab So sánh tổng quan (Đạt plan ngày) */
+          const c = td(null, 'c-tay c-tay-so');
+          const o = el('input'); o.type = 'text'; o.inputMode = 'decimal'; o.value = v ?? ''; o.placeholder = '$';
+          o.setAttribute('aria-label', TEN_COT[f] + ' ' + r.ma);
+          o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
+          const sach = () => { const t = o.value.replace(/[$,\s]/g, ''); if (t && !Number.isFinite(Number(t))) { o.value = ''; return; } o.value = t; };
+          o.addEventListener('input', () => henLuu(r, f, o));
+          o.addEventListener('change', () => { sach(); luuNgay(r, f, o); });
+          o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); } });
           c.append(o); KEO.gan(c, f, ri, o); continue;
         }
         if (kieu === 'btn') {

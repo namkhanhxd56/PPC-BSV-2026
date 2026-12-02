@@ -93,6 +93,7 @@ ROUTES = {
     "/api/du-bao/dieu-chinh.csv": ("sale.view", "view"),
     "/api/du-bao/dieu-chinh": ("sale.edit", "edit"),
     "/main.js": ("sale.view", "view"),
+    "/so_sanh.js": ("sale.view", "view"),
     "/api/du-lieu": ("sale.view", "view"),
     "/api/rank": ("sale.view", "view"),
     "/api/ton-lich-su": ("sale.view", "view"),
@@ -118,6 +119,8 @@ ROUTES = {
     "/api/di-hang/o": ("sale.edit", "edit"),
     "/api/di-hang/dot": ("sale.edit", "edit"),
     "/api/cai-dat": ("sale.edit", "edit"),
+    "/api/realtime": ("sale.view", "view"),
+    "/api/du-an": ("sale.edit", "edit"),
 }
 
 # Hai path này GET đọc / POST ghi trên cùng một địa chỉ thì khai ở đây.

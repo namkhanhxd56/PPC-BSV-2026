@@ -149,6 +149,7 @@ def khoi_tao() -> None:
           id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, asin TEXT, ngay TEXT, so_luong INTEGER,
           ghi_chu TEXT, nguoi TEXT, luc TEXT);
         CREATE TABLE IF NOT EXISTS cai_dat (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS rt_day (ngay TEXT, luc TEXT, nguon TEXT, noi_dung TEXT, PRIMARY KEY (ngay, nguon));
         CREATE TABLE IF NOT EXISTS mau_xoa (acc TEXT, asin TEXT, luc TEXT, PRIMARY KEY (acc, asin));
         CREATE TABLE IF NOT EXISTS danh_gia_tay (
           acc TEXT, asin TEXT, truong TEXT, gia_tri TEXT, nguoi TEXT, luc TEXT, PRIMARY KEY (acc, asin, truong));
@@ -839,7 +840,7 @@ def them_mau(d: dict) -> dict:
     return {"acc": acc, "asin": asin}
 
 
-TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay"}
+TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay", "plan_gross", "plan_spend"}  # plan_*: plan Gross / Ads spend mỗi ngày của từng mẫu (tab So sánh)
 
 
 def luu_du_bao_tay(d: dict, nguoi: str) -> dict:
@@ -1020,6 +1021,163 @@ def _gop_rank_sheet(ngay: list, out: dict, cot_ngay_goc=None) -> tuple[list, dic
 
 # ------------------------------------------------------------------ đọc cho giao diện
 
+# ------------------------------------------------------------------ dự án
+# Mỗi dự án = 1 trang riêng (/<slug>) + 1 người care; mẫu thuộc dự án theo cột Người quản lý của mẫu.
+DU_AN_MAC_DINH = [{"slug": "bsv-boh", "ten": "BOH 2", "nguoi": "Nguyễn Khánh"}, {"slug": "seaven", "ten": "Seaven", "nguoi": "Quang Anh"}]
+
+
+def ds_du_an() -> list:
+    try:
+        with ket_noi() as c:
+            r = c.execute("SELECT v FROM cai_dat WHERE k='du_an'").fetchone()
+        ds = json.loads(r["v"]) if r else None
+    except Exception:
+        ds = None
+    return ds if isinstance(ds, list) and ds else [dict(x) for x in DU_AN_MAC_DINH]
+
+
+def luu_du_an(d: dict) -> list:
+    """Thêm / sửa / xoá 1 dự án: {slug, ten, nguoi} (xoa=true để xoá). slug = đường dẫn trang, chữ thường không dấu."""
+    slug = str(d.get("slug") or "").strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,29}", slug) or slug in {"api", "anh", "khoi-phuc", "healthz", "auth", "index.html"}:
+        raise LoiNhap("đường dẫn 2–30 ký tự: chữ thường không dấu, số, dấu -")
+    ds = [x for x in ds_du_an() if x["slug"] != slug]
+    if not d.get("xoa"):
+        ten = re.sub(r"\s+", " ", str(d.get("ten") or "")).strip()[:40]
+        nguoi = re.sub(r"\s+", " ", str(d.get("nguoi") or "")).strip()[:40]
+        if not ten or not nguoi:
+            raise LoiNhap("thiếu tên dự án hoặc người care")
+        cu = [i for i, x in enumerate(ds_du_an()) if x["slug"] == slug]
+        ds.insert(cu[0] if cu else len(ds), {"slug": slug, "ten": ten, "nguoi": nguoi})
+    if not ds:
+        raise LoiNhap("phải còn ít nhất 1 dự án")
+    with _khoa, ket_noi() as c:
+        c.execute("INSERT OR REPLACE INTO cai_dat VALUES ('du_an', ?)", (json.dumps(ds, ensure_ascii=False),))
+    return ds
+
+
+# ------------------------------------------------------------------ realtime hôm nay (tạm tính)
+# Hai nguồn: (1) đơn hàng Postgres BOHcom (AmazonOrderItem, chu kỳ cập nhật của BOHcom), đọc lại tối đa mỗi 60 giây;
+# (2) collector GoLogin đẩy snapshot (POST /api/realtime/day, khuôn data-contract.json) — số mới hơn 15 phút thì ưu tiên.
+# Gross tạm tính = Lãi ước tính như ngày chưa có file Sellerboard: sale + phí/cái của acc × units − ads − giá vốn List.
+_UOC: dict = {}
+_UOC_TAM: dict = {}
+_RT = {"luc": 0.0, "ngay": "", "dong": [], "loi": "", "luc_pg": None}
+RT_GOLOGIN_TUOI = 15 * 60
+
+
+def uoc_gross(acc: str, asin: str, sales: float, units: int, ads, co_ads: bool) -> float:
+    if not _UOC:
+        du_lieu()
+    ph = (_UOC.get("phi") or {}).get(acc)
+    g = (_UOC.get("g") or {}).get((acc, asin))
+    ads_dung = ads or 0
+    if not co_ads and acc in (_UOC.get("tacos") or {}):
+        ads_dung = sales * _UOC["tacos"][acc]
+    if ph is None:
+        return round(sales - (sales * 0.19 + units * 3.10) - ads_dung - units * (g if g is not None else 1.20), 2)
+    return round(sales + units * ph - ads_dung - units * (g or 0), 2)
+
+
+def luu_rt_day(d: dict) -> dict:
+    """Collector GoLogin đẩy snapshot hôm nay. Chỉ giữ bản mới nhất của mỗi ngày."""
+    meta = d.get("meta") or {}
+    ngay = str(meta.get("dayKey") or "")[:10]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", ngay) or not isinstance(d.get("items"), list):
+        raise LoiNhap("thiếu meta.dayKey (YYYY-MM-DD) hoặc items")
+    with _khoa, ket_noi() as c:
+        c.execute("INSERT OR REPLACE INTO rt_day VALUES (?,?,?,?)", (ngay, bay_gio(), "gologin", json.dumps(d, ensure_ascii=False)))
+    return {"ok": True, "ngay": ngay, "so_asin": len(d["items"])}
+
+
+def _rt_pg(ngay: str, ep: bool = False) -> None:
+    import nguon_pg
+    if not nguon_pg.bat():
+        _RT.update(loi="chưa nối Postgres", ngay=ngay, dong=[])
+        return
+    if not ep and _RT["ngay"] == ngay and time.time() - _RT["luc"] < 60:
+        return
+    try:
+        pg = nguon_pg.du_lieu() or {}
+        id_ten = {k.lower(): v for k, v in (pg.get("id") or {}).items()}
+        with ket_noi() as c:
+            mau = [(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau")]
+        dong = []
+        for acc in sorted({a for a, _ in mau}):
+            acc_id = id_ten.get(acc.lower())
+            if not acc_id:
+                continue
+            asins = sorted({s.upper() for a, s in mau if a == acc})
+            for r in nguon_pg.don_hang(acc_id, ngay, ngay, asins):
+                if "cancel" in (r["trang_thai"] or "").lower():
+                    continue
+                dong.append({"acc": acc, "asin": r["asin"], "units": int(r["so_luong"]), "tien": float(r["tien"]), "sl_co_gia": int(r["sl_co_gia"])})
+            for r in nguon_pg.ads_ngay(acc_id, ngay, asins):
+                dong.append({"acc": acc, "asin": r["asin"], "ads": float(r["spend"])})
+        _RT.update(luc=time.time(), ngay=ngay, dong=dong, loi="", luc_pg=bay_gio())
+    except Exception as e:
+        _RT.update(luc=time.time(), ngay=ngay, loi=str(e)[:300])
+
+
+def realtime(ep: bool = False) -> dict:
+    import nguon_pg
+    ngay = nguon_pg.hom_nay_la(False)
+    _rt_pg(ngay, ep)
+    if not _UOC:
+        du_lieu()
+    with ket_noi() as c:
+        mau = {(r["acc"], r["asin"]): dict(r) for r in c.execute("SELECT acc, asin, ma, nguoi FROM mau")}
+        gl = c.execute("SELECT luc, noi_dung FROM rt_day WHERE ngay=? AND nguon='gologin'", (ngay,)).fetchone()
+    it = {}
+    rong = lambda: {"units": 0, "revenue": 0.0, "ads": None, "budget": None, "nguon": "postgres", "chua_gia": 0}
+    for r in _RT["dong"]:
+        o = it.setdefault((r["acc"], r["asin"]), rong())
+        if "ads" in r:
+            o["ads"] = (o["ads"] or 0) + r["ads"]
+            continue
+        o["units"] += r["units"]
+        g = None
+        if r["sl_co_gia"]:
+            g = r["tien"] / r["sl_co_gia"]
+        o["revenue"] += r["tien"] + (r["units"] - r["sl_co_gia"]) * (g or _gia_ban(r["acc"], r["asin"]) or 0)
+        o["chua_gia"] += r["units"] - r["sl_co_gia"]
+    luc_gl = None
+    if gl:
+        luc_gl = gl["luc"]
+        tuoi = (dt.datetime.fromisoformat(bay_gio()) - dt.datetime.fromisoformat(gl["luc"])).total_seconds()
+        if tuoi <= RT_GOLOGIN_TUOI:
+            snap = json.loads(gl["noi_dung"])
+            acc_ten = {a.lower(): a for a in ds_acc()}
+            for x in snap.get("items") or []:
+                asin = str(x.get("asin") or "").upper()
+                acc = acc_ten.get(str(x.get("account") or "").split(" ")[0].lower()) or next((a for (a, s) in mau if s == asin), None)
+                t = x.get("today") or {}
+                if not acc or not asin.startswith("B0"):
+                    continue
+                it[(acc, asin)] = {"units": int(t.get("units") or 0), "revenue": float(t.get("revenue") or 0),
+                                    "ads": float(t["adSpend"]) if t.get("adSpend") is not None else None,
+                                    "budget": float(t["budgetSet"]) if t.get("budgetSet") is not None else None, "nguon": "gologin", "chua_gia": 0}
+    items = []
+    for (acc, asin), o in it.items():
+        if (acc, asin) not in mau:
+            continue
+        m = mau[(acc, asin)]
+        co_ads = o["ads"] is not None
+        items.append({"acc": acc, "asin": asin, "ma": m.get("ma") or "", "nguoi": m.get("nguoi") or "Nguyễn Khánh",
+                      "units": o["units"], "revenue": round(o["revenue"], 2), "ads": round(o["ads"], 2) if co_ads else None,
+                      "budget": o["budget"], "nguon": o["nguon"], "chua_gia": o["chua_gia"],
+                      "gross": uoc_gross(acc, asin, o["revenue"], o["units"], o["ads"], co_ads)})
+    return {"ngay": ngay, "luc": bay_gio(), "items": items,
+            "nguon": {"postgres": {"luc": _RT.get("luc_pg"), "loi": _RT.get("loi") or ""}, "gologin": {"luc": luc_gl, "tuoi_toi_da_phut": RT_GOLOGIN_TUOI // 60}}}
+
+
+def _gia_ban(acc: str, asin: str):
+    """Giá bán/cái gần nhất của mẫu (14 ngày gần nhất có bán) — cho đơn pending chưa có giá."""
+    with ket_noi() as c:
+        r = c.execute("SELECT sum(sales) s, sum(units) u FROM (SELECT sales, units FROM sb WHERE acc=? AND asin=? AND units>0 ORDER BY ngay DESC LIMIT 14)", (acc, asin)).fetchone()
+    return r["s"] / r["u"] if r and r["u"] else None
+
+
 def cai_dat() -> dict:
     with ket_noi() as c:
         return {r["k"]: json.loads(r["v"]) for r in c.execute("SELECT k, v FROM cai_dat")}
@@ -1027,7 +1185,7 @@ def cai_dat() -> dict:
 
 def luu_cai_dat(d: dict) -> dict:
     """Mục tiêu rev theo người quản lý: gửi kèm "nguoi" → lưu khoá muc_tieu_rev@<người>. Nguyễn Khánh dùng khoá gốc."""
-    cho_phep = {"muc_tieu_rev", "muc_tieu_tu", "muc_tieu_den", "nguong"}
+    cho_phep = {"muc_tieu_rev", "muc_tieu_tu", "muc_tieu_den", "nguong", "canh_bao_hang"}
     nguoi = re.sub(r"\s+", " ", str(d.get("nguoi") or "")).strip()[:40]
     hau_to = "" if not nguoi or nguoi in ("Nguyễn Khánh", "Tất cả") else "@" + nguoi
     with _khoa, ket_noi() as c:
@@ -1292,6 +1450,10 @@ def du_lieu() -> dict:
             else:
                 phi_tien = u * ph
             r["lai_uoc"] = round((r["sales"] or 0) + phi_tien - ads_dung - u * (g or 0), 2)
+            if g is not None and r["ngay"] >= _UOC_TAM.get("g_ngay", {}).get((r["acc"], r["asin"]), ""):
+                _UOC_TAM.setdefault("g", {})[(r["acc"], r["asin"])] = g
+                _UOC_TAM.setdefault("g_ngay", {})[(r["acc"], r["asin"])] = r["ngay"]
+        _UOC.update(phi=dict(phi_acc), tacos=dict(tacos_acc), g=dict(_UOC_TAM.get("g", {})), luc=time.time())
         if tra:
             for r in dong_sb:
                 if r["ngay"][:4] != nam_nay or r.get("tu_pg") or (r["acc"], r["asin"]) not in ql or not (r.get("units") or r.get("cogs")):
@@ -1383,7 +1545,7 @@ def du_lieu() -> dict:
             "san_pham": ["acc", "asin", "sku", "ten"],
         },
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
-        "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "du_bao_tay": db_tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(),
+        "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "du_bao_tay": db_tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(), "du_an": ds_du_an(),
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
