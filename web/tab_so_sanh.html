@@ -61,8 +61,13 @@
   <div class="nb-controls">
     <label class="nb-field">Từ ngày <input type="date" id="ss-tu"></label>
     <label class="nb-field">Đến ngày <input type="date" id="ss-den"></label>
-    <button type="button" class="nb-btn-sm" id="ss-moi-nhat">Ngày mới nhất</button>
-    <button type="button" class="nb-btn-sm" id="ss-7">7 ngày</button>
+    <div class="nb-nhanh">
+      <button type="button" class="nb-btn-sm" data-ss-nhanh="1">Ngày mới nhất</button>
+      <button type="button" class="nb-btn-sm" data-ss-nhanh="hq">Hôm qua</button>
+      <button type="button" class="nb-btn-sm" data-ss-nhanh="7">7 ngày</button>
+      <button type="button" class="nb-btn-sm" data-ss-nhanh="14">14 ngày</button>
+      <button type="button" class="nb-btn-sm" data-ss-nhanh="mua">Cả mùa</button>
+    </div>
     <label class="nb-field">Cảnh báo hàng khi bán ngày cuối ÷ on-hand &gt; <span><input type="number" id="ss-nguong" min="1" max="100" step="1" style="width:4.5em" data-cap="sale.edit" data-need="edit"> %</span></label>
   </div>
   <div class="nb-kpis" data-draw="ss-the"></div>

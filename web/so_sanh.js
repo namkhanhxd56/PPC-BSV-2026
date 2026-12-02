@@ -96,9 +96,17 @@
     },
   });
   const khoang = () => {
-    const cuoi = dash.data('ss_ngay_cuoi').data;
+    const c0 = dash.data('ss_ngay_cuoi').data, cuoi = typeof c0 === 'string' ? c0 : null;  /* lúc đang nạp data = [] */
     const p = dash.params();
-    let den = p.ss_den || cuoi, tu = p.ss_tu || den;
+    /* Giống tab Đánh giá: nút chọn nhanh (ss_nhanh = 1 / hq / 7 / 14 / mua) bám ngày mới nhất có số đủ, hq = đúng hôm qua giờ LA;
+       chọn ngày tay (ss_tu / ss_den) thì giữ đúng ngày đó */
+    let den, tu;
+    if (p.ss_tu || p.ss_den) { den = p.ss_den || cuoi; tu = p.ss_tu || den; }
+    else {
+      const n = p.ss_nhanh || '1';
+      den = n === 'hq' ? day(DG.homNayLA(), -1) : cuoi;
+      tu = !den ? den : n === 'mua' ? '2026-11-01' : n === 'hq' ? den : day(den, -((Number(n) || 1) - 1));
+    }
     if (tu && den && tu > den) [tu, den] = [den, tu];
     return { tu, den, cuoi };
   };
@@ -470,16 +478,18 @@
 
   /* Điều khiển khoảng ngày + ngưỡng */
   const iTu = document.getElementById('ss-tu'), iDen = document.getElementById('ss-den'), iNg = document.getElementById('ss-nguong');
+  const nutSS = document.querySelectorAll('[data-ss-nhanh]');
   dash.onData(() => {
-    const { tu, den, cuoi } = khoang();
-    if (iTu && document.activeElement !== iTu) { iTu.value = tu || ''; iTu.max = cuoi || ''; }
-    if (iDen && document.activeElement !== iDen) { iDen.value = den || ''; iDen.max = cuoi || ''; }
+    const { tu, den } = khoang(), p = dash.params(), mx = DG.homNayLA();
+    if (iTu && document.activeElement !== iTu) { iTu.value = tu || ''; iTu.max = mx; }
+    if (iDen && document.activeElement !== iDen) { iDen.value = den || ''; iDen.max = mx; }
+    const dang = p.ss_tu || p.ss_den ? '' : (p.ss_nhanh || '1');
+    for (const b of nutSS) { const on = b.dataset.ssNhanh === dang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
     if (iNg && document.activeElement !== iNg) iNg.value = nguongHang();
   });
   iTu?.addEventListener('change', () => dash.setParams({ ss_tu: iTu.value || '', ss_den: iDen.value || '' }));
   iDen?.addEventListener('change', () => dash.setParams({ ss_tu: iTu.value || '', ss_den: iDen.value || '' }));
-  document.getElementById('ss-moi-nhat')?.addEventListener('click', () => dash.setParams({ ss_tu: '', ss_den: '' }));
-  document.getElementById('ss-7')?.addEventListener('click', () => { const c = dash.data('ss_ngay_cuoi').data; if (c) dash.setParams({ ss_tu: day(c, -6), ss_den: c }); });
+  for (const b of nutSS) b.addEventListener('click', () => dash.setParams({ ss_nhanh: b.dataset.ssNhanh, ss_tu: '', ss_den: '' }));
   iNg?.addEventListener('change', async () => {
     const v = Math.min(100, Math.max(1, Number(iNg.value) || 10));
     try { const cd = await API.post('/api/cai-dat', { canh_bao_hang: v }); dash.setSources({ cai_dat: cd }); thongBao(`Ngưỡng cảnh báo hàng: ${v}%.`); }

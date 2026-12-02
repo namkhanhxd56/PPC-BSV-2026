@@ -23,9 +23,11 @@ const DG = (() => {
     const homNay = homNayLA(), homQua = day(homNay, -1);
     let cuoi = M.map((r) => r.ngay_cuoi).sort().at(-1) ?? '2026-11-01';
     if (cuoi > homQua) cuoi = homQua;
-    /* Nút chọn nhanh (dg_nhanh = 1 / 7 / 14 / mua) luôn bám ngày mới nhất; chọn ngày tay thì giữ đúng ngày đó. */
+    /* Nút chọn nhanh (dg_nhanh = 1 / 7 / 14 / mua) luôn bám ngày mới nhất; hq = đúng ngày hôm qua (giờ LA);
+       chọn ngày tay thì giữ đúng ngày đó. */
     const n = p.dg_nhanh;
-    let den = p.dg_den || cuoi, tu = p.dg_tu || (n === 'mua' ? '2026-11-01' : day(den, -((Number(n) || 7) - 1)));
+    let den = p.dg_den || (n === 'hq' && !p.dg_tu ? homQua : cuoi);
+    let tu = p.dg_tu || (n === 'mua' ? '2026-11-01' : n === 'hq' ? den : day(den, -((Number(n) || 7) - 1)));
     if (tu > den) [tu, den] = [den, tu];
     if (tu < '2026-01-01') tu = '2026-01-01';
     const cot_den = p.dg_den ? den : (homNay > den ? homNay : den);

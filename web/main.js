@@ -10,7 +10,8 @@ window.API = (() => {
   }
   async function napLai() {
     try {
-      const d = await json(await fetch('/api/du-lieu'));
+      /* Trang dự án: server chỉ gửi số của dự án (nhẹ hơn nhiều cho điện thoại); bộ lọc dưới đây giữ để chắc chắn */
+      const d = await json(await fetch('/api/du-lieu' + (dash.duAn ? '?du_an=' + encodeURIComponent(dash.duAn.ten) : '')));
       /* Trang dự án (/bsv-boh, /seaven): số 2026 chỉ giữ các acc có mẫu của người quản lý dự án.
          Số 2025 (tham chiếu, "Toàn bộ store") và tổng "Toàn bộ store" 2026 giữ nguyên. Trang tổng (/) giữ hết. */
       /* Toàn bộ mẫu (mọi dự án) — cho mục Dự án ở tab Dữ liệu đếm số mẫu từng dự án */
@@ -47,8 +48,16 @@ window.API = (() => {
       thongBao('Không tải được dữ liệu: ' + e.message, true);
     }
   }
+  /* Rank (~3MB cho mọi dự án) chỉ tải khi mở tab Đánh giá; trang dự án chỉ lấy rank các ASIN của dự án */
+  let rankDaNap = false;
   async function napRank(taiLai) {
-    try { dash.setSources({ rank: await json(await fetch('/api/rank' + (taiLai ? '?tai-lai' : ''))) }); }
+    rankDaNap = true;
+    const q = [taiLai ? 'tai-lai' : '', dash.duAn ? 'du_an=' + encodeURIComponent(dash.duAn.ten) : ''].filter(Boolean).join('&');
+    try {
+      const r = await json(await fetch('/api/rank' + (q ? '?' + q : '')));
+      if (r.raw_gon) for (const v of Object.values(r.asin || {})) for (const k of v.kw || []) k.raw = k.raw.map((x, i) => (x === '~' ? 'Not In Top 150' : x == null && k.pos[i] != null ? `Page ${Math.floor((k.pos[i] - 1) / 48) + 1} No ${(k.pos[i] - 1) % 48 + 1}` : x));
+      dash.setSources({ rank: r });
+    }
     catch (e) { dash.setSources({ rank: { cot_ngay: [], asin: {}, loi: e.message } }); }
   }
   const post = async (url, body, headers) => json(await fetch(url, { method: 'POST', body: body instanceof Blob ? body : JSON.stringify(body), headers: headers || { 'Content-Type': 'application/json' } }));
@@ -71,7 +80,8 @@ window.API = (() => {
     } catch (e) { thongBao('Kéo hôm nay lỗi: ' + e.message, true); }
     await napLai();
   }
-  return { napLai, napRank, post, dongBo, dongBoHomNay };
+  const canRank = () => { if (!rankDaNap) napRank(false); };
+  return { napLai, napRank, canRank, post, dongBo, dongBoHomNay };
 })();
 
 /* Nút "Đồng bộ sale/ads" ở tab Đánh giá */
@@ -112,6 +122,7 @@ function thongBao(t, loi) {
     }
     try { localStorage.setItem('sale-orn-tab', id); } catch {}
     if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+    if (id === 'danh-gia') API.canRank();
     dash.redraw();
   }
   for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => mo(b.dataset.tab));
@@ -221,16 +232,15 @@ dash.calc('mau_quan_ly', {
     void d;
   });
   dash.onData(() => {
+    if (document.getElementById('tab-danh-gia')?.hidden) return;  /* tab ẩn: khỏi tính bảng Đánh giá */
     const d = dash.data('dg_tong');
     if (d.status !== 'ok' || !d.data?.[0]) return;
     if (tu && document.activeElement !== tu) tu.value = d.data[0].tu;
     if (den && document.activeElement !== den) den.value = d.data[0].den;
-    /* Tô nút chọn nhanh đang khớp với khoảng ngày (Ngày mới nhất / 7 / 14 ngày / Cả mùa) */
-    const mh = dash.data('mo_hinh').data || [];
-    const cuoi = DG.khoang(mh).cuoi, t0 = d.data[0].tu, t1 = d.data[0].den;
-    const khop = { 1: t0 === cuoi, 7: t0 === DG.day(cuoi, -6), 14: t0 === DG.day(cuoi, -13), mua: t0 === '2026-11-01' };
+    /* Tô nút chọn nhanh đang dùng (Ngày mới nhất / Hôm qua / 7 / 14 ngày / Cả mùa); chọn ngày tay thì không tô nút nào */
+    const p = dash.params(), dang = p.dg_tu || p.dg_den ? '' : (p.dg_nhanh || '7');
     for (const b of document.querySelectorAll('[data-nhanh]')) {
-      const on = t1 === cuoi && !!khop[b.dataset.nhanh];
+      const on = b.dataset.nhanh === dang;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
     }
   });
@@ -241,7 +251,6 @@ dash.calc('mau_quan_ly', {
 (async () => {
   if (window.AUTHUI) await AUTHUI.boot();
   await API.napLai();
-  API.napRank(false);
 })();
 
 /* Chọn ô + copy kiểu sheet cho bảng Đánh giá và bảng Dự báo */

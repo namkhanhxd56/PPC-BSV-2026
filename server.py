@@ -107,7 +107,10 @@ class H(BaseHTTPRequestHandler):
             return
         try:
             if p == "/api/du-lieu":
-                return self._gui(200, _json(kho.du_lieu()))
+                from urllib.parse import parse_qs
+                da = parse_qs(self.path.partition("?")[2]).get("du_an", [""])[0]
+                d = kho.du_lieu()
+                return self._gui(200, _json(kho.loc_du_an(d, da) if da else d))
             if p == "/api/realtime":
                 return self._gui(200, _json(kho.realtime("lam-moi" in (self.path.split("?") + [""])[1])))
             if p == "/api/anh-trang-thai":
@@ -163,7 +166,10 @@ class H(BaseHTTPRequestHandler):
                 self.wfile.write(body)
                 return
             if p == "/api/rank":
-                return self._gui(200, _json(kho.ranking("tai-lai" in self.path)))
+                from urllib.parse import parse_qs
+                da = parse_qs(self.path.partition("?")[2]).get("du_an", [""])[0]
+                r = kho.ranking("tai-lai" in self.path)
+                return self._gui(200, _json(kho.gon_rank(kho.loc_rank(r, da) if da else r)))
         except Exception as e:
             traceback.print_exc()
             return self._loi(500, f"Lỗi máy chủ: {e}")

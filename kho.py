@@ -1205,6 +1205,63 @@ def du_lieu() -> dict:
     }
 
 
+def loc_du_an(d: dict, ten: str) -> dict:
+    """Trang dự án chỉ nhận số của dự án đó (điện thoại đỡ phải tải + tính ~5MB của mọi dự án).
+    Giống bộ lọc cũ ở trình duyệt: số 2026 chỉ giữ các acc có mẫu của dự án; số 2025 (tham chiếu dự báo) và
+    "Toàn bộ store" giữ nguyên. Mẫu của dự án khác chỉ gửi vài cột để mục Dự án ở tab Dữ liệu vẫn đếm được."""
+    ql = [m for m in d["mau_quan_ly"] if m.get("du_an") == ten]
+    acc = {m["acc"] for m in ql}
+    giu = lambda a, nam: a == "Toàn bộ store" or str(nam) == "2025" or a in acc
+    d["ngay"] = [r for r in d["ngay"] if giu(r[0], r[1])]
+    d["asin_ngay"] = [r for r in d["asin_ngay"] if giu(r[0], r[1])]
+    for k in ("ads_ngay", "san_pham", "ton_kho", "di_sl", "du_bao_tay", "ngay_file_lai"):
+        d[k] = [r for r in d.get(k) or [] if r[0] in acc]
+    d["ads_acc"] = [r for r in d.get("ads_acc") or [] if r.get("acc") in acc]
+    d["ds_acc"] = [a for a in d.get("ds_acc") or [] if a in acc]
+    pv = (d.get("nguon_sale") or {}).get("pham_vi")
+    if pv:
+        d["nguon_sale"]["pham_vi"] = {a: v for a, v in pv.items() if a in acc}
+    d["mau_quan_ly"] = [m if m.get("du_an") == ten else {k: m.get(k) for k in ("acc", "asin", "ma", "nguoi", "du_an")}
+                        for m in d["mau_quan_ly"]]
+    return d
+
+
+def loc_rank(r: dict, ten: str) -> dict:
+    """Rank chỉ của các ASIN thuộc dự án."""
+    con = {m["asin"].upper() for m in du_lieu_mau_du_an(ten)}
+    return {**r, "asin": {a: v for a, v in (r.get("asin") or {}).items() if a.upper() in con}}
+
+
+def gon_rank(r: dict) -> dict:
+    """Gửi gọn chữ của ô rank, trình duyệt dựng lại (raw_gon): "Page p No n" suy ra được từ vị trí → null,
+    "Not In Top 150" (phần lớn các ô) → "~"."""
+    def gon(k):
+        raw = [None if (p_ is not None and x == f"Page {(p_ - 1) // 48 + 1} No {(p_ - 1) % 48 + 1}")
+               else "~" if x == "Not In Top 150" else x
+               for p_, x in zip(k.get("pos") or [], k.get("raw") or [])]
+        return {**k, "raw": raw}
+    return {**r, "raw_gon": 1, "asin": {a: {**v, "kw": [gon(k) for k in v.get("kw") or []]} for a, v in (r.get("asin") or {}).items()}}
+
+
+def du_lieu_mau_du_an(ten: str) -> list:
+    """Danh sách mẫu (acc, asin) thuộc dự án — theo bảng phân nhóm, mẫu chưa phân nhóm theo người phụ trách chính."""
+    with ket_noi() as c:
+        mau = [dict(r) for r in c.execute("SELECT acc, asin, nguoi FROM mau")]
+        pn = {(r["acc"], r["asin"]): r for r in c.execute("SELECT * FROM phan_nhom")}
+    da_nguoi = {}
+    for x in ds_du_an():
+        if x.get("nguoi"):
+            da_nguoi.setdefault(x["nguoi"], x["ten"])
+    out = []
+    for m in mau:
+        p_ = pn.get((m["acc"], m["asin"]))
+        nguoi = (p_["nguoi"] if p_ and p_["nguoi"] else None) or m.get("nguoi") or "Nguyễn Khánh"
+        da = (p_["du_an"] if p_ and p_["du_an"] else "") or da_nguoi.get(nguoi, "")
+        if da == ten:
+            out.append(m)
+    return out
+
+
 # ---------------------------------------------------------------- sao lưu / khôi phục (chuyển sang service mới)
 
 def sao_luu() -> bytes:
