@@ -40,23 +40,23 @@ window.CT = (() => {
     const sum = (f) => R.reduce((s, q) => s + (q[f] ?? 0), 0);
     const I = sum('i'), C = sum('c'), O = sum('o');
     const tom = el('p', 'nb-sub');
-    tom.textContent = `Cả mùa từ 01/11: ${NB.fN(sum('u'))} orders (${NB.fN(sum('up'))} từ ads) · Sale ${NB.fUSD(sum('s'))} · Ads ${NB.fUSD(sum('a'))} · CTR ${I ? p2(C / I) : '—'} · CR ads ${C ? NB.fP(O / C) : '—'}. Nền xám = khoảng ngày đang đánh giá. CTR/CR chỉ có ở ngày đã tải file Ads.`;
+    tom.textContent = `Cả mùa từ 01/11: ${NB.fN(sum('u'))} orders (${NB.fN(sum('up'))} từ ads) · Sale ${NB.fUSD(sum('s'))} · Giá TB ${sum('u') ? NB.fUSD(sum('s') / sum('u')) : '—'} · Ads ${NB.fUSD(sum('a'))} · CTR ${I ? p2(C / I) : '—'} · CR ads ${C ? NB.fP(O / C) : '—'}. Nền xám = khoảng ngày đang đánh giá. CTR/CR chỉ có ở ngày đã tải file Ads.`;
     hop.append(tom);
 
     const khoi = (tieu) => { const w = el('div', 'ct-khoi'); w.append(el('h3', 'nb-h3', tieu)); const c = el('div', 'nb-chart ct-chart'); w.append(c); hop.append(w); return c; };
-    const c1 = khoi('Orders mỗi ngày: Organic + từ Ads = Total');
+    const c1 = khoi('Orders mỗi ngày: Organic + từ Ads = Total · Giá TB ($/item) đường · trục phải');
     const c2 = khoi('Sale ($) cột · trục trái — Ads spend đường · trục phải');
     const c3 = khoi('CTR và CR ads mỗi ngày');
     const chuGiai = (c, ds) => { const lg = el('ul', 'nb-legend'); for (const [t2, mau, cls] of ds) { const li = el('li'); const sw = el('span', 'nb-sw' + (cls ? ' ' + cls : '')); sw.style.background = mau; li.append(sw, t2); lg.append(li); } c.parentElement.insertBefore(lg, c); };
-    chuGiai(c1, [['Organic', 'var(--color-ok)'], ['Từ ads', NB.C(0)]]);
+    chuGiai(c1, [['Organic', 'var(--color-ok)'], ['Từ ads', NB.C(0)], ['Giá TB = Sale ÷ Units — trục phải', NB.C(4), 'line']]);
     chuGiai(c2, [['Sale ($) — trục trái', NB.C(0)], ['Ads spend — trục phải', NB.C(1), 'line']]);
     const bang = el('div', 'nb-table-wrap ct-bang');
     const tb = el('table', 'nb-table');
-    tb.innerHTML = '<thead><tr><th>Ngày</th><th>Orders</th><th>Orders ads</th><th>Sale</th><th>Ads spend</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>';
+    tb.innerHTML = '<thead><tr><th>Ngày</th><th>Orders</th><th>Orders ads</th><th>Sale</th><th>Giá TB</th><th>Ads spend</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>';
     const body = el('tbody');
     for (const q of [...R].reverse()) {
       const tr = el('tr'); if (q.trong) tr.className = 'nb-sel';
-      for (const v of [NB.fDL(q.t), NB.fN(q.u), NB.fN(q.up), NB.fUSD(q.s), NB.fUSD(q.a), q.i == null ? '—' : NB.fN(q.i), q.c == null ? '—' : NB.fN(q.c), p2(q.ctr), q.cr == null ? '—' : NB.fP(q.cr)]) tr.append(el('td', null, v));
+      for (const v of [NB.fDL(q.t), NB.fN(q.u), NB.fN(q.up), NB.fUSD(q.s), q.u ? NB.fUSD(q.s / q.u) : '—', NB.fUSD(q.a), q.i == null ? '—' : NB.fN(q.i), q.c == null ? '—' : NB.fN(q.c), p2(q.ctr), q.cr == null ? '—' : NB.fP(q.cr)]) tr.append(el('td', null, v));
       body.append(tr);
     }
     tb.append(body); bang.append(tb); hop.append(bang);
@@ -76,10 +76,15 @@ window.CT = (() => {
     const mxP = Math.max(0.01, d3.max(R, (q) => Math.max(q.ctr ?? 0, q.cr ?? 0)));
     const fP3 = mxP < 0.1 ? d3.format('.1~%') : d3.format('.0%');
     const doRong = (txt) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'nb-chart'); sv.style.position = 'absolute'; sv.style.visibility = 'hidden'; const g = document.createElementNS(sv.namespaceURI, 'g'); g.setAttribute('class', 'nb-axis'); t.textContent = txt; g.append(t); sv.append(g); document.body.append(sv); const w = t.getComputedTextLength(); sv.remove(); return w; };
-    const nhanTrai = [...d3.scaleLinear().domain([0, maxU]).nice().ticks(5).map(fU), ...d3.scaleLinear().domain([0, maxS]).nice().ticks(5).map(fT), ...d3.scaleLinear().domain([0, Math.min(1, mxP)]).nice().ticks(5).map(fP3)];
+    const nhanU = d3.scaleLinear().domain([0, maxU]).nice().ticks(5).map(fU);
+    const nhanTrai = [...nhanU, ...d3.scaleLinear().domain([0, maxS]).nice().ticks(5).map(fT), ...d3.scaleLinear().domain([0, Math.min(1, mxP)]).nice().ticks(5).map(fP3)];
     const y2 = d3.scaleLinear().domain([0, maxA]).nice();
+    /* Giá TB mỗi ngày = Sale ÷ Units (chỉ ngày có bán); trục riêng bên phải biểu đồ 1 */
+    for (const q of R) q.gia = q.u > 0 ? q.s / q.u : null;
+    const yG = d3.scaleLinear().domain([0, Math.max(1, d3.max(R, (q) => q.gia ?? 0))]).nice();
+    const fG = (v) => '$' + d3.format(',.0f')(v);
     const ML = Math.ceil(Math.max(...nhanTrai.map(doRong))) + 10;
-    const MR = Math.ceil(Math.max(...y2.ticks(5).map(fT).map(doRong))) + 14;
+    const MR = Math.ceil(Math.max(...y2.ticks(5).map(fT).map(doRong), ...yG.ticks(5).map(fG).map(doRong))) + 14;
     /* 1. Orders = Organic (xanh lá, trên) + từ Ads (xanh dương, dưới) → chiều cao cột = Total */
     {
       const c = NB.chart(c1, { height: 170, x0, x1, yMax: maxU, yFmt: fU, ml: ML, mr: MR, label: 'Orders mỗi ngày của ' + r.asin + ': organic và từ ads' });
@@ -90,7 +95,12 @@ window.CT = (() => {
         .attr('y', (q) => c.y(ads(q))).attr('height', (q) => c.y(0) - c.y(ads(q))).style('fill', NB.C(0));
       c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', bx).attr('width', c.bw)
         .attr('y', (q) => c.y(q.u)).attr('height', (q) => c.y(ads(q)) - c.y(q.u)).style('fill', 'var(--color-ok)');
-      NB.hover(c1, c, R, (q) => [[NB.fDL(q.t)], ['Organic', NB.fN(org(q)), 'var(--color-ok)'], ['Từ ads', NB.fN(ads(q)), NB.C(0)], ['Total', NB.fN(q.u)], ['Sale', NB.fUSD(q.s)]]);
+      yG.range(c.y.range());
+      const cx = (q) => c.x(q.t) + c.slot / 2;
+      c.svg.append('path').datum(R).attr('d', d3.line().defined((q) => q.gia != null).x(cx).y((q) => yG(q.gia))).style('fill', 'none').style('stroke', NB.C(4)).style('stroke-width', 2);
+      c.svg.append('g').selectAll('circle').data(R.filter((q) => q.gia != null)).join('circle').attr('cx', cx).attr('cy', (q) => yG(q.gia)).attr('r', 2.6).style('fill', NB.C(4));
+      c.svg.append('g').attr('class', 'nb-axis').selectAll('text').data(yG.ticks(5)).join('text').attr('x', c.W - c.mr + 6).attr('y', (v) => yG(v)).attr('dy', '0.32em').attr('text-anchor', 'start').style('fill', NB.C(4)).text(fG);
+      NB.hover(c1, c, R, (q) => [[NB.fDL(q.t)], ['Organic', NB.fN(org(q)), 'var(--color-ok)'], ['Từ ads', NB.fN(ads(q)), NB.C(0)], ['Total', NB.fN(q.u)], ['Sale', NB.fUSD(q.s)], ['Giá TB', q.gia == null ? '—' : NB.fUSD(q.gia), NB.C(4), 'line']]);
     }
     /* 2. Sale ($) dạng cột — trục trái; Ads spend dạng đường — trục phải (hai đại lượng khác tỷ lệ) */
     {

@@ -31,7 +31,7 @@
   function cotCon(ngay) {
     const W = cacTuan(ngay);
     if (S.moMuc === 1) return W;
-    if (S.moMuc === 2) return W.flatMap((w) => [...w.ds.map((d) => ({ t: 'ngay', d })), w]);
+    if (S.moMuc === 2) return ngay.map((d) => ({ t: 'ngay', d }));
     return [];
   }
 
@@ -147,7 +147,7 @@
         /* 2 nấc mở: Tuần (mỗi tuần 1 cột cộng) và Ngày (từng ngày + cột cộng cuối mỗi tuần); bấm lại nấc đang mở để thu gọn */
         const th = el('th', 'nb-ngay-dau k-' + f);
         th.append(el('span', 'nhom-ngay-ten', t + ' '));
-        for (const [n, ten, goi] of [[1, 'Tuần', 'Mở theo tuần (mỗi tuần cộng 1 cột)'], [2, 'Ngày', 'Mở theo từng ngày, kèm cột cộng mỗi tuần']]) {
+        for (const [n, ten, goi] of [[1, 'Tuần', 'Mở theo tuần (mỗi tuần cộng 1 cột)'], [2, 'Ngày', 'Mở theo từng ngày (không có cột tuần)']]) {
           const b = el('button', 'nb-btn-sm mo-nac' + (S.moMuc === n ? ' bat' : ''), (S.moMuc === n ? '▾ ' : '▸ ') + ten);
           b.type = 'button'; b.title = S.moMuc === n ? 'Thu gọn' : goi; b.setAttribute('aria-pressed', String(S.moMuc === n));
           b.addEventListener('click', (e) => { e.stopPropagation(); S.moMuc = S.moMuc === n ? 0 : n; luuMo(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); });
@@ -454,7 +454,7 @@
             c.append(tren, duoi); c.title = `${dmy(d)} · Units ${x ?? 0} · Ads $${(a ?? 0).toFixed(2)} — bấm để xem biểu đồ`;
             c.addEventListener('click', () => CT.mo(r));
           }
-          else { const c = td(null, 'nb-mo-ct'); c.title = 'Bấm để xem biểu đồ orders, sale, ads, CTR, CR theo ngày'; c.append(spark2(r.theo_ngay, r.ads_theo_ngay, ngay)); c.addEventListener('click', () => CT.mo(r)); }
+          else { const c = td(null, 'nb-mo-ct'); c.title = `Cột xanh lá = units, cột dưới = ads, đường = giá TB (Sale ÷ Units)${r.units ? ' · Giá TB khoảng đang xem $' + (r.sales / r.units).toFixed(2) : ''} — bấm để xem biểu đồ chi tiết`; c.append(spark2(r.theo_ngay, r.ads_theo_ngay, ngay, r.sale_theo_ngay)); c.addEventListener('click', () => CT.mo(r)); }
           continue;
         }
         if (kieu === 'oat') {
@@ -689,8 +689,10 @@
   }
   window.addEventListener('resize', () => coDinh(document.querySelector('.nb-bang-chinh')));
   /* Biểu đồ nhỏ 2 tầng: orders (cột xanh, phía trên) và ads spend (cột cam, phía dưới) */
-  function spark2(u, a, days) {
+  function spark2(u, a, days, s = {}) {
     const vu = days.map((d) => u[d] ?? 0), va = days.map((d) => a[d] ?? 0);
+    /* Giá TB mỗi ngày = Sale ÷ Units, vẽ đường mảnh trên nửa trên (thang riêng) */
+    const vg = days.map((d, i) => (vu[i] > 0 && s[d] != null ? s[d] / vu[i] : null));
     const w = Math.max(56, days.length * 7), h = 34, mid = 18, mu = Math.max(1, ...vu), ma = Math.max(0.01, ...va), bw = w / Math.max(1, days.length);
     const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('role', 'img');
@@ -703,6 +705,17 @@
       c2.setAttribute('x', i * bw + 0.5); c2.setAttribute('width', Math.max(1, bw - 1)); c2.setAttribute('y', mid + 1); c2.setAttribute('height', h2);
       c2.style.fill = NB.C(1); c2.style.opacity = '.8'; svg.append(c2);
     });
+    const coG = vg.filter((v) => v != null);
+    if (coG.length) {
+      const mg = Math.max(...coG), ng = Math.min(...coG), pad = mg - ng < 0.01 ? 1 : 0;
+      const yg = (v) => 2 + (1 - (v - ng + pad / 2) / (mg - ng + pad)) * (mid - 5);
+      let dd = '', moi = true;
+      vg.forEach((v, i) => { if (v == null) { moi = true; return; } dd += (moi ? 'M' : 'L') + (i * bw + bw / 2).toFixed(1) + ',' + yg(v).toFixed(1); moi = false; });
+      const p = document.createElementNS(ns, 'path'); p.setAttribute('d', dd); p.style.fill = 'none'; p.style.stroke = NB.C(4); p.style.strokeWidth = '1.4'; svg.append(p);
+      vg.forEach((v, i) => { if (v == null) return; const c = document.createElementNS(ns, 'circle'); c.setAttribute('cx', i * bw + bw / 2); c.setAttribute('cy', yg(v)); c.setAttribute('r', 1.4); c.style.fill = NB.C(4); svg.append(c); });
+      const tu = d3.sum(days, (d) => s[d] || 0), mu2 = d3.sum(vu);
+      svg.setAttribute('aria-label', svg.getAttribute('aria-label') + `; giá TB ${mu2 ? '$' + (tu / mu2).toFixed(2) : '—'}`);
+    }
     return svg;
   }
   function spark(o, days, tien) {

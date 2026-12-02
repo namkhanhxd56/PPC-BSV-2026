@@ -74,7 +74,7 @@ dash.calc('dg_bang', {
     const key = (a, s) => a + '|' + s;
     const R = new Map(list.map((m) => [key(m.acc, m.asin), {
       ...m, sales: 0, units: 0, ads: 0, sales_ppc: 0, loi_nhuan: 0, lai_uoc: 0, lai_uoc_thieu: 0, sessions: 0, impressions: 0, clicks: 0, ads_spend: 0, ads_sales: 0, ads_orders: 0,
-      units_ppc: 0, mua_sales: 0, mua_units: 0, theo_ngay: {}, ads_ngay: {}, mua_ngay: {}, ads_rep: {}, di_hang: 0, di_lan: {}, tay: {},
+      units_ppc: 0, mua_sales: 0, mua_units: 0, theo_ngay: {}, sale_ngay: {}, ads_ngay: {}, mua_ngay: {}, ads_rep: {}, di_hang: 0, di_lan: {}, tay: {},
     }]));
     for (const r of asin_ngay) {
       if (r.nam !== '2026') continue;
@@ -87,6 +87,7 @@ dash.calc('dg_bang', {
       if (r.ngay_khop >= K.tu && r.ngay_khop <= K.cot_den) {
         o.theo_ngay[r.ngay_khop] = (o.theo_ngay[r.ngay_khop] ?? 0) + Number(r.units);
         o.ads_ngay[r.ngay_khop] = (o.ads_ngay[r.ngay_khop] ?? 0) + Number(r.ads);
+        o.sale_ngay[r.ngay_khop] = (o.sale_ngay[r.ngay_khop] ?? 0) + Number(r.sales);
       }
       if (r.ngay_khop < K.tu || r.ngay_khop > K.den) continue;
       o.units_ppc += Number(r.units_ppc || 0);
@@ -134,7 +135,7 @@ dash.calc('dg_bang', {
         mua_units: o.mua_units, gia_tb: gia,
         du_bao_units: kh?.du_bao_units ?? null, du_bao_thap: kh?.du_bao_thap ?? null, du_bao_cao: kh?.du_bao_cao ?? null,
         du_bao_rev: kh?.du_bao_units != null && gia ? kh.du_bao_units * gia : null,
-        di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, ads_theo_ngay: o.ads_ngay, mua_ngay: o.mua_ngay, ads_rep: o.ads_rep, anh: o.anh || '', anh_v: o.anh_v || 0,
+        di_hang: o.di_hang, di_lan: o.di_lan, theo_ngay: o.theo_ngay, sale_theo_ngay: o.sale_ngay, ads_theo_ngay: o.ads_ngay, mua_ngay: o.mua_ngay, ads_rep: o.ads_rep, anh: o.anh || '', anh_v: o.anh_v || 0,
         ton_av: o.ton?.av ?? null, ton_res: o.ton?.res ?? null, ton_in: o.ton?.inb ?? null, ton_ngay: o.ton?.ngay ?? null,
         /* Lãi / item = Lãi ÷ item bán trong khoảng; % đã bán = item bán ÷ (item bán + tồn Available + Reserved + Inbound) */
         lai_item: o.units ? Math.round((o.loi_nhuan / o.units) * 100) / 100 : null,
