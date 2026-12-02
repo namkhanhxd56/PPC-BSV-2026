@@ -209,12 +209,13 @@
     if (ds.status !== 'ok') { box.textContent = ds.status === 'error' ? 'Lỗi tính số.' : 'Đang tải…'; return; }
     const { tu, den } = khoang();
     const all = gop(dash.data('ss_mau').data, tu ? soNgay(tu, den) : 1);
-    const nay = DG.homNayLA(), con = Math.max(0, soNgay(nay, '2026-12-31') - 1);
+    const mt = DG.mucTieu(dash.data('cai_dat').data || {}, dash.params().nguoi || 'Tất cả');
+    const nay = DG.homNayLA(), con = Math.max(0, soNgay(nay, mt.den) - 1);
     const the = (nhan, lon, ghi, lop) => { const c = el('div', 'nb-card'); c.append(el('span', 'nb-card-label', nhan)); const b = el('span', 'nb-big' + (lop ? ' ' + lop : '')); if (lon instanceof Node) b.append(lon); else b.textContent = lon; c.append(b); for (const g of [].concat(ghi)) if (g != null) { const n = el('span', 'nb-card-note'); if (g instanceof Node) n.append(g); else n.textContent = g; c.append(n); } return c; };
     const kh = tu === den ? dmy(den) : `${dmy(tu)} → ${dmy(den)}`;
     const lo = el('span'); lo.append(chu('ss-tot', NB.fN(all.pc)), ' / ', chu('ss-xau', NB.fN(all.lc)));
     box.replaceChildren(
-      the('Mục tiêu tháng 12', `Còn ${con} ngày`, ['Mã lãi → lãi hơn · mã lỗ → lãi lại / hoà vốn']),
+      the(`Mục tiêu đến ${dmy(mt.den)}`, `Còn ${con} ngày`, ['Mã lãi → lãi hơn · mã lỗ → lãi lại / hoà vốn']),
       the('Gross · ' + kh, usd(all.gross), [`${usd2(all.gpi)} / item · ${NB.fN(all.units)} unit`], all.gross < 0 ? 'ss-xau' : ''),
       the('ASIN lãi / lỗ', lo, [`Lãi ${usd(all.ps)} · Lỗ ${usd(all.ls)}`]),
       the('Bán / plan', all.pu ? `${NB.fN(all.puU)} / ${NB.fN(all.pu)}` : `${NB.fN(all.units)} / —`, [`Cần bán đến cuối mùa: ${NB.fN(all.can)} unit`, all.pu ? null : 'Chưa có plan units — nạp file Kế hoạch']),

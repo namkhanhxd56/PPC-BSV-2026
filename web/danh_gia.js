@@ -53,8 +53,10 @@ const DG = (() => {
   }
   /* Mục tiêu rev theo người quản lý: Nguyễn Khánh dùng khoá gốc (muc_tieu_rev), người khác muc_tieu_rev@<tên>;
      "Tất cả" = cộng mục tiêu từng người, khoảng ngày rộng nhất. */
+  /* Mốc mục tiêu mặc định: 20/12/2026 (chốt 02/12/2026) */
+  const MUC_TIEU_DEN = '2026-12-20';
   function mucTieu(cd, nguoi) {
-    const lay = (n) => { const h = !n || n === 'Nguyễn Khánh' ? '' : '@' + n; return { rev: Number(cd['muc_tieu_rev' + h] || 0) || null, tu: cd['muc_tieu_tu' + h] || '2026-11-01', den: cd['muc_tieu_den' + h] || '2026-12-31' }; };
+    const lay = (n) => { const h = !n || n === 'Nguyễn Khánh' ? '' : '@' + n; return { rev: Number(cd['muc_tieu_rev' + h] || 0) || null, tu: cd['muc_tieu_tu' + h] || '2026-11-01', den: cd['muc_tieu_den' + h] || MUC_TIEU_DEN }; };
     if (nguoi && nguoi !== 'Tất cả') return lay(nguoi);
     const ds = ['Nguyễn Khánh', ...new Set(Object.keys(cd).filter((k) => k.startsWith('muc_tieu_rev@')).map((k) => k.slice(13)))].map(lay).filter((x) => x.rev);
     if (!ds.length) return lay('');
@@ -62,7 +64,7 @@ const DG = (() => {
   }
   /* Hàng ban đầu theo kế hoạch: mỗi mẫu 100 cái (số kế hoạch, chưa có số thật) */
   const HANG_DAU = 100;
-  return { day, sum, chia, khoang, rankCua, homNayLA, mucTieu, HANG_DAU };
+  return { day, sum, chia, khoang, rankCua, homNayLA, mucTieu, HANG_DAU, MUC_TIEU_DEN };
 })();
 
 dash.calc('dg_bang', {
@@ -218,7 +220,11 @@ dash.calc('dg_muc_tieu', {
     let du_bao = 0;
     for (const r of khop) {
       const k = r.acc + '|' + r.asin, g = gia.get(k);
-      if (keys.has(k) && g && g[1]) du_bao += (r.du_bao_units ?? 0) * g[0] / g[1];
+      if (!keys.has(k) || !g || !g[1]) continue;
+      /* Chỉ cộng dự báo các ngày tới mốc mục tiêu (dự báo ngày chạy tới 24/12) */
+      let u = r.du_bao_units ?? 0;
+      if (Array.isArray(r.d_co_so) && r.ngay_dau) { u = 0; r.d_co_so.forEach((v, i) => { if (DG.day(r.ngay_dau, i) <= den) u += v || 0; }); }
+      du_bao += u * g[0] / g[1];
     }
     const cuoi = mo_hinh.map((r) => r.ngay_cuoi).sort().at(-1) ?? tu;
     const con_ngay = Math.max(0, Math.round((Date.parse(den) - Date.parse(cuoi)) / 864e5));
