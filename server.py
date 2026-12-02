@@ -227,6 +227,10 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(202, _json(kho.trang_thai_anh()))
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
+            if p == "/api/mau/nhap-phan-nhom":
+                import nguoi_ql
+                d = json.loads(self._body() or b"{}")
+                return self._gui(200, _json(nguoi_ql.nhap_phan_nhom(str(d.get("link") or ""))))
             if p == "/api/mau/nhap-link":
                 import nguoi_ql
                 d = json.loads(self._body() or b"{}")

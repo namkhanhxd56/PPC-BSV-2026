@@ -8,12 +8,12 @@
   </header>
   <section class="nb-section" id="du-an-sec">
     <h2>Dự án</h2>
-    <p class="nb-sub">Mỗi dự án có trang riêng (đường dẫn /tên-trang) và một người care; mẫu thuộc dự án theo cột Người quản lý của mẫu. Chọn dự án ở ô <b>Dự án</b> trên cùng.</p>
+    <p class="nb-sub">Mỗi dự án có trang riêng (đường dẫn /tên-trang), gồm một hoặc nhiều người quản lý. Mẫu thuộc dự án theo bảng phân nhóm (mục Người quản lý bên dưới); mẫu chưa phân nhóm thuộc dự án có <b>người phụ trách chính</b> là người quản lý của mẫu. Chọn dự án ở ô <b>Dự án</b> trên cùng.</p>
     <div class="nb-table-wrap" style="max-height:none" data-draw="du-an-ds"></div>
     <form class="nb-controls" id="form-du-an" data-cap="sale.edit" data-need="edit">
       <label class="nb-field">Đường dẫn <input name="slug" required placeholder="vd boh-3" pattern="[a-z0-9][a-z0-9-]{1,29}" style="width:9em"></label>
       <label class="nb-field">Tên dự án <input name="ten" required placeholder="vd BOH 3" style="width:10em"></label>
-      <label class="nb-field">Người care <input name="nguoi" required list="ds-nguoi-goi-y" style="width:11em"></label>
+      <label class="nb-field">Người phụ trách chính (không bắt buộc) <input name="nguoi" list="ds-nguoi-goi-y" style="width:11em"></label>
       <button type="submit" class="nb-btn-sm">Lưu dự án</button>
     </form>
   </section>
@@ -89,7 +89,14 @@
       <button type="submit" class="nb-btn">Nhập từ sheet</button>
     </form>
     <datalist id="ds-nguoi-goi-y"></datalist>
-    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Người</th><th>Số mẫu</th><th>Store</th><th>Nguồn</th></tr></thead><tbody data-draw="dl-nguoi"></tbody></table></div>
+    <h3 class="nb-h3">Phân nhóm dự án × người quản lý</h3>
+    <p class="nb-sub">Dán link tab <b>Data phân nhóm</b> (cột Mã/ASIN, Account, Dự án, Người quản lý; chia sẻ "Bất kỳ ai có đường liên kết"). Mỗi mã được gán dự án + người quản lý; mã chưa có trên tool được thêm vào danh sách mẫu, dự án mới tự có trang riêng. Thiếu Account: lấy account trên tool, hoặc account duy nhất của dự án; còn lại bỏ và liệt kê. Account THIESORA = SEAVEN. Nhập lại là thay toàn bộ phân nhóm.</p>
+    <form id="form-phan-nhom" class="nb-controls" data-cap="sale.upload" data-need="edit">
+      <label class="nb-field" style="flex:1;min-width:280px">Link sheet Data phân nhóm <input name="link" required class="nb-search" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
+      <button type="submit" class="nb-btn">Nhập phân nhóm</button>
+    </form>
+    <p class="nb-sub" id="phan-nhom-kq" role="status"></p>
+    <div class="nb-table-wrap"><table class="nb-table"><thead><tr><th>Người</th><th>Dự án</th><th>Số mẫu</th><th>Store</th><th>Nguồn</th></tr></thead><tbody data-draw="dl-nguoi"></tbody></table></div>
   </section>
   <section class="nb-section">
     <h2>Mục tiêu rev cá nhân — <span id="mt-nguoi">Tất cả</span></h2>

@@ -134,6 +134,26 @@
     try { const r = await API.post('/api/acc/them', { ten: fa.elements.ten.value }); thongBao(`Đã có account ${r.acc}.`); fa.reset(); await API.napLai(); }
     catch (er) { thongBao('Không thêm được account: ' + er.message, true); }
   });
+  /* Phân nhóm dự án × người quản lý từ sheet "Data phân nhóm" (cột Mã/ASIN, Account, Dự án, Người quản lý) */
+  const fp = document.getElementById('form-phan-nhom');
+  dash.onData(() => { const l = dash.data('cai_dat').data?.sheet_phan_nhom; if (fp && l && !fp.elements.link.value) fp.elements.link.value = l; });
+  if (fp) fp.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const b = fp.querySelector('button[type=submit]'), kq = document.getElementById('phan-nhom-kq');
+    b.disabled = true; b.textContent = 'Đang đọc sheet…';
+    try {
+      const r = await API.post('/api/mau/nhap-phan-nhom', { link: fp.elements.link.value });
+      thongBao(`Đã phân nhóm ${NB.fN(r.so_dong)} mã · thêm ${NB.fN(r.mau_moi)} mẫu mới` + (r.acc_moi.length ? ` · store mới: ${r.acc_moi.join(', ')}` : '') + (r.du_an_moi.length ? ` · dự án mới: ${r.du_an_moi.join(', ')}` : '') + '.');
+      if (kq) {
+        const dong = r.nhom.map((x) => `${x.du_an} · ${x.nguoi}: ${NB.fN(x.so_mau)}`).join(' | ');
+        kq.textContent = `${dong}${r.so_bo_thieu_acc ? ` — bỏ ${r.so_bo_thieu_acc} dòng thiếu Account: ${r.bo_thieu_acc.join(', ')}${r.so_bo_thieu_acc > r.bo_thieu_acc.length ? '…' : ''}` : ''}${r.bo_da_xoa ? ` — ${r.bo_da_xoa} mã đã xoá trên tool nên bỏ qua` : ''}`;
+      }
+      dash.dsDuAn.splice(0, Infinity, ...((await (await fetch('/api/du-lieu')).json()).du_an || dash.dsDuAn));
+      window.veChonDuAn?.();
+      await API.napLai();
+    } catch (er) { thongBao('Không nhập được: ' + er.message, true); }
+    b.disabled = false; b.textContent = 'Nhập phân nhóm';
+  });
   /* Nhập mã của người quản lý khác từ link Google Sheet */
   const fn = document.getElementById('form-nguoi-ql');
   if (fn) fn.addEventListener('submit', async (e) => {
@@ -154,10 +174,10 @@
     const links = (c.data || {}).sheet_nguoi || {};
     const dem = {};
     for (const x of m.data) {
-      if (dash.duAn && x.nguoi !== dash.duAn.nguoi) continue; const o = (dem[x.nguoi] ??= { n: 0, acc: new Set() }); o.n++; o.acc.add(x.acc); }
+      const o = (dem[x.nguoi] ??= { n: 0, acc: new Set(), da: new Set() }); o.n++; o.acc.add(x.acc); if (x.du_an) o.da.add(x.du_an); }
     for (const [ng, o] of Object.entries(dem)) {
       const tr = document.createElement('tr');
-      for (const t of [ng, NB.fN(o.n), [...o.acc].sort().join(', ')]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+      for (const t of [ng, [...o.da].sort().join(', ') || '—', NB.fN(o.n), [...o.acc].sort().join(', ')]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
       const td = document.createElement('td');
       if (links[ng]) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'nb-btn-sm'; b.textContent = 'Nhập lại từ sheet';

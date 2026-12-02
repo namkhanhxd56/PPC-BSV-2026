@@ -1,24 +1,62 @@
 <!-- Khung tab So sánh tổng quan: server chèn vào index.html (chỗ đánh dấu TAB:tab_so_sanh). Code: web/so_sanh.js -->
 <style>
-.ss-tot { color: var(--color-ok); } .ss-xau { color: var(--color-bad); } .ss-vua { color: var(--color-warn); }
-.ss-bang th { cursor: pointer; user-select: none; }
+.ss-tot { color: var(--color-ok); } .ss-xau { color: var(--color-bad); } .ss-vua { color: var(--color-warn); } .ss-mo { color: var(--color-fg-muted); }
+.ss-bang th { cursor: pointer; user-select: none; vertical-align: bottom; }
 .ss-bang th.khong-sap { cursor: default; }
-.ss-bang tbody tr { cursor: pointer; }
-.ss-bang tbody tr.on td { background: color-mix(in srgb, var(--c1) 12%, var(--color-bg)); }
-.ss-bang td small { display: block; color: var(--color-fg-muted); font-size: 11px; }
+.ss-bang td { vertical-align: top; padding-top: 10px; padding-bottom: 10px; }
+.ss-bang.gon td { padding-top: 4px; padding-bottom: 4px; }
+.ss-bang tr.on td { background: color-mix(in srgb, var(--c1) 10%, var(--color-bg)); }
+.ss-bang tr.ss-tong td { font-weight: 600; background: var(--color-panel); border-top: 2px solid var(--color-border-line); }
+.ss-bang td small { display: block; color: var(--color-fg-muted); font-size: 11px; margin-top: 2px; }
+.ss-bang td small.ss-tot { color: var(--color-ok); } .ss-bang td small.ss-xau { color: var(--color-bad); } .ss-bang td small.ss-vua { color: var(--color-warn); }
+.ss-bang td small .ss-tot { color: var(--color-ok); } .ss-bang td small .ss-xau { color: var(--color-bad); }
 .ss-bang td.trai, .ss-bang th.trai { text-align: left; }
-.ss-nhom { display: grid; gap: 6px; margin-top: var(--cds-gap-md); }
-.ss-nhom h3 { margin: 0; font-size: var(--cds-font-size-body); }
-.ss-anh { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; vertical-align: middle; }
-.ss-cot-chon { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 10px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); font-size: 12px; }
-.ss-cot-chon label { display: inline-flex; align-items: center; gap: 4px; }
-.ss-mui { font-size: 11px; margin-left: 4px; }
+.ss-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ss-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--c1); cursor: pointer; text-align: left; }
+.ss-link:hover { text-decoration: underline; }
+.ss-bar { height: 4px; background: var(--color-border-line); border-radius: 2px; margin-top: 4px; min-width: 120px; }
+.ss-bar-in { height: 4px; border-radius: 2px; background: var(--color-fg-muted); }
+.ss-bar-in.ss-tot { background: var(--color-ok); } .ss-bar-in.ss-vua { background: var(--color-warn); } .ss-bar-in.ss-xau { background: var(--color-bad); }
+.ss-chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--color-panel); color: var(--color-fg); border: 1px solid var(--color-border-line); }
+.ss-chip.tot { background: color-mix(in srgb, var(--color-ok) 15%, var(--color-bg)); color: var(--color-ok); border-color: transparent; }
+.ss-chip.xau { background: color-mix(in srgb, var(--color-bad) 15%, var(--color-bg)); color: var(--color-bad); border-color: transparent; }
+.ss-chip.vua { background: color-mix(in srgb, var(--color-warn) 18%, var(--color-bg)); color: var(--color-warn); border-color: transparent; }
+.ss-chip.moi { background: #FDE68A; color: #5B3A00; border-color: transparent; }
+.ss-bao { white-space: nowrap; }
+.ss-bao.bat { box-shadow: inset 0 0 0 1px var(--c1); }
+.ss-dau { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.ss-dau h2 { margin: 0; }
+.ss-dau-hang { justify-content: flex-start; }
+.ss-gian { flex: 1; }
+.ss-pill { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg-muted); cursor: pointer; }
+.ss-pill.bat { background: var(--c1); border-color: var(--c1); color: #fff; }
+.ss-cot-chon { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ss-khoi-luoi { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.ss-khoi { gap: 6px; }
+.ss-khoi-dau { display: flex; justify-content: space-between; align-items: baseline; }
+.ss-khoi-ten { font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--color-fg-muted); }
+.ss-o { display: flex; justify-content: space-between; width: 100%; padding: 7px 10px; border-radius: 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); }
+.ss-o.tot { color: var(--color-ok); } .ss-o.xau { color: var(--color-bad); } .ss-o.mo { color: var(--color-fg-muted); }
+.ss-o.bat { box-shadow: inset 0 0 0 2px currentColor; }
+.ss-cp { font: inherit; font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 4px; padding: 1px 6px; cursor: copy; color: var(--color-fg); }
+.ss-dt { font: inherit; font-size: 11px; background: none; border: 1px solid var(--c1); color: var(--c1); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+.ss-nen { position: fixed; inset: 0; background: rgba(10, 20, 18, .45); display: flex; justify-content: flex-end; z-index: 50; }
+.ss-ke { width: min(520px, 100%); height: 100%; background: var(--color-bg); overflow-y: auto; padding: 20px 22px; box-shadow: -8px 0 24px rgba(0, 0, 0, .18); display: grid; gap: 10px; align-content: start; box-sizing: border-box; }
+.ss-ke-dau { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.ss-ke-ten { font-size: 17px; font-weight: 700; }
+.ss-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ss-ke-so { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ss-ke-so b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.ss-cot7 { display: flex; gap: 6px; align-items: flex-end; height: 92px; }
+.ss-cot7-o { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 10px; }
+.ss-cot7-b { width: 100%; border-radius: 4px 4px 0 0; }
+.ss-cot7-b.tot { background: var(--color-ok); } .ss-cot7-b.xau { background: var(--color-bad); } .ss-cot7-b.u { background: var(--c1); }
 </style>
   <section id="tab-so-sanh" hidden>
 <div class="nb" lang="vi">
   <header>
     <h1>So sánh tổng quan</h1>
-    <p class="nb-sub">So từng người care theo lợi nhuận. <b>Gross = Lãi Sellerboard</b> (đã trừ giá vốn, phí Amazon, ads); ngày chưa có file Sellerboard dùng Lãi ước tính. Mặc định là ngày mới nhất có số; chọn khoảng để xem cả giai đoạn. "So với TB 3 ngày" = trung bình mỗi ngày của khoảng đang xem so với trung bình 3 ngày ngay trước khoảng.</p>
+    <p class="nb-sub">So từng người care theo lợi nhuận. <b>Gross = Lãi Sellerboard</b> (đã trừ giá vốn, phí Amazon, ads), nên Gross cũng là lãi/lỗ của mã; ngày chưa có file Sellerboard dùng Lãi ước tính. Mặc định xem ngày mới nhất có số, so với <b>cả ngày hôm qua</b>; chọn khoảng nhiều ngày thì so với khoảng liền trước cùng số ngày. "TB 3 ngày" = trung bình 3 ngày ngay trước. Cần bán (mùa) = Hàng ban đầu 100 + Đã đi thêm − Đã bán; Plan units lấy từ file Kế hoạch.</p>
   </header>
   <div class="nb-controls">
     <label class="nb-field">Từ ngày <input type="date" id="ss-tu"></label>
@@ -30,9 +68,10 @@
   <div class="nb-kpis" data-draw="ss-the"></div>
   <section class="nb-section">
     <h2>So sánh từng người</h2>
-    <p class="nb-sub">Bấm tên cột để sắp xếp · bấm một người để xem từng mã của họ bên dưới.</p>
-    <div class="nb-table-wrap" data-draw="ss-nguoi"></div>
+    <p class="nb-sub">Bấm tên cột để sắp xếp · bấm tên người để xem danh sách mã · bấm "Báo cáo" để xem so với hôm qua.</p>
+    <div class="nb-table-wrap" style="max-height:none" data-draw="ss-nguoi"></div>
   </section>
-  <section class="nb-section" id="ss-chi-tiet" data-draw="ss-chi-tiet"></section>
+  <section class="nb-section" id="ss-bao-sec" data-draw="ss-bao"></section>
+  <section class="nb-section" id="ss-ma-sec" data-draw="ss-ma"></section>
 </div>
   </section>

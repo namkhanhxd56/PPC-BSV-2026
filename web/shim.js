@@ -15,7 +15,7 @@ window.dash = (() => {
   const DS_DU_AN = Array.isArray(window.DU_AN_DS) && window.DU_AN_DS.length ? window.DU_AN_DS : [{ slug: 'bsv-boh', ten: 'BOH 2', nguoi: 'Nguyễn Khánh' }, { slug: 'seaven', ten: 'Seaven', nguoi: 'Quang Anh' }];
   const DU_AN = Object.fromEntries(DS_DU_AN.map((x) => [x.slug, x]));
   const duAn = DU_AN[(location.pathname.split('/')[1] || '').toLowerCase()] || null;
-  if (duAn) params.nguoi = duAn.nguoi;
+  if (duAn) params.nguoi = 'Tất cả';  /* trang dự án: mặc định cả dự án, chọn người ở ô Người QL */
   /* Khoảng ngày chọn tay không lưu qua lần mở sau — để có số ngày mới là bảng tự chạy tới ngày đó */
   delete params.dg_tu; delete params.dg_den; delete params.ss_tu; delete params.ss_den;
   const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
@@ -28,7 +28,8 @@ window.dash = (() => {
       const ins = c.inputs.map((i) => data(i));
       if (ins.some((x) => x.status === 'error')) return { status: 'error', data: [] };
       if (ins.some((x) => x.status !== 'ok')) return { status: 'loading', data: [] };
-      try { cache[id] = c.fn(...ins.map((x) => x.data)); }
+      const t0 = performance.now();
+      try { cache[id] = c.fn(...ins.map((x) => x.data)); (window.__tg ??= {})['calc:' + id] = Math.round(performance.now() - t0); }
       catch (e) { console.error('calc', id, e); cache[id] = undefined; return { status: 'error', data: [], message: String(e) }; }
     }
     return { status: 'ok', data: cache[id] };
@@ -50,7 +51,9 @@ window.dash = (() => {
     if (!fn) return;
     for (const el of document.querySelectorAll(`[data-draw="${name}"]`)) {
       if (el.parentElement?.closest('[hidden]')) continue; /* bản thân phần tử được tự ẩn/hiện */
+      const t0 = performance.now();
       try { fn(el); } catch (e) { console.error('draw', name, e); }
+      (window.__tg ??= {})['draw:' + name] = Math.round(performance.now() - t0);
     }
   }
   let rong = 0;
@@ -66,7 +69,6 @@ window.dash = (() => {
     duAn, dsDuAn: DS_DU_AN,
     setParams(o) {
       for (const [k, v] of Object.entries(o)) { if (v === null || v === undefined) params[k] = MAC_DINH[k] ?? ''; else params[k] = v; }
-      if (duAn) params.nguoi = duAn.nguoi;  /* trang dự án: không đổi người */
       try { const { asin_xem, dg_tu, dg_den, ss_tu, ss_den, ...luu } = params; if (duAn) delete luu.nguoi; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
       cache = {}; veLai();
     },

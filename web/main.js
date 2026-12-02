@@ -13,9 +13,12 @@ window.API = (() => {
       const d = await json(await fetch('/api/du-lieu'));
       /* Trang dự án (/bsv-boh, /seaven): số 2026 chỉ giữ các acc có mẫu của người quản lý dự án.
          Số 2025 (tham chiếu, "Toàn bộ store") và tổng "Toàn bộ store" 2026 giữ nguyên. Trang tổng (/) giữ hết. */
+      /* Toàn bộ mẫu (mọi dự án) — cho mục Dự án ở tab Dữ liệu đếm số mẫu từng dự án */
+      const mauToanBo = (d.mau_quan_ly || []).map((m) => ({ ...m, nguoi: m.nguoi || 'Nguyễn Khánh' }));
       if (dash.duAn) {
-        const ten = dash.duAn.nguoi;
-        const acc = new Set((d.mau_quan_ly || []).filter((m) => (m.nguoi || 'Nguyễn Khánh') === ten).map((m) => m.acc));
+        /* Trang dự án: chỉ các mẫu thuộc dự án (cột du_an — theo bảng phân nhóm, hoặc theo người phụ trách chính) */
+        d.mau_quan_ly = (d.mau_quan_ly || []).filter((m) => m.du_an === dash.duAn.ten);
+        const acc = new Set(d.mau_quan_ly.map((m) => m.acc));
         const giu = (a, nam) => a === 'Toàn bộ store' || String(nam) === '2025' || acc.has(a);
         d.ngay = d.ngay.filter((r) => giu(r[0], r[1]));
         d.asin_ngay = d.asin_ngay.filter((r) => giu(r[0], r[1]));
@@ -31,7 +34,7 @@ window.API = (() => {
       }
       dash.setSources({
         ngay: doiObj(d.cot.ngay, d.ngay), asin_ngay: doiObj(d.cot.asin_ngay, d.asin_ngay), ads_ngay: doiObj(d.cot.ads_ngay, d.ads_ngay),
-        san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_tat_ca: (d.mau_quan_ly || []).map((m) => ({ ...m, nguoi: m.nguoi || 'Nguyễn Khánh' })), cai_dat: d.cai_dat || {},
+        san_pham: doiObj(d.cot.san_pham, d.san_pham), mau_tat_ca: (d.mau_quan_ly || []).map((m) => ({ ...m, nguoi: m.nguoi || 'Nguyễn Khánh' })), mau_toan_bo: mauToanBo, cai_dat: d.cai_dat || {},
         ds_acc: d.ds_acc || ['630PM', 'Shinavie', 'Shinewis'], dot_di: d.dot_di || [],
         ton_kho: (d.ton_kho || []).map(([acc, ngay, asin, av, res, inb]) => ({ acc, ngay, asin, av, res, inb })), ads_acc: d.ads_acc || [], di_sl: (d.di_sl || []).map(([acc, asin, lan, so_luong]) => ({ acc, asin, lan, so_luong })),
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
@@ -176,7 +179,7 @@ window.thuocDuAn = (acc, nam) => {
 /* ---------- Người quản lý (thanh trên cùng): lọc mẫu + mục tiêu rev theo người ---------- */
 dash.calc('ds_nguoi', {
   title: 'Danh sách người quản lý', inputs: ['mau_tat_ca'],
-  fn: (m) => [...new Set(['Nguyễn Khánh', ...m.map((x) => x.nguoi)])].sort((a, b) => (a === 'Nguyễn Khánh' ? -1 : b === 'Nguyễn Khánh' ? 1 : a.localeCompare(b))),
+  fn: (m) => [...new Set([...(dash.duAn ? [] : ['Nguyễn Khánh']), ...m.map((x) => x.nguoi)])].sort((a, b) => (a === 'Nguyễn Khánh' ? -1 : b === 'Nguyễn Khánh' ? 1 : a.localeCompare(b))),
 });
 dash.calc('mau_quan_ly', {
   title: 'Mẫu của người quản lý đang chọn', inputs: ['mau_tat_ca'],
@@ -186,13 +189,12 @@ dash.calc('mau_quan_ly', {
   const sel = document.getElementById('f-nguoi');
   if (!sel) return;
   if (dash.duAn) {
-    sel.closest('label').hidden = true;
     const b = document.querySelector('.brand'); if (b) b.textContent = 'PPC 2026 · ' + dash.duAn.ten;
     /* Trang dự án chỉ nói về dự án: ẩn bảng tổng ornament theo store và dòng so với 2025 toàn bộ store */
     for (const id of ['tong-store-sec', 'tk-cung-ky-note']) { const e = document.getElementById(id); if (e) e.hidden = true; }
     for (const e of document.querySelectorAll('.chi-tong')) e.hidden = true;
     document.title = 'PPC 2026 · ' + dash.duAn.ten;
-    for (const el of document.querySelectorAll('#form-nguoi-ql input[name="nguoi"], #form-them-mau input[name="nguoi"]')) el.value = dash.duAn.nguoi;
+    if (dash.duAn.nguoi) for (const el of document.querySelectorAll('#form-nguoi-ql input[name="nguoi"], #form-them-mau input[name="nguoi"]')) el.value = dash.duAn.nguoi;
   }
   let cu = '';
   dash.onData(() => {

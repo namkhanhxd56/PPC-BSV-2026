@@ -149,6 +149,7 @@ def khoi_tao() -> None:
           id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, asin TEXT, ngay TEXT, so_luong INTEGER,
           ghi_chu TEXT, nguoi TEXT, luc TEXT);
         CREATE TABLE IF NOT EXISTS cai_dat (k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS phan_nhom (acc TEXT, asin TEXT, du_an TEXT, nguoi TEXT, PRIMARY KEY (acc, asin));
         CREATE TABLE IF NOT EXISTS rt_day (ngay TEXT, luc TEXT, nguon TEXT, noi_dung TEXT, PRIMARY KEY (ngay, nguon));
         CREATE TABLE IF NOT EXISTS mau_xoa (acc TEXT, asin TEXT, luc TEXT, PRIMARY KEY (acc, asin));
         CREATE TABLE IF NOT EXISTS danh_gia_tay (
@@ -463,7 +464,7 @@ def them_mau(d: dict) -> dict:
     return {"acc": acc, "asin": asin}
 
 
-TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay", "plan_gross", "plan_spend"}  # plan_*: plan Gross / Ads spend mỗi ngày của từng mẫu (tab So sánh)
+TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay", "plan_gross", "plan_spend", "plan_units"}  # plan_*: plan Gross / Ads spend mỗi ngày của từng mẫu (tab So sánh)
 
 
 def luu_du_bao_tay(d: dict, nguoi: str) -> dict:
@@ -646,6 +647,7 @@ def _gop_rank_sheet(ngay: list, out: dict, cot_ngay_goc=None) -> tuple[list, dic
 
 # ------------------------------------------------------------------ dự án
 # Mỗi dự án = 1 trang riêng (/<slug>) + 1 người care; mẫu thuộc dự án theo cột Người quản lý của mẫu.
+# nguoi = người phụ trách chính: mẫu chưa có trong bảng phân nhóm thì thuộc dự án của người quản lý của mẫu.
 DU_AN_MAC_DINH = [{"slug": "bsv-boh", "ten": "BOH 2", "nguoi": "Nguyễn Khánh"}, {"slug": "seaven", "ten": "Seaven", "nguoi": "Quang Anh"}]
 
 
@@ -668,8 +670,8 @@ def luu_du_an(d: dict) -> list:
     if not d.get("xoa"):
         ten = re.sub(r"\s+", " ", str(d.get("ten") or "")).strip()[:40]
         nguoi = re.sub(r"\s+", " ", str(d.get("nguoi") or "")).strip()[:40]
-        if not ten or not nguoi:
-            raise LoiNhap("thiếu tên dự án hoặc người care")
+        if not ten:
+            raise LoiNhap("thiếu tên dự án")
         cu = [i for i, x in enumerate(ds_du_an()) if x["slug"] == slug]
         ds.insert(cu[0] if cu else len(ds), {"slug": slug, "ten": ten, "nguoi": nguoi})
     if not ds:
@@ -750,6 +752,16 @@ def realtime(ep: bool = False) -> dict:
         du_lieu()
     with ket_noi() as c:
         mau = {(r["acc"], r["asin"]): dict(r) for r in c.execute("SELECT acc, asin, ma, nguoi FROM mau")}
+        da_nguoi = {}
+        for x in ds_du_an():
+            if x.get("nguoi"):
+                da_nguoi.setdefault(x["nguoi"], x["ten"])
+        for r in c.execute("SELECT * FROM phan_nhom"):  # dự án + người theo bảng phân nhóm
+            m_ = mau.get((r["acc"], r["asin"]))
+            if m_:
+                m_["du_an"] = r["du_an"] or ""
+                if r["nguoi"]:
+                    m_["nguoi"] = r["nguoi"]
         gl = c.execute("SELECT luc, noi_dung FROM rt_day WHERE ngay=? AND nguon='gologin'", (ngay,)).fetchone()
     it = {}
     rong = lambda: {"units": 0, "revenue": 0.0, "ads": None, "budget": None, "nguon": "postgres", "chua_gia": 0}
@@ -787,6 +799,7 @@ def realtime(ep: bool = False) -> dict:
         m = mau[(acc, asin)]
         co_ads = o["ads"] is not None
         items.append({"acc": acc, "asin": asin, "ma": m.get("ma") or "", "nguoi": m.get("nguoi") or "Nguyễn Khánh",
+                      "du_an": m.get("du_an") or da_nguoi.get(m.get("nguoi") or "Nguyễn Khánh", ""),
                       "units": o["units"], "revenue": round(o["revenue"], 2), "ads": round(o["ads"], 2) if co_ads else None,
                       "budget": o["budget"], "nguon": o["nguon"], "chua_gia": o["chua_gia"],
                       "gross": uoc_gross(acc, asin, o["revenue"], o["units"], o["ads"], co_ads)})
@@ -921,9 +934,20 @@ def du_lieu() -> dict:
     """Mọi thứ giao diện cần. Chỉ giữ mẫu có Name chứa 'ornament' hoặc nằm trong danh sách quản lý."""
     with ket_noi() as c:
         mau = [dict(r) for r in c.execute("SELECT * FROM mau ORDER BY acc, ma")]
+        # Dự án + người quản lý theo bảng phân nhóm (nhập từ sheet "Data phân nhóm"); mẫu chưa phân nhóm thì
+        # thuộc dự án có người phụ trách chính = người quản lý của mẫu
+        pn = {(r["acc"], r["asin"]): r for r in c.execute("SELECT * FROM phan_nhom")}
+        da_nguoi = {}
+        for x in ds_du_an():
+            if x.get("nguoi"):
+                da_nguoi.setdefault(x["nguoi"], x["ten"])
         for m in mau:
             f = file_anh(m["acc"], m["asin"])
             m["anh_v"] = int(f.stat().st_mtime) if f else 0
+            p_ = pn.get((m["acc"], m["asin"]))
+            if p_ and p_["nguoi"]:
+                m["nguoi"] = p_["nguoi"]
+            m["du_an"] = (p_["du_an"] if p_ and p_["du_an"] else "") or da_nguoi.get(m.get("nguoi") or "Nguyễn Khánh", "")
         ql = {(m["acc"], m["asin"]) for m in mau}
         ten = {}
         for r in c.execute("SELECT acc, asin, sku, ten, MAX(ngay) n FROM sb WHERE ten<>'' GROUP BY acc, asin"):

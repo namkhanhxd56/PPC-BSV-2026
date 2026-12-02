@@ -190,6 +190,125 @@ def nhap(link: str, nguoi: str) -> dict:
             "co_anh": sum(1 for g in giu if g[7])}
 
 
+# ---------------------------------------------------------------- phân nhóm dự án × người quản lý
+# Sheet "Data phân nhóm": mỗi dòng 1 ASIN với cột Mã/ASIN, Account, Dự án, Người quản lý.
+# Ghi vào bảng phan_nhom (không đụng cột của bảng mau nên nhập lại Sheet1 / sheet người khác không làm mất phân nhóm).
+# ASIN chưa có trên tool thì thêm vào danh sách mẫu (them_tay=2: không bị xoá khi nhập lại sheet người quản lý).
+ACC_BI_DANH = {"thiesora": "SEAVEN"}  # sheet ghi THIESORA, tool dùng SEAVEN (chốt 02/12/2026)
+TEN_GON = {"khánh": "Nguyễn Khánh"}
+CHUA_PHAN = "Chưa phân"
+
+
+def _chuan_nguoi(ten: str, ds_ten: list[str]) -> str:
+    t = re.sub(r"\s+", " ", ten or "").strip()
+    if not t:
+        return CHUA_PHAN
+    k = t.lower()
+    if k in TEN_GON:
+        return TEN_GON[k]
+    for x in ds_ten:  # trùng tên đầy đủ (không phân biệt hoa thường) hoặc chỉ ghi tên gọi (từ cuối)
+        if x.lower() == k or x.lower().split()[-1] == k:
+            return x
+    return t[:40]
+
+
+def nhap_phan_nhom(link: str) -> dict:
+    from collections import Counter
+    sid, gid = _tach_link(link)
+    rows = list(csv.reader(io.StringIO(_tai(f"https://docs.google.com/spreadsheets/d/{sid}/export?format=csv&gid={gid}").decode("utf-8"))))
+    hd = next((i for i, r in enumerate(rows[:10]) if {"dự án", "account"} <= {kho._norm(x) for x in r}), None)
+    if hd is None:
+        raise kho.LoiNhap("sheet cần các cột Mã (ASIN), Account, Dự án, Người quản lý")
+    h = [kho._norm(x) for x in rows[hd]]
+    ci = {"asin": next((h.index(t) for t in ("asin", "mã") if t in h), None), "acc": h.index("account"), "du_an": h.index("dự án"),
+          "nguoi": next((h.index(t) for t in ("người quản lý", "người care ads", "người care") if t in h), None)}
+    if ci["asin"] is None or ci["nguoi"] is None:
+        raise kho.LoiNhap("sheet thiếu cột Mã/ASIN hoặc Người quản lý")
+    with kho.ket_noi() as c:
+        ds_ten = sorted({r[0] for r in c.execute("SELECT DISTINCT nguoi FROM mau WHERE COALESCE(nguoi,'')<>''")} | {"Nguyễn Khánh"})
+    ds = []
+    for r in rows[hd + 1:]:
+        g = lambda k: (r[ci[k]].strip() if ci[k] < len(r) else "")
+        asin = g("asin").upper()
+        if not re.fullmatch(r"B0[A-Z0-9]{8}", asin):
+            continue
+        acc = re.sub(r"\s+", " ", g("acc"))
+        acc = ACC_BI_DANH.get(acc.lower(), acc)
+        ds.append({"asin": asin, "acc": acc, "du_an": re.sub(r"\s+", " ", g("du_an"))[:40], "nguoi": _chuan_nguoi(g("nguoi"), ds_ten)})
+    if not ds:
+        raise kho.LoiNhap("sheet không có dòng nào có ASIN dạng B0…")
+    # Thiếu Account: dự án chỉ có 1 account thì điền account đó, còn lại bỏ và báo
+    acc_da = {}
+    for x in ds:
+        if x["acc"] and x["du_an"]:
+            acc_da.setdefault(x["du_an"], Counter())[x["acc"]] += 1
+    bo = []
+    with kho.ket_noi() as c:
+        acc_tool = {}
+        for r in c.execute("SELECT acc, asin FROM mau"):
+            acc_tool.setdefault(r["asin"], r["acc"])
+    for x in ds:
+        if not x["acc"]:
+            a = acc_da.get(x["du_an"])
+            if x["asin"] in acc_tool:  # ASIN đã có trên tool → dùng account trên tool
+                x["acc"] = acc_tool[x["asin"]]
+            elif a and len(a) == 1:
+                x["acc"] = next(iter(a))
+            else:
+                bo.append(f"{x['asin']} ({x['du_an'] or 'chưa có dự án'})")
+    ds = [x for x in ds if x["acc"]]
+    them_acc = []
+    accs = {a.lower(): a for a in kho.ds_acc()}
+    for a in sorted({x["acc"] for x in ds}):
+        if a.lower() not in accs:
+            them_acc.append(kho.them_acc(a))
+    accs = {a.lower(): a for a in kho.ds_acc()}
+    for x in ds:
+        x["acc"] = accs.get(x["acc"].lower(), x["acc"])
+    with kho._khoa, kho.ket_noi() as c:
+        co = {(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau")}
+        xoa = {(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau_xoa")}
+        theo_asin = {}
+        for (a, s) in co:
+            theo_asin.setdefault(s, []).append(a)
+        moi, da_xoa, doi_acc = [], 0, 0
+        c.execute("DELETE FROM phan_nhom")
+        for x in ds:
+            k = (x["acc"], x["asin"])
+            if k not in co and theo_asin.get(x["asin"]):  # ASIN đã có trên tool ở account khác → theo account trên tool
+                k = (theo_asin[x["asin"]][0], x["asin"]); doi_acc += 1
+            if k in xoa:
+                da_xoa += 1
+                continue
+            c.execute("INSERT OR REPLACE INTO phan_nhom VALUES (?,?,?,?)", (k[0], k[1], x["du_an"], x["nguoi"]))
+            if k not in co:
+                moi.append((k[0], k[1], "", "", "", "", "", "", 2, x["nguoi"]))
+                co.add(k)
+        c.executemany("INSERT OR IGNORE INTO mau (acc, asin, ma, sku, niche, chay_ads, ghi_chu, anh, them_tay, nguoi) VALUES (?,?,?,?,?,?,?,?,?,?)", moi)
+        c.execute("INSERT OR REPLACE INTO cai_dat VALUES ('sheet_phan_nhom', ?)", (json.dumps(link),))
+    # Dự án mới trong sheet → thêm vào danh sách dự án (đường dẫn tự đặt từ tên)
+    ten_da = [x["ten"] for x in kho.ds_du_an()]
+    da_moi = []
+    for ten in sorted({x["du_an"] for x in ds if x["du_an"]}):
+        if ten not in ten_da:
+            slug = re.sub(r"[^a-z0-9]+", "-", _bo_dau(ten).lower()).strip("-")[:30] or "du-an"
+            nguoi = Counter(x["nguoi"] for x in ds if x["du_an"] == ten and x["nguoi"] != CHUA_PHAN).most_common(1)
+            kho.luu_du_an({"slug": slug, "ten": ten, "nguoi": nguoi[0][0] if nguoi and len({x["nguoi"] for x in ds if x["du_an"] == ten}) == 1 else ""})
+            da_moi.append(f"{ten} (/{slug})")
+    dem = Counter((x["du_an"] or "(trống)", x["nguoi"]) for x in ds)
+    import threading, dong_bo
+    if moi:
+        threading.Thread(target=lambda: dong_bo.dong_bo("sau khi nhập phân nhóm"), daemon=True).start()
+    return {"so_dong": len(ds), "mau_moi": len(moi), "bo_thieu_acc": bo[:30], "so_bo_thieu_acc": len(bo), "bo_da_xoa": da_xoa,
+            "theo_acc_tool": doi_acc, "acc_moi": them_acc, "du_an_moi": da_moi,
+            "nhom": [{"du_an": a, "nguoi": n, "so_mau": k} for (a, n), k in sorted(dem.items())]}
+
+
+def _bo_dau(s: str) -> str:
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", s.replace("đ", "d").replace("Đ", "D")) if unicodedata.category(ch) != "Mn")
+
+
 # ---------------------------------------------------------------- rank từ sheet của người quản lý
 # Cột "Ranking Page 1/2/3", mỗi ô dạng "10 KW | tốt nhất #1: egypt christmas ornament (vol 589)":
 # số keyword đang ở trang đó + vị trí tốt nhất (#vị trí tổng) + keyword + search volume.
