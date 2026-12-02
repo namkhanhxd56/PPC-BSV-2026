@@ -58,7 +58,17 @@ window.API = (() => {
     } catch (e) { thongBao('Đồng bộ lỗi: ' + e.message, true); }
     await napLai();
   }
-  return { napLai, napRank, post, dongBo };
+  /* Kéo riêng ngày hôm nay (giờ LA): đơn hàng + ads từ Postgres — tự động mỗi 15 phút, nút ở tab Dữ liệu */
+  async function dongBoHomNay() {
+    try {
+      const k = await post('/api/pg/hom-nay', {});
+      const loi = k.loi_chung || (typeof k.loi === 'string' ? k.loi : Object.entries(k.loi || {}).map(([a, e]) => a + ': ' + e).join('; '));
+      const tong = Object.values(k.ket_qua || {}).reduce((t, x) => [t[0] + (x.units_don || 0), t[1] + (x.tien_don || 0), t[2] + (x.ads || 0)], [0, 0, 0]);
+      thongBao(k.ok ? `Đã kéo hôm nay ${k.ngay}: ${tong[0]} units · $${tong[1].toFixed(2)} · ads $${tong[2].toFixed(2)}${loi ? ' — ' + loi : ''}.` : 'Kéo hôm nay lỗi: ' + loi, !k.ok);
+    } catch (e) { thongBao('Kéo hôm nay lỗi: ' + e.message, true); }
+    await napLai();
+  }
+  return { napLai, napRank, post, dongBo, dongBoHomNay };
 })();
 
 /* Nút "Đồng bộ sale/ads" ở tab Đánh giá */
@@ -413,6 +423,21 @@ dash.calc('mau_quan_ly', {
         b.disabled = true; b.textContent = 'Đang đồng bộ…';
         await API.dongBo(); b.disabled = false; b.textContent = 'Đồng bộ ngay';
       });
+      c.append(tin, b); tr.append(c); tb.append(tr);
+    }
+    {
+      /* Ngày hôm nay (giờ LA): kéo riêng, tự động mỗi 15 phút */
+      const hn = ns.hom_nay || {};
+      const tr = document.createElement('tr'), c = document.createElement('td');
+      c.colSpan = 6;
+      const tin = document.createElement('span');
+      const kq = Object.entries(hn.ket_qua || {}).filter(([a]) => thuocDuAn(a)).map(([a, x]) => `${a} ${x.units_don} units / $${(x.tien_don || 0).toFixed(2)} / ads $${(x.ads || 0).toFixed(2)}`).join(' · ');
+      tin.textContent = hn.luc ? `Sale + ads hôm nay (${hn.ngay || '—'}, giờ Mỹ) từ Postgres, kéo lúc ${hn.luc.replace('T', ' ').slice(0, 16)} (${hn.ly_do || ''})${kq ? ': ' + kq : ''}. Tự kéo lại mỗi 15 phút; số ngày đang chạy là số tạm, ads thường về chậm.` : 'Chưa kéo sale + ads hôm nay từ Postgres (tự kéo mỗi 15 phút sau lần đồng bộ đầu tiên).';
+      if (hn.ok === false) tin.textContent += ` — LỖI: ${hn.loi_chung || (typeof hn.loi === 'string' ? hn.loi : Object.entries(hn.loi || {}).map(([a, e]) => a + ': ' + e).join('; '))}`;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'nb-btn-sm'; b.textContent = 'Kéo hôm nay'; b.style.marginLeft = '8px';
+      b.dataset.cap = 'sale.upload'; b.dataset.need = 'edit';
+      b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Đang kéo…'; await API.dongBoHomNay(); b.disabled = false; b.textContent = 'Kéo hôm nay'; });
       c.append(tin, b); tr.append(c); tb.append(tr);
     }
     for (const r of d.data.sellerboard || []) dong(Object.keys(ns.pham_vi || {}).length ? 'Sellerboard Dashboard (lãi)' : 'Sellerboard Dashboard', r);

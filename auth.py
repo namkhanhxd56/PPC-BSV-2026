@@ -101,6 +101,7 @@ ROUTES = {
     "/api/pg/trang-thai": ("sale.view", "view"),
     "/api/cogs/so-sanh": ("sale.view", "view"),
     "/api/pg/dong-bo": ("sale.upload", "edit"),
+    "/api/pg/hom-nay": ("sale.upload", "edit"),
     "/api/sao-luu": ("sale.upload", "edit"),
     "/khoi-phuc": ("sale.upload", "edit"),
     "/api/khoi-phuc": ("sale.upload", "edit"),

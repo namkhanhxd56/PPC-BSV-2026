@@ -201,6 +201,8 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(khoi_phuc.khoi_phuc_zip(self.rfile.read(n))))
             if p == "/api/pg/dong-bo":
                 return self._gui(200, _json(dong_bo.dong_bo("bấm tay")))
+            if p == "/api/pg/hom-nay":
+                return self._gui(200, _json(dong_bo.dong_bo_hom_nay("bấm tay")))
             if p == "/api/tai-len":
                 data = self._body()
                 if not data:

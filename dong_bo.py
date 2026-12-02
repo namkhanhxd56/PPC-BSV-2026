@@ -17,6 +17,7 @@ import nguon_pg
 TU_NGAY = "2026-11-01"
 HET_MUA = "2026-12-31"
 GIO = (16, 30)
+HOM_NAY_PHUT = 15  # kéo riêng ngày hôm nay (giờ LA) mỗi 15 phút: đơn hàng + ads của 1 ngày, nhẹ
 _khoa = threading.Lock()
 
 
@@ -141,6 +142,68 @@ def dong_bo(ly_do: str = "tay") -> dict:
         _khoa.release()
 
 
+def dong_bo_hom_nay(ly_do: str = "tay") -> dict:
+    """Chỉ kéo NGÀY HÔM NAY (giờ LA = ngày Amazon US) cho mọi acc quản lý: SkuDailySales + ads + từng đơn.
+    Thay đúng các dòng của ngày đó trong pg_*; ngày khác giữ nguyên. Số của ngày đang chạy là số tạm."""
+    if not nguon_pg.bat():
+        return {"ok": False, "loi": "chưa nối Postgres (thiếu SALES_DB_URL)"}
+    if not _khoa.acquire(blocking=False):
+        return {"ok": False, "loi": "đang đồng bộ, đợi chút"}
+    try:
+        bat_dau = time.time()
+        ngay = hom_nay_la()
+        pg = nguon_pg.du_lieu() or {}
+        if not pg.get("id"):
+            raise RuntimeError(nguon_pg._dem.get("loi") or "không đọc được danh sách account")
+        id_theo_ten = {k.lower(): v for k, v in pg["id"].items()}
+        with kho.ket_noi() as c:
+            mau = [(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau")]
+        ket_qua, loi = {}, {}
+        for acc in sorted({a for a, _ in mau}):
+            acc_id = id_theo_ten.get(acc.lower())
+            if not acc_id:
+                continue
+            asins = sorted({s.upper() for a, s in mau if a == acc})
+            try:
+                d = nguon_pg.sale_ads(acc_id, ngay, ngay, asins)
+                don = nguon_pg.don_hang(acc_id, ngay, ngay, asins)
+            except Exception as e:
+                loi[acc] = str(e)[:300]
+                continue
+            sa = d["acc_sale"][0] if d["acc_sale"] else {}
+            ad = d["acc_ads"][0] if d["acc_ads"] else {}
+            with kho._khoa, kho.ket_noi() as c:
+                for b in ("pg_sale", "pg_ads", "pg_acc", "pg_don"):
+                    c.execute(f"DELETE FROM {b} WHERE acc=? AND ngay=?", (acc, ngay))
+                c.executemany("INSERT OR REPLACE INTO pg_sale VALUES (?,?,?,?,?,?)",
+                              [(acc, ngay, r["asin"], float(r["sales"]), int(r["units"]), int(r["orders"])) for r in d["sale"]])
+                c.executemany("INSERT OR REPLACE INTO pg_ads VALUES (?,?,?,?,?,?,?,?,?,?)",
+                              [(acc, ngay, r["asin"], r["loai"] or "", int(r["impressions"]), int(r["clicks"]),
+                                float(r["spend"]), float(r["sales"]), int(r["orders"]), int(r["units"])) for r in d["ads"]])
+                if sa or ad:
+                    c.execute("INSERT OR REPLACE INTO pg_acc VALUES (?,?,?,?,?,?,?,?)",
+                              (acc, ngay, float(sa.get("sales", 0)), int(sa.get("units", 0)), float(ad.get("sales", 0)),
+                               float(ad.get("spend", 0)), int(ad.get("clicks", 0)), int(ad.get("orders", 0))))
+                c.executemany("INSERT OR REPLACE INTO pg_don VALUES (?,?,?,?,?,?,?)",
+                              [(acc, ngay, r["asin"], r["trang_thai"] or "", int(r["so_luong"]), float(r["tien"]), int(r["sl_co_gia"]))
+                               for r in don])
+                r_ = c.execute("SELECT tu, den FROM pg_pham_vi WHERE acc=?", (acc,)).fetchone()
+                if not r_ or (r_[1] or "") < ngay:
+                    c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, (r_[0] if r_ else TU_NGAY), ngay))
+            khong_huy = [r for r in don if "cancel" not in (r["trang_thai"] or "").lower()]
+            ket_qua[acc] = {"units_don": sum(int(r["so_luong"]) for r in khong_huy), "tien_don": round(sum(float(r["tien"]) for r in khong_huy), 2),
+                            "ads": round(sum(float(r["spend"]) for r in d["ads"]), 2), "dong_sale": len(d["sale"])}
+        tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "ngay": ngay, "ket_qua": ket_qua, "loi": loi,
+              "giay": round(time.time() - bat_dau, 1), "ok": bool(ket_qua)}
+    except Exception as e:
+        tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "ok": False, "loi_chung": nguon_pg._chan_doan(str(e))[:400]}
+    finally:
+        _khoa.release()
+    with kho.ket_noi() as c:
+        c.execute("INSERT OR REPLACE INTO cai_dat (k, v) VALUES ('pg_hom_nay', ?)", (json.dumps(tt, ensure_ascii=False),))
+    return tt
+
+
 def ghi_sheet(acc: str, ds: list, den: str) -> None:
     """Ghi số theo ngày đọc từ sheet vào cùng các bảng pg_* (tool gộp như số API: ngày có file Sellerboard thì dùng file)."""
     tong = {}
@@ -182,7 +245,17 @@ def chay_nen() -> None:
         return
     def vong():
         thu_lai = 0.0
+        lan_hom_nay = 0.0
         while True:
+            # Ngày hôm nay: mỗi HOM_NAY_PHUT phút (sau lần đồng bộ cả mùa), dừng sau mùa
+            try:
+                if time.time() - lan_hom_nay >= HOM_NAY_PHUT * 60 and not nguon_pg.het_mua() and trang_thai().get("luc"):
+                    lan_hom_nay = time.time()
+                    kq = dong_bo_hom_nay(f"tự động mỗi {HOM_NAY_PHUT} phút")
+                    if not kq.get("ok"):
+                        print("  sale/ads hôm nay: lỗi —", kq.get("loi_chung") or kq.get("loi"))
+            except Exception as e:
+                print("  sale/ads hôm nay: lỗi luồng —", e)
             try:
                 if time.time() >= thu_lai and _can_chay(_vn()):
                     kq = dong_bo("tự động 16:30" if _vn().hour * 60 + _vn().minute >= GIO[0] * 60 + GIO[1] else "tự động khi khởi động")

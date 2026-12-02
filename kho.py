@@ -1289,8 +1289,8 @@ def lich_su_nhom() -> dict:
     return {"ngay": ngay, "nhom": nhom}
 
 
-def _trang_thai_pg(c) -> dict:
-    r = c.execute("SELECT v FROM cai_dat WHERE k='pg_dong_bo'").fetchone()
+def _trang_thai_pg(c, k: str = "pg_dong_bo") -> dict:
+    r = c.execute("SELECT v FROM cai_dat WHERE k=?", (k,)).fetchone()
     return json.loads(r[0]) if r else {}
 
 
@@ -1346,6 +1346,9 @@ def du_lieu() -> dict:
                 g_ = gia_moc.get((a_, s_))
             o["sales"] = round(t_ + (sl_ - cg_) * (g_ or 0), 2)
             o["don_chua_gia"] = sl_ - cg_
+            if not o["units"]:  # ngày SkuDailySales chưa có (vd hôm nay) → units theo số cái của đơn
+                o["units"] = sl_
+        co_sale |= co_don  # ngày có bảng đơn (kể cả hôm nay, khi báo cáo ngày chưa về) cũng tính là có số sale
         for k_, o in pgv.items():
             if (k_[0], k_[1]) in co_don and (k_[0], k_[1], k_[2]) not in don:
                 o["sales"] = 0.0  # ngày có bảng đơn mà mẫu không có đơn (trừ huỷ)
@@ -1547,7 +1550,7 @@ def du_lieu() -> dict:
         "ngay": ngay, "asin_ngay": asin_ngay, "ads_ngay": ads, "san_pham": san_pham,
         "ds_acc": ds_acc(), "mau_quan_ly": mau, "dot_di": dot, "ton_kho": ton, "ads_acc": ads_acc, "di_sl": di_sl, "danh_gia_tay": tay, "du_bao_tay": db_tay, "tai_len": tl, "pham_vi": phu, "cai_dat": cai_dat(), "du_an": ds_du_an(),
         "nguon_ton": nguon,
-        "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c)},
+        "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c), "hom_nay": _trang_thai_pg(c, "pg_hom_nay")},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
         "tong_store": tong_store,
         "lai_cogs": {**lai_cogs, "phi_cai_acc": {a_: round(v, 2) for a_, v in phi_acc.items()},
