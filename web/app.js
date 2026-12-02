@@ -215,7 +215,10 @@ dash.calc('khop', {
         if (b.asin === c.asin) continue;
         let d = 0, bu = 0;
         for (let i = from, j = 0; i <= L; i++, j++) { const x = lu[j] - b.lu[i], y = la[j] - b.la[i]; d += x * x + y * y; bu += b.m[i]; }
-        cand.push({ b, asin: b.asin, d: d / (L - from + 1), bu });
+        /* Chỉ ghép với mẫu 2025 đã bán thật trong các ngày khớp (≥ 3 cái, đã làm mượt): mẫu gần như 0 bán lúc đó thường là
+           mẫu vừa lên kệ — đà tăng ra mắt của nó không phải nhịp mùa (02/12/2026: BSV688 bán 3 cái/7 ngày bị dự báo 14 → 101 → 255/tuần;
+           thêm điều kiện còn 6 → 22 → 55, tổng mọi mẫu −4%) */
+        if (bu >= 3) cand.push({ b, asin: b.asin, d: d / (L - from + 1), bu });
       }
       cand.sort((x, y) => x.d - y.d);
       const top = cand.slice(0, K);

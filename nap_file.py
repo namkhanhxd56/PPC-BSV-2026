@@ -152,11 +152,13 @@ def doc_sellerboard(data: bytes, ten_file: str, ngay_chon: str | None = None):
     if ci["ASIN"] is None:
         raise LoiNhap("thiếu cột ASIN")
     khoang = _ngay_tu_ten(ten_file)
+    # Ngày trong TÊN FILE luôn thắng ô "Ngày của số liệu": ô đó chỉ dùng khi tên file không ghi ngày.
+    # (02/12/2026: ô ngày còn nhớ 13/11 → 3 file 01/12 bị ghi đè lên ngày 13/11.)
     ngay_co_dinh = None
-    if ngay_chon:
-        ngay_co_dinh = dt.date.fromisoformat(ngay_chon)
-    elif khoang and khoang[0] == khoang[1]:
+    if khoang and khoang[0] == khoang[1]:
         ngay_co_dinh = khoang[0]
+    elif ngay_chon and not khoang:
+        ngay_co_dinh = dt.date.fromisoformat(ngay_chon)
 
     def ngay_dong(r):
         if ngay_co_dinh:
