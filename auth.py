@@ -94,6 +94,7 @@ ROUTES = {
     "/api/du-bao/dieu-chinh": ("sale.edit", "edit"),
     "/main.js": ("sale.view", "view"),
     "/so_sanh.js": ("sale.view", "view"),
+    "/du_lieu.js": ("sale.view", "view"),
     "/api/du-lieu": ("sale.view", "view"),
     "/api/rank": ("sale.view", "view"),
     "/api/ton-lich-su": ("sale.view", "view"),

@@ -1,0 +1,38 @@
+<!-- Khung tab So sánh tổng quan: server chèn vào index.html (chỗ đánh dấu TAB:tab_so_sanh). Code: web/so_sanh.js -->
+<style>
+.ss-tot { color: var(--color-ok); } .ss-xau { color: var(--color-bad); } .ss-vua { color: var(--color-warn); }
+.ss-bang th { cursor: pointer; user-select: none; }
+.ss-bang th.khong-sap { cursor: default; }
+.ss-bang tbody tr { cursor: pointer; }
+.ss-bang tbody tr.on td { background: color-mix(in srgb, var(--c1) 12%, var(--color-bg)); }
+.ss-bang td small { display: block; color: var(--color-fg-muted); font-size: 11px; }
+.ss-bang td.trai, .ss-bang th.trai { text-align: left; }
+.ss-nhom { display: grid; gap: 6px; margin-top: var(--cds-gap-md); }
+.ss-nhom h3 { margin: 0; font-size: var(--cds-font-size-body); }
+.ss-anh { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; vertical-align: middle; }
+.ss-cot-chon { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 10px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); font-size: 12px; }
+.ss-cot-chon label { display: inline-flex; align-items: center; gap: 4px; }
+.ss-mui { font-size: 11px; margin-left: 4px; }
+</style>
+  <section id="tab-so-sanh" hidden>
+<div class="nb" lang="vi">
+  <header>
+    <h1>So sánh tổng quan</h1>
+    <p class="nb-sub">So từng người care theo lợi nhuận. <b>Gross = Lãi Sellerboard</b> (đã trừ giá vốn, phí Amazon, ads); ngày chưa có file Sellerboard dùng Lãi ước tính. Mặc định là ngày mới nhất có số; chọn khoảng để xem cả giai đoạn. "So với TB 3 ngày" = trung bình mỗi ngày của khoảng đang xem so với trung bình 3 ngày ngay trước khoảng.</p>
+  </header>
+  <div class="nb-controls">
+    <label class="nb-field">Từ ngày <input type="date" id="ss-tu"></label>
+    <label class="nb-field">Đến ngày <input type="date" id="ss-den"></label>
+    <button type="button" class="nb-btn-sm" id="ss-moi-nhat">Ngày mới nhất</button>
+    <button type="button" class="nb-btn-sm" id="ss-7">7 ngày</button>
+    <label class="nb-field">Cảnh báo hàng khi bán ngày cuối ÷ on-hand &gt; <span><input type="number" id="ss-nguong" min="1" max="100" step="1" style="width:4.5em" data-cap="sale.edit" data-need="edit"> %</span></label>
+  </div>
+  <div class="nb-kpis" data-draw="ss-the"></div>
+  <section class="nb-section">
+    <h2>So sánh từng người</h2>
+    <p class="nb-sub">Bấm tên cột để sắp xếp · bấm một người để xem từng mã của họ bên dưới.</p>
+    <div class="nb-table-wrap" data-draw="ss-nguoi"></div>
+  </section>
+  <section class="nb-section" id="ss-chi-tiet" data-draw="ss-chi-tiet"></section>
+</div>
+  </section>

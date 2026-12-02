@@ -38,7 +38,7 @@ PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
-        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/so_sanh.js": ("so_sanh.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
+        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/so_sanh.js": ("so_sanh.js", "text/javascript; charset=utf-8"), "/du_lieu.js": ("du_lieu.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
 
 
 def _json(o) -> bytes:
@@ -84,7 +84,9 @@ class H(BaseHTTPRequestHandler):
         if p in TINH:
             f, ct = TINH[p]
             body = (WEB / f).read_bytes()
-            if f == "index.html":  # danh sách dự án cho ô chọn Dự án + shim (biết trang này là dự án nào)
+            if f == "index.html":  # khung tab tách riêng (web/tab_*.html) + danh sách dự án cho ô chọn Dự án
+                for ten in ("tab_so_sanh", "tab_du_lieu"):
+                    body = body.replace(f"<!--TAB:{ten}-->".encode(), (WEB / f"{ten}.html").read_bytes(), 1)
                 body = body.replace(b"<!--DU_AN-->", ("<script>window.DU_AN_DS=" + json.dumps(ds_da, ensure_ascii=False).replace("</", "<\\/") + "</script>").encode(), 1)
             return self._gui(200, body, ct)
         if p.startswith("/anh/"):

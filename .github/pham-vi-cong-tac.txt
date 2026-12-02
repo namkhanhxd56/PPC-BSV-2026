@@ -1,0 +1,18 @@
+# Các file cộng tác viên được sửa (mỗi dòng 1 mẫu, dạng glob của bash; dòng bắt đầu bằng # là ghi chú).
+# Chủ repo (OWNER trong .github/workflows/pham-vi.yml) không bị giới hạn.
+# Muốn mở rộng phạm vi: chủ repo sửa file này — cộng tác viên sửa file này sẽ bị kiểm tra chặn.
+
+# Tab So sánh tổng quan
+web/so_sanh.js
+web/tab_so_sanh.html
+
+# Tab Dữ liệu (giao diện)
+web/du_lieu.js
+web/tab_du_lieu.html
+
+# Đọc / nạp file Sellerboard (Dashboard, Ads, Stock) và List COGS
+nap_file.py
+cogs.py
+
+# Ghi chú / kiểm thử riêng của cộng tác viên
+cong-tac/*

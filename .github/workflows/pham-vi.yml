@@ -1,0 +1,97 @@
+# Kiểm tra phạm vi cộng tác: người khác chủ repo chỉ được sửa các file liệt kê trong .github/pham-vi-cong-tac.txt.
+# - Pull request của cộng tác viên: sửa file ngoài phạm vi → check "Phạm vi cộng tác" báo ĐỎ, chủ repo không merge.
+# - Push thẳng lên main của cộng tác viên: sửa ngoài phạm vi → check đỏ + mở issue báo chủ repo.
+#   Railway bật "Wait for CI" thì commit đỏ sẽ KHÔNG được deploy.
+name: Phạm vi cộng tác
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  OWNER: namkhanhxd56
+
+jobs:
+  pham-vi:
+    name: Phạm vi cộng tác
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Kiểm tra file đã sửa
+        id: kt
+        shell: bash
+        env:
+          SU_KIEN: ${{ github.event_name }}
+          NGUOI_PR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TRUOC: ${{ github.event.before }}
+          SAU: ${{ github.sha }}
+          NGUOI_PUSH: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          if [ "$SU_KIEN" = "pull_request" ]; then
+            AI="$NGUOI_PR"; TU="$BASE_SHA"; DEN="$HEAD_SHA"
+          else
+            AI="$NGUOI_PUSH"; TU="$TRUOC"; DEN="$SAU"
+          fi
+          echo "ai=$AI" >> "$GITHUB_OUTPUT"
+          if [ "$AI" = "$OWNER" ]; then
+            echo "Chủ repo ($AI) — không giới hạn phạm vi."
+            exit 0
+          fi
+          if [ -z "$TU" ] || [ "$TU" = "0000000000000000000000000000000000000000" ]; then
+            TU="$(git rev-list --max-parents=0 "$DEN" | tail -1)"
+          fi
+          # Luôn đọc danh sách phạm vi từ main (không lấy bản cộng tác viên vừa sửa); với push lên main thì lấy bản TRƯỚC commit
+          GOC="origin/main"; [ "$SU_KIEN" = "push" ] && GOC="$TU"
+          MAU=()
+          while IFS= read -r m; do MAU+=("$m"); done < <(git show "$GOC:.github/pham-vi-cong-tac.txt" 2>/dev/null | grep -vE '^[[:space:]]*(#|$)' || true)
+          if [ ${#MAU[@]} -eq 0 ]; then
+            while IFS= read -r m; do MAU+=("$m"); done < <(grep -vE '^[[:space:]]*(#|$)' .github/pham-vi-cong-tac.txt)
+          fi
+          NGOAI=()
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            ok=0
+            for m in "${MAU[@]}"; do
+              # shellcheck disable=SC2053
+              if [[ "$f" == $m ]]; then ok=1; break; fi
+            done
+            [ $ok -eq 0 ] && NGOAI+=("$f")
+          done < <(git diff --name-only "$TU" "$DEN")
+          if [ ${#NGOAI[@]} -gt 0 ]; then
+            {
+              echo "### ❌ $AI sửa file ngoài phạm vi cộng tác"
+              echo ""
+              for f in "${NGOAI[@]}"; do echo "- \`$f\`"; done
+              echo ""
+              echo "Phạm vi được sửa: xem \`.github/pham-vi-cong-tac.txt\`. Cần sửa file khác thì nhờ chủ repo."
+            } | tee -a "$GITHUB_STEP_SUMMARY" > ngoai.md
+            echo "ngoai=1" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "✅ Mọi file đã sửa đều trong phạm vi." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Báo chủ repo khi cộng tác viên push thẳng main ngoài phạm vi
+        if: failure() && github.event_name == 'push' && steps.kt.outputs.ngoai == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Commit ${{ github.sha }} trên main (push bởi ${{ steps.kt.outputs.ai }}) sửa file ngoài phạm vi cộng tác."
+            echo ""
+            cat ngoai.md
+            echo ""
+            echo "Xem lại và revert nếu cần. cc @${OWNER}"
+          } > body.md
+          gh issue create --repo "${{ github.repository }}" --title "Push ngoài phạm vi cộng tác: ${GITHUB_SHA::7}" --body-file body.md
