@@ -77,7 +77,23 @@
 
   dash.calc('ss_ngay_cuoi', {
     title: 'Ngày mới nhất có số (tab So sánh)', inputs: ['asin_ngay', 'mau_quan_ly'],
-    fn: (an, mq) => { const ql = new Set(mq.map((m) => m.acc + '|' + m.asin)); let x = ''; for (const r of an) if (r.nam === '2026' && Number(r.units) && ql.has(r.acc + '|' + r.asin) && r.ngay_khop > x) x = r.ngay_khop; return x || null; },
+    /* Ngày mới nhất có số ĐỦ: bỏ các ngày cuối mà units < 50% trung vị 7 ngày trước, hoặc sale/unit < 60% (đơn pending chưa có giá,
+       hay Postgres chưa về số bán nhưng đã có ads) — lùi tối đa 5 ngày */
+    fn: (an, mq) => {
+      const ql = new Set(mq.map((m) => m.acc + '|' + m.asin)), T = {};
+      for (const r of an) if (r.nam === '2026' && ql.has(r.acc + '|' + r.asin)) { const o = (T[r.ngay_khop] ??= { u: 0, s: 0 }); o.u += Number(r.units) || 0; o.s += Number(r.sales) || 0; }
+      const ds = Object.keys(T).filter((d) => T[d].u > 0).sort();
+      if (!ds.length) return null;
+      const tv = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+      let i = ds.length - 1;
+      for (let lui = 0; lui < 5 && i >= 7; lui++) {
+        const truoc = ds.slice(i - 7, i), mu = tv(truoc.map((d) => T[d].u)), mg = tv(truoc.filter((d) => T[d].u).map((d) => T[d].s / T[d].u));
+        const o = T[ds[i]];
+        if (o.u >= 0.5 * mu && (!mg || o.s / o.u >= 0.6 * mg)) break;
+        i -= 1;
+      }
+      return ds[i];
+    },
   });
   const khoang = () => {
     const cuoi = dash.data('ss_ngay_cuoi').data;
