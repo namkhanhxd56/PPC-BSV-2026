@@ -95,6 +95,12 @@ window.CT = (() => {
     const fL = (v) => (v < 0 ? '−' : '') + fT(Math.abs(v));
     const yL = d3.scaleLinear().domain([Math.min(0, d3.min(R, (q) => q.lai)), Math.max(1, d3.max(R, (q) => q.lai))]).nice();
     const yK = d3.scaleLinear().domain([Math.min(0, d3.min(R, (q) => q.lk)), Math.max(1, d3.max(R, (q) => q.lk))]).nice();
+    /* Hai trục chung vạch 0: phần âm chiếm cùng tỷ lệ chiều cao ở cả hai trục (hạ đáy trục có phần âm ít hơn) */
+    const phanAm = (d) => -d[0] / (d[1] - d[0]);
+    {
+      const F = Math.max(phanAm(yL.domain()), phanAm(yK.domain()));
+      for (const y of [yL, yK]) { const [a, b] = y.domain(); y.domain([Math.min(a, -F / (1 - F) * b), b]); }
+    }
     nhanTrai.push(...yL.ticks(5).map(fL));
     const ML = Math.ceil(Math.max(...nhanTrai.map(doRong))) + 10;
     const MR = Math.ceil(Math.max(...y2.ticks(5).map(fT).map(doRong), ...yG.ticks(5).map(fG).map(doRong), ...yK.ticks(5).map(fL).map(doRong))) + 14;
@@ -134,6 +140,11 @@ window.CT = (() => {
       const [l0, l1] = yL.domain();
       const c = NB.chart(cL, { height: 170, x0, x1, yMin: l0, yMax: l1, yFmt: fL, ml: ML, mr: MR, label: 'Lợi nhuận mỗi ngày (cột, trục trái) và lợi nhuận cộng dồn (đường, trục phải) của ' + r.asin });
       c.off = c.slot / 2; nenKhoang(c);
+      /* Trục trái bị làm tròn lại trong NB.chart → chỉnh trục phải theo đúng vị trí vạch 0 của trục trái */
+      {
+        const F = phanAm(c.y.domain()), [a, b] = yK.domain();
+        if (F > 0 && F < 1) { if (phanAm([a, b]) < F) yK.domain([-F / (1 - F) * b, b]); else yK.domain([a, -a * (1 - F) / F]); }
+      }
       yK.range(c.y.range());
       const mauCot = (q) => (q.thuc ? (q.lai >= 0 ? 'var(--color-ok)' : 'var(--color-bad, #d64545)') : 'var(--color-fg-muted, #999)');
       c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', (q) => c.x(q.t) + (c.slot - c.bw) / 2).attr('width', c.bw)
