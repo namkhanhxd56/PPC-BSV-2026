@@ -85,8 +85,9 @@ dash.calc('dg_bang', {
       const o = R.get(key(r.acc, r.asin));
       if (!o) continue;
       o.mua_sales += Number(r.sales); o.mua_units += Number(r.units);
-      const m = (o.mua_ngay[r.ngay_khop] ??= { u: 0, s: 0, a: 0, up: 0 });
+      const m = (o.mua_ngay[r.ngay_khop] ??= { u: 0, s: 0, a: 0, up: 0, l: 0, lu: 0 });
       m.u += Number(r.units); m.s += Number(r.sales); m.a += Number(r.ads); m.up += Number(r.units_ppc || 0);
+      m.l += Number(r.loi_nhuan) || 0; m.lu += Number(r.lai_uoc) || 0;  /* lãi Sellerboard / lãi ước tính (ngày chưa có file) */
       /* Ô ngày: tới hôm nay giờ LA (cot_den), kể cả ngày sau khoảng tính chỉ số */
       if (r.ngay_khop >= K.tu && r.ngay_khop <= K.cot_den) {
         o.theo_ngay[r.ngay_khop] = (o.theo_ngay[r.ngay_khop] ?? 0) + Number(r.units);

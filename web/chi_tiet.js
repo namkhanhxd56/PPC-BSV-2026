@@ -16,10 +16,15 @@ window.CT = (() => {
     const t = dash.data('dg_tong').data?.[0];
     const tu = '2026-11-01', den = ngays.at(-1) || t?.den || tu;
     const R = [];
+    /* Lợi nhuận: ngày có file Sellerboard → Lãi Sellerboard (thực tế); ngày chưa có file → Lãi ước tính */
+    const coFile = new Set((dash.data('ngay_file_lai').data || []).map(([a, d]) => a + '|' + d));
+    let luyKe = 0;
     for (let d = tu; d <= den; d = day(d, 1)) {
       const m = r.mua_ngay?.[d] || {}, a = r.ads_rep?.[d];
+      const thuc = coFile.has(r.acc + '|' + d), lai = thuc ? (m.l ?? 0) : (m.lu ?? 0);
+      luyKe += lai;
       R.push({
-        ngay: d, t: NB.parse(d), u: m.u ?? 0, s: m.s ?? 0, a: m.a ?? 0, up: m.up ?? 0,
+        ngay: d, t: NB.parse(d), u: m.u ?? 0, s: m.s ?? 0, a: m.a ?? 0, up: m.up ?? 0, lai, thuc, lk: luyKe,
         i: a ? a.i : null, c: a ? a.c : null, o: a ? a.o : null,
         ctr: a && a.i ? a.c / a.i : null, cr: a && a.c ? a.o / a.c : null,
         trong: t ? d >= t.tu && d <= t.den : false,
@@ -40,23 +45,26 @@ window.CT = (() => {
     const sum = (f) => R.reduce((s, q) => s + (q[f] ?? 0), 0);
     const I = sum('i'), C = sum('c'), O = sum('o');
     const tom = el('p', 'nb-sub');
-    tom.textContent = `Cả mùa từ 01/11: ${NB.fN(sum('u'))} orders (${NB.fN(sum('up'))} từ ads) · Sale ${NB.fUSD(sum('s'))} · Giá TB ${sum('u') ? NB.fUSD(sum('s') / sum('u')) : '—'} · Ads ${NB.fUSD(sum('a'))} · CTR ${I ? p2(C / I) : '—'} · CR ads ${C ? NB.fP(O / C) : '—'}. Nền xám = khoảng ngày đang đánh giá. CTR/CR chỉ có ở ngày đã tải file Ads.`;
+    const laiThuc = R.filter((q) => q.thuc).reduce((s, q) => s + q.lai, 0);
+    tom.textContent = `Cả mùa từ 01/11: ${NB.fN(sum('u'))} orders (${NB.fN(sum('up'))} từ ads) · Sale ${NB.fUSD(sum('s'))} · Giá TB ${sum('u') ? NB.fUSD(sum('s') / sum('u')) : '—'} · Ads ${NB.fUSD(sum('a'))} · Lợi nhuận cộng dồn ${NB.fUSD(sum('lai'))} (thực tế Sellerboard ${NB.fUSD(laiThuc)}) · CTR ${I ? p2(C / I) : '—'} · CR ads ${C ? NB.fP(O / C) : '—'}. Nền xám = khoảng ngày đang đánh giá. CTR/CR chỉ có ở ngày đã tải file Ads.`;
     hop.append(tom);
 
     const khoi = (tieu) => { const w = el('div', 'ct-khoi'); w.append(el('h3', 'nb-h3', tieu)); const c = el('div', 'nb-chart ct-chart'); w.append(c); hop.append(w); return c; };
     const c1 = khoi('Orders mỗi ngày: Organic + từ Ads = Total · Giá TB ($/item) đường · trục phải');
     const c2 = khoi('Sale ($) cột · trục trái — Ads spend đường · trục phải');
+    const cL = khoi('Lợi nhuận mỗi ngày (cột) · trục trái — Lợi nhuận cộng dồn (đường) · trục phải');
     const c3 = khoi('CTR và CR ads mỗi ngày');
     const chuGiai = (c, ds) => { const lg = el('ul', 'nb-legend'); for (const [t2, mau, cls] of ds) { const li = el('li'); const sw = el('span', 'nb-sw' + (cls ? ' ' + cls : '')); sw.style.background = mau; li.append(sw, t2); lg.append(li); } c.parentElement.insertBefore(lg, c); };
     chuGiai(c1, [['Organic', 'var(--color-ok)'], ['Từ ads', NB.C(0)], ['Giá TB = Sale ÷ Units — trục phải', NB.C(4), 'line']]);
     chuGiai(c2, [['Sale ($) — trục trái', NB.C(0)], ['Ads spend — trục phải', NB.C(1), 'line']]);
+    chuGiai(cL, [['Lãi (Sellerboard)', 'var(--color-ok)'], ['Lỗ (Sellerboard)', 'var(--color-bad, #d64545)'], ['Ước tính — ngày chưa có file Sellerboard', 'var(--color-fg-muted, #999)'], ['Lợi nhuận cộng dồn — trục phải', NB.C(4), 'line']]);
     const bang = el('div', 'nb-table-wrap ct-bang');
     const tb = el('table', 'nb-table');
-    tb.innerHTML = '<thead><tr><th>Ngày</th><th>Orders</th><th>Orders ads</th><th>Sale</th><th>Giá TB</th><th>Ads spend</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>';
+    tb.innerHTML = '<thead><tr><th>Ngày</th><th>Orders</th><th>Orders ads</th><th>Sale</th><th>Giá TB</th><th>Ads spend</th><th>Lợi nhuận</th><th>LN cộng dồn</th><th>Hiển thị</th><th>Click</th><th>CTR</th><th>CR ads</th></tr></thead>';
     const body = el('tbody');
     for (const q of [...R].reverse()) {
       const tr = el('tr'); if (q.trong) tr.className = 'nb-sel';
-      for (const v of [NB.fDL(q.t), NB.fN(q.u), NB.fN(q.up), NB.fUSD(q.s), q.u ? NB.fUSD(q.s / q.u) : '—', NB.fUSD(q.a), q.i == null ? '—' : NB.fN(q.i), q.c == null ? '—' : NB.fN(q.c), p2(q.ctr), q.cr == null ? '—' : NB.fP(q.cr)]) tr.append(el('td', null, v));
+      for (const v of [NB.fDL(q.t), NB.fN(q.u), NB.fN(q.up), NB.fUSD(q.s), q.u ? NB.fUSD(q.s / q.u) : '—', NB.fUSD(q.a), NB.fUSD(q.lai) + (q.thuc ? '' : ' (ước)'), NB.fUSD(q.lk), q.i == null ? '—' : NB.fN(q.i), q.c == null ? '—' : NB.fN(q.c), p2(q.ctr), q.cr == null ? '—' : NB.fP(q.cr)]) tr.append(el('td', null, v));
       body.append(tr);
     }
     tb.append(body); bang.append(tb); hop.append(bang);
@@ -83,8 +91,13 @@ window.CT = (() => {
     for (const q of R) q.gia = q.u > 0 ? q.s / q.u : null;
     const yG = d3.scaleLinear().domain([0, Math.max(1, d3.max(R, (q) => q.gia ?? 0))]).nice();
     const fG = (v) => '$' + d3.format(',.0f')(v);
+    /* Lợi nhuận có thể âm: trục trái theo lãi/lỗ ngày, trục phải theo cộng dồn */
+    const fL = (v) => (v < 0 ? '−' : '') + fT(Math.abs(v));
+    const yL = d3.scaleLinear().domain([Math.min(0, d3.min(R, (q) => q.lai)), Math.max(1, d3.max(R, (q) => q.lai))]).nice();
+    const yK = d3.scaleLinear().domain([Math.min(0, d3.min(R, (q) => q.lk)), Math.max(1, d3.max(R, (q) => q.lk))]).nice();
+    nhanTrai.push(...yL.ticks(5).map(fL));
     const ML = Math.ceil(Math.max(...nhanTrai.map(doRong))) + 10;
-    const MR = Math.ceil(Math.max(...y2.ticks(5).map(fT).map(doRong), ...yG.ticks(5).map(fG).map(doRong))) + 14;
+    const MR = Math.ceil(Math.max(...y2.ticks(5).map(fT).map(doRong), ...yG.ticks(5).map(fG).map(doRong), ...yK.ticks(5).map(fL).map(doRong))) + 14;
     /* 1. Orders = Organic (xanh lá, trên) + từ Ads (xanh dương, dưới) → chiều cao cột = Total */
     {
       const c = NB.chart(c1, { height: 170, x0, x1, yMax: maxU, yFmt: fU, ml: ML, mr: MR, label: 'Orders mỗi ngày của ' + r.asin + ': organic và từ ads' });
@@ -115,6 +128,22 @@ window.CT = (() => {
       const ax = c.svg.append('g').attr('class', 'nb-axis');
       ax.selectAll('text.y2').data(y2.ticks(5)).join('text').attr('class', 'y2').attr('x', c.W - c.mr + 6).attr('y', (v) => y2(v)).attr('dy', '0.32em').attr('text-anchor', 'start').style('fill', NB.C(1)).text(fT);
       NB.hover(c2, c, R, (q) => [[NB.fDL(q.t)], ['Sale', NB.fUSD(q.s), NB.C(0)], ['Ads spend', NB.fUSD(q.a), NB.C(1), 'line'], ['TACoS', q.s ? NB.fP(q.a / q.s) : '—']]);
+    }
+    /* 2b. Lợi nhuận mỗi ngày (cột xanh lãi / đỏ lỗ; nhạt = ước tính khi chưa có file Sellerboard) + cộng dồn (đường, trục phải) */
+    {
+      const [l0, l1] = yL.domain();
+      const c = NB.chart(cL, { height: 170, x0, x1, yMin: l0, yMax: l1, yFmt: fL, ml: ML, mr: MR, label: 'Lợi nhuận mỗi ngày (cột, trục trái) và lợi nhuận cộng dồn (đường, trục phải) của ' + r.asin });
+      c.off = c.slot / 2; nenKhoang(c);
+      yK.range(c.y.range());
+      const mauCot = (q) => (q.thuc ? (q.lai >= 0 ? 'var(--color-ok)' : 'var(--color-bad, #d64545)') : 'var(--color-fg-muted, #999)');
+      c.svg.append('g').selectAll('rect').data(R).join('rect').attr('x', (q) => c.x(q.t) + (c.slot - c.bw) / 2).attr('width', c.bw)
+        .attr('y', (q) => c.y(Math.max(0, q.lai))).attr('height', (q) => Math.abs(c.y(q.lai) - c.y(0))).style('fill', mauCot).style('opacity', (q) => (q.thuc ? 0.9 : 0.5));
+      c.svg.append('line').attr('x1', c.x.range()[0]).attr('x2', c.x.range()[1]).attr('y1', c.y(0)).attr('y2', c.y(0)).style('stroke', 'var(--color-border-line)');
+      const cx = (q) => c.x(q.t) + c.slot / 2;
+      c.svg.append('path').datum(R).attr('d', d3.line().x(cx).y((q) => yK(q.lk))).style('fill', 'none').style('stroke', NB.C(4)).style('stroke-width', 2.2);
+      c.svg.append('g').selectAll('circle').data(R).join('circle').attr('cx', cx).attr('cy', (q) => yK(q.lk)).attr('r', 2.4).style('fill', NB.C(4));
+      c.svg.append('g').attr('class', 'nb-axis').selectAll('text').data(yK.ticks(5)).join('text').attr('x', c.W - c.mr + 6).attr('y', (v) => yK(v)).attr('dy', '0.32em').attr('text-anchor', 'start').style('fill', NB.C(4)).text(fL);
+      NB.hover(cL, c, R, (q) => [[NB.fDL(q.t)], [q.thuc ? 'Lợi nhuận (Sellerboard)' : 'Lợi nhuận (ước tính)', NB.fUSD(q.lai), mauCot(q)], ['Cộng dồn', NB.fUSD(q.lk), NB.C(4), 'line'], ['Sale', NB.fUSD(q.s)], ['Ads', NB.fUSD(q.a)]]);
     }
     /* 3. CTR & CR ads */
     {
