@@ -140,6 +140,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 20px max(16px, env(safe-area-
 .nb-click:hover td { background: var(--color-panel); }
 .nb-sel td { background: var(--color-panel); font-weight: var(--cds-font-weight-medium); }
 .nb-legend-name { color: var(--color-fg); }
+.di-dau { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.di-dau h2 { margin: 0; }
+#di-hang.an .di-dau { margin-bottom: 0; }
 .nb details { font-size: var(--cds-font-size-body); line-height: 1.55; }
 .nb details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
 .nb details li { margin-bottom: 6px; }
@@ -498,7 +501,11 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
   </section>
 
   <section class="nb-section" id="di-hang">
-    <h2>Đi thêm hàng</h2>
+    <div class="di-dau">
+      <h2>Đi thêm hàng</h2>
+      <button type="button" class="nb-btn-sm" id="di-an-hien" aria-expanded="true" aria-controls="di-hang-than">Ẩn phần đi hàng</button>
+    </div>
+    <div id="di-hang-than">
     <p class="nb-han-di" data-draw="han-di-hang"></p>
     <p class="nb-sub">Mỗi lần đi hàng là một cột; dòng trên cùng là ngày chọn đi hàng của lần đó. Bảng giống sheet: bấm hoặc kéo để chọn ô, bấm tiêu đề để chọn cả cột, Cmd/Ctrl+C copy, Cmd/Ctrl+V dán (dán được cả khối từ Google Sheets/Excel), gõ số để sửa, Delete để xoá, Enter/Tab để đi tiếp. Lưu ngay khi sửa. Dòng theo cùng bộ lọc và thứ tự của bảng trên; cột "Đã đi thêm" ở bảng trên là tổng các lần.</p>
     <div class="nb-controls">
@@ -508,6 +515,7 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
     <div class="di-tong" id="di-tong" aria-live="polite"></div>
     <div class="nb-table-wrap tall">
       <table class="nb-table luoi" id="di-luoi" data-draw="di-luoi" aria-label="Bảng đi hàng theo lần"></table>
+    </div>
     </div>
   </section>
 </div>

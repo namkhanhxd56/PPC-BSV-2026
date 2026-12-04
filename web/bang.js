@@ -1042,10 +1042,25 @@ window.LUOI = (() => {
     catch { thongBao('Trình duyệt chặn copy tự động — bấm vào bảng, Cmd/Ctrl+A rồi Cmd/Ctrl+C.', true); }
   });
 
+  /* Ẩn/hiện cả phần đi hàng; nhớ theo trình duyệt. Khi ẩn, bảng không vẽ (dash.draw bỏ qua phần [hidden]). */
+  const nutAn = document.getElementById('di-an-hien'), than = document.getElementById('di-hang-than');
+  function datAn(an, luu) {
+    if (!nutAn || !than) return;
+    than.hidden = an;
+    document.getElementById('di-hang')?.classList.toggle('an', an);
+    nutAn.textContent = an ? 'Hiện phần đi hàng' : 'Ẩn phần đi hàng';
+    nutAn.setAttribute('aria-expanded', String(!an));
+    if (luu) try { localStorage.setItem('sale-orn-di-an', an ? '1' : ''); } catch {}
+    if (!an) { dash.draw('han-di-hang'); dash.draw('di-luoi'); }
+  }
+  try { if (localStorage.getItem('sale-orn-di-an') === '1') datAn(true, false); } catch {}
+  nutAn?.addEventListener('click', () => datAn(!than.hidden, true));
+
   /* Từ bảng trên: nhảy tới dòng của mẫu, chọn ô lần còn trống đầu tiên và mở ô nhập */
   function toi(o) {
     const bang = document.getElementById('di-luoi');
     if (!bang) return;
+    if (than?.hidden) datAn(false, true);
     const r = rows.findIndex((x) => x.acc === o.acc && x.asin === o.asin);
     if (r < 0) { thongBao('Mẫu này đang bị lọc khỏi bảng đi hàng — bỏ bớt bộ lọc rồi thử lại.', true); return; }
     let k = lans.findIndex((l) => o.di_lan?.[l] == null); if (k < 0) k = lans.length - 1;
