@@ -148,6 +148,7 @@ dash.calc('dg_bang', {
            % đã bán = đã bán cả mùa ÷ (ban đầu + đã đi thêm) = đã bán ÷ (đã bán + còn lại theo KH) */
         hang_dau: DG.HANG_DAU, con_lai_kh: o.di_hang + DG.HANG_DAU - o.mua_units,
         pct_ban: DG.chia(o.mua_units, DG.HANG_DAU + o.di_hang),
+        pct_hang: DG.chia(o.mua_units, DG.HANG_DAU + o.di_hang),  /* cột thanh: đã bán ÷ tổng hàng theo KH (ban đầu + đã đi thêm) */
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '', nhom_tay: o.tay.nhom_tay ?? '',
         plan_gross: o.tay.plan_gross != null && o.tay.plan_gross !== '' ? Number(o.tay.plan_gross) : null,
         plan_spend: o.tay.plan_spend != null && o.tay.plan_spend !== '' ? Number(o.tay.plan_spend) : null,

@@ -113,7 +113,7 @@ function thongBao(t, loi) {
 
 /* ---------- Tab ---------- */
 (() => {
-  const TABS = ['so-sanh', 'realtime', 'du-bao', 'danh-gia', 'du-lieu'];
+  const TABS = ['so-sanh', 'plan', 'realtime', 'du-bao', 'danh-gia', 'du-lieu'];
   function mo(id) {
     if (!TABS.includes(id)) id = 'danh-gia';
     for (const t of TABS) {

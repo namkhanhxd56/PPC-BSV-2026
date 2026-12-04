@@ -39,7 +39,7 @@ PORT = int(os.environ.get("PORT", "8796"))
 MAX_UPLOAD = 40 * 1024 * 1024
 TINH = {"/": ("index.html", "text/html; charset=utf-8"), "/index.html": ("index.html", "text/html; charset=utf-8"),
         "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/shim.js": ("shim.js", "text/javascript; charset=utf-8"),
-        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/so_sanh.js": ("so_sanh.js", "text/javascript; charset=utf-8"), "/du_lieu.js": ("du_lieu.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
+        "/danh_gia.js": ("danh_gia.js", "text/javascript; charset=utf-8"), "/bang.js": ("bang.js", "text/javascript; charset=utf-8"), "/chi_tiet.js": ("chi_tiet.js", "text/javascript; charset=utf-8"), "/nhac.js": ("nhac.js", "text/javascript; charset=utf-8"), "/hanh_trinh.js": ("hanh_trinh.js", "text/javascript; charset=utf-8"), "/loc.js": ("loc.js", "text/javascript; charset=utf-8"), "/chon_o.js": ("chon_o.js", "text/javascript; charset=utf-8"), "/main.js": ("main.js", "text/javascript; charset=utf-8"), "/so_sanh.js": ("so_sanh.js", "text/javascript; charset=utf-8"), "/du_lieu.js": ("du_lieu.js", "text/javascript; charset=utf-8"), "/plan.js": ("plan.js", "text/javascript; charset=utf-8"), "/authui.js": ("authui.js", "text/javascript; charset=utf-8"), "/khoi-phuc": ("khoi_phuc.html", "text/html; charset=utf-8")}
 
 
 def _json(o) -> bytes:
@@ -165,6 +165,9 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            if p == "/api/plan-ngay":
+                from urllib.parse import parse_qs
+                return self._gui(200, _json(kho.plan_ngay(parse_qs(self.path.partition("?")[2]).get("du_an", [""])[0])))
             if p == "/api/rank":
                 from urllib.parse import parse_qs
                 da = parse_qs(self.path.partition("?")[2]).get("du_an", [""])[0]
@@ -233,6 +236,10 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(202, _json(kho.trang_thai_anh()))
             if p == "/api/mau/nhap-sheet":
                 return self._gui(200, _json(kho.nhap_mau_tu_sheet()))
+            if p == "/api/plan-ngay/nhap":
+                import nguoi_ql
+                d = json.loads(self._body() or b"{}")
+                return self._gui(200, _json(nguoi_ql.nhap_plan_ngay(str(d.get("link") or ""))))
             if p == "/api/mau/nhap-phan-nhom":
                 import nguoi_ql
                 d = json.loads(self._body() or b"{}")

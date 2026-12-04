@@ -150,6 +150,7 @@ def khoi_tao() -> None:
           ghi_chu TEXT, nguoi TEXT, luc TEXT);
         CREATE TABLE IF NOT EXISTS cai_dat (k TEXT PRIMARY KEY, v TEXT);
         CREATE TABLE IF NOT EXISTS phan_nhom (acc TEXT, asin TEXT, du_an TEXT, nguoi TEXT, PRIMARY KEY (acc, asin));
+        CREATE TABLE IF NOT EXISTS plan_ngay (acc TEXT, asin TEXT, ngay TEXT, units REAL, doanh_thu REAL, ads REAL, loi_nhuan REAL, PRIMARY KEY (acc, asin, ngay));
         CREATE TABLE IF NOT EXISTS rt_day (ngay TEXT, luc TEXT, nguon TEXT, noi_dung TEXT, PRIMARY KEY (ngay, nguon));
         CREATE TABLE IF NOT EXISTS mau_xoa (acc TEXT, asin TEXT, luc TEXT, PRIMARY KEY (acc, asin));
         CREATE TABLE IF NOT EXISTS danh_gia_tay (
@@ -1230,6 +1231,16 @@ def loc_rank(r: dict, ten: str) -> dict:
     """Rank chỉ của các ASIN thuộc dự án."""
     con = {m["asin"].upper() for m in du_lieu_mau_du_an(ten)}
     return {**r, "asin": {a: v for a, v in (r.get("asin") or {}).items() if a.upper() in con}}
+
+
+def plan_ngay(du_an: str = "") -> dict:
+    """Kế hoạch bán theo ngày × ASIN (nhập từ tab "Tracking Kế hoạch bán theo ngày"). Trang dự án chỉ lấy mẫu của dự án."""
+    giu = {(m["acc"], m["asin"]) for m in du_lieu_mau_du_an(du_an)} if du_an else None
+    with ket_noi() as c:
+        rows = [list(r) for r in c.execute("SELECT acc, asin, ngay, units, doanh_thu, ads, loi_nhuan FROM plan_ngay ORDER BY ngay")
+                if giu is None or (r[0], r[1]) in giu]
+        r_ = c.execute("SELECT v FROM cai_dat WHERE k='plan_ngay_nap'").fetchone()
+    return {"cot": ["acc", "asin", "ngay", "units", "doanh_thu", "ads", "loi_nhuan"], "rows": rows, "nap": json.loads(r_[0]) if r_ else None}
 
 
 def gon_rank(r: dict) -> dict:

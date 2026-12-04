@@ -190,6 +190,71 @@ def nhap(link: str, nguoi: str) -> dict:
             "co_anh": sum(1 for g in giu if g[7])}
 
 
+# ---------------------------------------------------------------- kế hoạch bán theo ngày
+# Tab "Tracking Kế hoạch bán theo ngày": hàng 2 = ngày (dd/mm/yyyy) đầu mỗi khối, hàng 3 = tên cột; mỗi ngày có khối
+# KẾ HOẠCH (Units, Doanh thu ($), Ads ($), TACoS, Lợi nhuận ($)), vài ngày có thêm khối THỰC TẾ (bỏ qua — tool có số thật).
+# Số kiểu Việt: "1.316" = 1316, "18,0%" = 18%.
+def _so_vn(x: str) -> float:
+    t = (x or "").strip().replace(".", "").replace(",", ".").replace("%", "").replace("$", "")
+    try:
+        return float(t) if t not in ("", "-") else 0.0
+    except ValueError:
+        return 0.0
+
+
+def nhap_plan_ngay(link: str) -> dict:
+    sid, gid = _tach_link(link)
+    R = list(csv.reader(io.StringIO(_tai(f"https://docs.google.com/spreadsheets/d/{sid}/export?format=csv&gid={gid}").decode("utf-8"))))
+    hd = next((i for i, r in enumerate(R[:10]) if r and kho._norm(r[0]) == "asin"), None)
+    if hd is None or hd < 2:
+        raise kho.LoiNhap("không thấy dòng tiêu đề có cột ASIN (tab Tracking Kế hoạch bán theo ngày)")
+    h, hn, hk = R[hd], R[hd - 1], R[hd - 2]
+    khoi = []  # (ngày ISO, cột Units) của các khối KẾ HOẠCH — khối đầu tiên của mỗi ngày; khối lặp lại cùng ngày là THỰC TẾ
+    da = set()
+    for i, x in enumerate(h):
+        m = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", hn[i].strip()) if i < len(hn) else None
+        if m and kho._norm(x) == "units" and kho._norm(hk[i]) != "thực tế":
+            ngay = f"{m[3]}-{int(m[2]):02d}-{int(m[1]):02d}"
+            if ngay not in da:
+                da.add(ngay)
+                khoi.append((ngay, i))
+    if not khoi:
+        raise kho.LoiNhap("không thấy khối KẾ HOẠCH theo ngày (hàng ngày dd/mm/yyyy + cột Units)")
+    ten = [kho._norm(x) for x in h]
+    def cot_sau(i0, *ten_cot):  # cột trong khối (Units, Doanh thu, Ads, TACoS, Lợi nhuận) tính từ cột Units
+        for j in range(i0, min(i0 + 6, len(ten))):
+            if any(ten[j].startswith(t) for t in ten_cot):
+                return j
+        return None
+    with kho.ket_noi() as c:
+        theo_asin = {}
+        for r in c.execute("SELECT acc, asin FROM mau"):
+            theo_asin.setdefault(r["asin"].upper(), r["acc"])
+    rows, thieu = [], []
+    for r in R[hd + 1:]:
+        asin = (r[0] if r else "").strip().upper()
+        if not re.fullmatch(r"B0[A-Z0-9]{8}", asin):
+            continue
+        acc = theo_asin.get(asin)
+        if not acc:
+            thieu.append(asin)
+            continue
+        for ngay, i0 in khoi:
+            g = lambda j: _so_vn(r[j]) if j is not None and j < len(r) else 0.0
+            u, dt, ad, ln = g(i0), g(cot_sau(i0, "doanh thu")), g(cot_sau(i0, "ads")), g(cot_sau(i0, "lợi nhuận"))
+            if u or dt or ad or ln:
+                rows.append((acc, asin, ngay, u, dt, ad, ln))
+    if not rows:
+        raise kho.LoiNhap("sheet không có dòng kế hoạch nào khớp ASIN trên tool")
+    tt = {"luc": kho.bay_gio(), "link": link, "so_asin": len({x[1] for x in rows}), "so_dong": len(rows),
+          "tu": min(x[2] for x in rows), "den": max(x[2] for x in rows), "thieu": len(thieu), "thieu_mau": thieu[:20]}
+    with kho._khoa, kho.ket_noi() as c:
+        c.execute("DELETE FROM plan_ngay")
+        c.executemany("INSERT OR REPLACE INTO plan_ngay VALUES (?,?,?,?,?,?,?)", rows)
+        c.execute("INSERT OR REPLACE INTO cai_dat VALUES ('plan_ngay_nap', ?)", (json.dumps(tt, ensure_ascii=False),))
+    return tt
+
+
 # ---------------------------------------------------------------- phân nhóm dự án × người quản lý
 # Sheet "Data phân nhóm": mỗi dòng 1 ASIN với cột Mã/ASIN, Account, Dự án, Người quản lý.
 # Ghi vào bảng phan_nhom (không đụng cột của bảng mau nên nhập lại Sheet1 / sheet người khác không làm mất phân nhóm).

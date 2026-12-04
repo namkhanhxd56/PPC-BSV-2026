@@ -17,7 +17,7 @@ window.dash = (() => {
   const duAn = DU_AN[(location.pathname.split('/')[1] || '').toLowerCase()] || null;
   if (duAn) params.nguoi = 'Tất cả';  /* trang dự án: mặc định cả dự án, chọn người ở ô Người QL */
   /* Khoảng ngày chọn tay không lưu qua lần mở sau — để có số ngày mới là bảng tự chạy tới ngày đó */
-  delete params.dg_tu; delete params.dg_den; delete params.ss_tu; delete params.ss_den;
+  delete params.dg_tu; delete params.dg_den; delete params.ss_tu; delete params.ss_den; delete params.pl_tu; delete params.pl_den;
   const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
 
   /* Ghi lại mỗi calc đọc những bộ lọc (params) và nguồn/calc nào, để khi đổi bộ lọc hoặc nạp thêm nguồn chỉ tính lại
@@ -99,7 +99,7 @@ window.dash = (() => {
         if (params[k] !== moi) doi.add(k);
         params[k] = moi;
       }
-      try { const { asin_xem, dg_tu, dg_den, ss_tu, ss_den, ...luu } = params; if (duAn) delete luu.nguoi; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
+      try { const { asin_xem, dg_tu, dg_den, ss_tu, ss_den, pl_tu, pl_den, ...luu } = params; if (duAn) delete luu.nguoi; localStorage.setItem('sale-orn-params', JSON.stringify(luu)); } catch {}
       if (doi.size) boDi(doi, new Set()); else cache = {};  /* gọi setParams không đổi gì = ép tính lại hết (như cũ) */
       veLai();
     },

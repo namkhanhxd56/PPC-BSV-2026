@@ -165,6 +165,32 @@ body.dang-keo { cursor: col-resize; user-select: none; }
 .anh-khung:hover .anh-doi, .anh-doi:focus-within { opacity: 1; }
 td.sua-duoc { cursor: text; }
 .sua-asin::before { content: '✎'; }
+td.c-pbar { min-width: 120px; white-space: nowrap; }
+.pl-luoi-wrap { max-height: 75vh; }
+.pl-luoi { border-collapse: separate; border-spacing: 0; }
+.pl-luoi th, .pl-luoi td { text-align: right; white-space: nowrap; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+.pl-luoi .trai { text-align: left; }
+.pl-luoi thead th { position: sticky; top: 0; z-index: 2; background: var(--color-panel); }
+.pl-luoi thead tr:nth-child(2) th { top: 29px; font-weight: 400; font-size: 11px; color: var(--color-fg-muted); }
+.pl-luoi .pl-dinh { position: sticky; left: 0; z-index: 1; background: var(--color-bg); box-shadow: inset -1px 0 0 var(--color-border-line); }
+.pl-luoi thead .pl-dinh { z-index: 3; background: var(--color-panel); }
+.pl-luoi .pl-ngay-dau { border-left: 1px solid var(--color-border-line); }
+.pl-luoi th.pl-sap { cursor: pointer; }
+.pl-luoi td.pl-kh { color: var(--color-fg-muted); }
+.pl-luoi td.pl-tam { font-style: italic; }
+.pl-luoi tbody tr { cursor: pointer; }
+.pl-luoi tbody tr:hover td { background: var(--color-panel); }
+.pl-x { background: color-mix(in srgb, var(--color-ok) 22%, transparent); }
+.pl-v { background: color-mix(in srgb, var(--color-warn) 25%, transparent); }
+.pl-d { background: color-mix(in srgb, var(--color-bad) 22%, transparent); }
+.pl-chip { padding: 0 5px; border-radius: 4px; }
+.pl-ma { display: flex; align-items: center; gap: 8px; }
+.pl-ma img { display: block; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--color-border-line); background: #fff; }
+.pl-khong-anh { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; color: var(--color-fg-muted); border: 1px dashed var(--color-border-line); border-radius: 6px; }
+.pl-luoi thead tr:nth-child(2) th { top: 29px; }
+.pbar { display: inline-block; vertical-align: middle; width: 70px; height: 9px; border-radius: 5px; background: var(--color-border-line); overflow: hidden; margin-right: 6px; }
+.pbar-fill { display: block; height: 100%; background: var(--color-ok); border-radius: 5px; }
+.pbar-so { font-variant-numeric: tabular-nums; font-size: 12px; }
 .sua-asin { user-select: none; -webkit-user-select: none; margin-left: 4px; padding: 0 4px; border: 0; background: none; color: var(--color-fg-muted, #888); cursor: pointer; opacity: 0; font-size: 12px; line-height: 1; }
 tr:hover .sua-asin, .sua-asin:focus-visible { opacity: 1; }
 .sua-asin:hover { color: var(--c1); }
@@ -316,6 +342,7 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
   </label>
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="so-sanh">So sánh tổng quan</button>
+    <button type="button" role="tab" data-tab="plan">Plan & thực tế</button>
     <button type="button" role="tab" data-tab="realtime">Realtime hôm nay</button>
     <button type="button" role="tab" data-tab="danh-gia">Đánh giá</button>
     <button type="button" role="tab" data-tab="du-bao">Dự báo</button>
@@ -335,6 +362,37 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
   <p id="thong-bao" hidden></p>
   <div class="nhac-cap-nhat" id="nhac-cap-nhat" data-draw="nhac-cap-nhat" role="status" hidden></div>
 <!--TAB:tab_so_sanh-->
+  <section id="tab-plan" hidden>
+<div class="nb" lang="vi">
+  <header>
+    <h1>Plan & thực tế theo ngày</h1>
+    <p class="nb-sub">Mỗi dòng 1 ASIN, mỗi ngày 2 cột: <b>KH</b> = kế hoạch (tab Tracking Kế hoạch bán theo ngày), <b>TT</b> = thực tế trên tool. Ô TT tô <span class="pl-chip pl-x">≥ 100% KH</span> <span class="pl-chip pl-v">70–99%</span> <span class="pl-chip pl-d">&lt; 70%</span>; chữ nghiêng = số tạm (ngày chưa đủ số). Lợi nhuận thực tế = Lãi Sellerboard, ngày chưa có file dùng Lãi ước tính. Rê chuột vào ô để xem % đạt. Tổng xem ở tab Đánh giá.</p>
+  </header>
+  <div class="nb-controls">
+    <label class="nb-field">Xem ngày <select id="pl-mot-ngay"><option value="">Nhiều ngày (theo khoảng)</option></select></label>
+    <label class="nb-field">Từ ngày <input type="date" id="pl-tu"></label>
+    <label class="nb-field">Đến ngày <input type="date" id="pl-den"></label>
+    <div class="nb-nhanh">
+      <button type="button" class="nb-btn-sm" data-pl-nhanh="ca">Cả kế hoạch</button>
+      <button type="button" class="nb-btn-sm" data-pl-nhanh="luy-ke">Đến ngày mới nhất</button>
+      <button type="button" class="nb-btn-sm" data-pl-nhanh="7">7 ngày gần nhất</button>
+      <button type="button" class="nb-btn-sm" data-pl-nhanh="1">Ngày mới nhất</button>
+    </div>
+    <label class="nb-field">Chỉ số <select id="pl-cs"><option value="U">Units</option><option value="S">Doanh thu</option><option value="L">Lợi nhuận</option><option value="A">Ads</option></select></label>
+    <label class="nb-field">Acc <select id="pl-acc"></select></label>
+  </div>
+  <div class="nb-controls">
+    <input type="search" id="pl-tim" class="nb-search" placeholder="Tìm mã, ASIN, niche…" aria-label="Tìm ASIN">
+    <label class="nb-field"><span><input type="checkbox" id="pl-chua-dat"> Chỉ mã chưa đạt KH (ngày đang xem, hoặc ngày mới nhất có số)</span></label>
+  </div>
+  <p class="nb-sub" data-draw="pl-nap"></p>
+  <div class="nb-table-wrap pl-luoi-wrap" data-draw="pl-luoi"></div>
+  <form id="form-plan" class="nb-controls" data-cap="sale.upload" data-need="edit" style="margin-top:12px">
+    <label class="nb-field" style="flex:1;min-width:260px">Link tab Tracking Kế hoạch bán theo ngày <input name="link" required class="nb-search" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…"></label>
+    <button type="submit" class="nb-btn">Nạp lại plan</button>
+  </form>
+</div>
+  </section>
   <section id="tab-realtime" hidden>
 <div class="nb" lang="vi">
   <header>
@@ -720,5 +778,6 @@ body.dang-keo, body.dang-keo * { cursor: crosshair !important; user-select: none
 <script src="/main.js"></script>
 <script src="/du_lieu.js"></script>
 <script src="/so_sanh.js"></script>
+<script src="/plan.js"></script>
 </body>
 </html>
