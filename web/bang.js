@@ -533,7 +533,7 @@
           if (lan.length) c.title = lan.map(([l, n]) => `Lần ${l}: ${NB.fN(n)}`).join('\n');
           continue;
         }
-        if (f === 'ma' || f === 'niche') {
+        if (f === 'ma' || f === 'niche' || f === 'sku') {
           const c = td(v || '—', 'trai c-' + f + ' sua-duoc'); c.title = 'Bấm đúp để sửa';
           c.addEventListener('dblclick', () => suaTaiCho(c, r, f));
           continue;
@@ -622,7 +622,7 @@
       try {
         await API.post('/api/mau/sua', { acc: r.acc, asin: r.asin, truong: f, gia_tri: v });
         r[f] = v; const m = dash.data('mau_quan_ly').data.find((x) => x.acc === r.acc && x.asin === r.asin); if (m) m[f] = v;
-        c.textContent = v || '—'; thongBao(`Đã lưu ${f === 'ma' ? 'Mã' : 'Niche'} cho ${r.asin}.`);
+        c.textContent = v || '—'; thongBao(`Đã lưu ${{ ma: 'Mã', sku: 'SKU', niche: 'Niche' }[f] || f} cho ${r.asin}.`);
       } catch (e) { c.textContent = cu || '—'; thongBao('Không lưu được: ' + e.message, true); }
     };
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ket(true); } else if (e.key === 'Escape') ket(false); });

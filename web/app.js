@@ -1236,3 +1236,42 @@ dash.draw('td-note', (el) => {
   });
   for (const b of document.querySelectorAll('#dbt-copy')) b.addEventListener('click', () => { const t = document.getElementById('bang-tuan'); if (t && window.CHON) CHON.copyBang(t); });
 })();
+
+/* ---------- Thanh cuộn ngang nổi ở đáy màn hình ----------
+   Bảng rộng hơn khung có thanh cuộn ngang ở đáy khung; khi khung dài hơn phần đang nhìn thấy thì thanh đó nằm khuất
+   bên dưới. Thanh nổi này bám theo bảng đang vắt qua đáy màn hình (bảng Đánh giá, rồi tới bảng đi hàng khi kéo xuống),
+   cuộn ngang đồng bộ hai chiều; ẩn khi thanh cuộn thật của bảng đã lên trong màn hình. */
+(() => {
+  if (matchMedia('(pointer: coarse)').matches) return;  /* điện thoại: vuốt ngang trực tiếp trên bảng */
+  const bar = document.createElement('div'); bar.id = 'cuon-ngang'; bar.hidden = true; bar.setAttribute('aria-hidden', 'true');
+  const ruot = document.createElement('div'); bar.append(ruot); document.body.append(bar);
+  let wrap = null, hen = 0;
+  const khop = (tu, den) => { if (Math.abs(den.scrollLeft - tu.scrollLeft) > 1) den.scrollLeft = tu.scrollLeft; };
+  function capNhat() {
+    hen = 0;
+    const H = innerHeight;
+    let w = null, rw = null;
+    for (const el of document.querySelectorAll('.nb-table-wrap')) {
+      if (el.scrollWidth <= el.clientWidth + 1 || el.closest('[hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.top < H - 60 && r.bottom > H + 2) { w = el; rw = r; break; }
+    }
+    if (!w) { bar.hidden = true; wrap = null; return; }
+    wrap = w;
+    bar.style.left = rw.left + 'px'; bar.style.width = rw.width + 'px';
+    ruot.style.width = w.scrollWidth + 'px';
+    bar.hidden = false;
+    khop(w, bar);
+  }
+  const hoan = () => { if (!hen) hen = requestAnimationFrame(capNhat); };
+  addEventListener('scroll', (e) => {
+    if (e.target === bar) return;
+    if (e.target === wrap) khop(wrap, bar);  /* cuộn dọc trong khung cũng đi qua đây: khop không làm gì nếu scrollLeft không đổi */
+    hoan();
+  }, { capture: true, passive: true });
+  bar.addEventListener('scroll', () => { if (wrap) khop(bar, wrap); }, { passive: true });
+  addEventListener('resize', hoan);
+  new ResizeObserver(hoan).observe(document.body);
+  document.addEventListener('click', () => setTimeout(hoan, 50), true);  /* đổi tab, ẩn/hiện cột… */
+  hoan();
+})();
