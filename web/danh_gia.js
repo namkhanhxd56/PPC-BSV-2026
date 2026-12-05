@@ -159,16 +159,20 @@ dash.calc('dg_bang', {
 
 dash.calc('dg_ngay', {
   title: 'Mẫu quản lý theo ngày',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'ads_ngay', 'mo_hinh'],
-  fn: (mau_quan_ly, asin_ngay, ads_ngay, mo_hinh) => {
+  inputs: ['mau_quan_ly', 'asin_ngay', 'ads_ngay', 'mo_hinh', 'ngay_file_lai'],
+  fn: (mau_quan_ly, asin_ngay, ads_ngay, mo_hinh, ngay_file_lai) => {
     const K = DG.khoang(mo_hinh);
+    /* Lợi nhuận: acc|ngày có file Sellerboard → Lãi Sellerboard; chưa có file → Lãi ước tính */
+    const coFile = new Set((ngay_file_lai || []).map(([a, d]) => a + '|' + d));
     const keys = new Set(mau_quan_ly.filter((m) => K.acc === 'Tất cả' || m.acc === K.acc).map((m) => m.acc + '|' + m.asin));
     const g = new Map();
-    const o = (d) => { let x = g.get(d); if (!x) g.set(d, (x = { ngay: d, sales: 0, units: 0, ads: 0, sales_ppc: 0, units_ppc: 0, sessions: 0, impressions: 0, clicks: 0, ads_orders: 0, co_ads: false })); return x; };
+    const o = (d) => { let x = g.get(d); if (!x) g.set(d, (x = { ngay: d, sales: 0, units: 0, ads: 0, sales_ppc: 0, units_ppc: 0, sessions: 0, impressions: 0, clicks: 0, ads_orders: 0, co_ads: false, lai: 0, lai_uoc_ngay: false })); return x; };
     for (const r of asin_ngay) {
       if (r.nam !== '2026' || !keys.has(r.acc + '|' + r.asin)) continue;
       const x = o(r.ngay_khop);
       x.sales += Number(r.sales); x.units += Number(r.units); x.ads += Number(r.ads); x.sales_ppc += Number(r.sales_ppc || 0); x.units_ppc += Number(r.units_ppc || 0); x.sessions += Number(r.sessions || 0);
+      if (coFile.has(r.acc + '|' + r.ngay_khop)) x.lai += Number(r.loi_nhuan) || 0;
+      else { x.lai += Number(r.lai_uoc) || 0; if (Number(r.units)) x.lai_uoc_ngay = true; }
     }
     for (const r of ads_ngay) {
       if (!keys.has(r.acc + '|' + r.asin)) continue;
@@ -415,7 +419,7 @@ dash.calc('dg_trang1', {
     c.svg.append('g').selectAll('circle').data(R.filter((r) => r.ads > 0)).join('circle').attr('cx', cx).attr('cy', (r) => y2(r.ads)).attr('r', 2.6).style('fill', NB.C(1));
     c.svg.append('g').attr('class', 'nb-axis').selectAll('text').data(y2.ticks(5)).join('text').attr('x', c.W - c.mr + 6).attr('y', (v) => y2(v)).attr('dy', '0.32em').attr('text-anchor', 'start').style('fill', NB.C(1)).text(fT);
     NB.hover(el, c, R, (r) => [
-      [NB.fDL(r.t)], ['Sale', NB.fUSD(r.sales)], ['· Organic', NB.fUSD(r.s_org), 'var(--color-ok)'], ['· Từ ads', NB.fUSD(r.s_ads), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Orders', NB.fN(r.units)],
+      [NB.fDL(r.t)], ['Sale', NB.fUSD(r.sales)], ['· Organic', NB.fUSD(r.s_org), 'var(--color-ok)'], ['· Từ ads', NB.fUSD(r.s_ads), NB.C(0)], ['Ads spend', NB.fUSD(r.ads), NB.C(1), 'line'], ['Lợi nhuận' + (r.lai_uoc_ngay ? ' (ước tính)' : ''), NB.fUSD(r.lai)], ['Orders', NB.fN(r.units)],
       ['TACoS', NB.fP(r.tacos)], ['Orders ads / Total', `${NB.fN(r.units_ppc)} / ${NB.fN(r.units)} (${NB.fP(r.orders_ads_pct)})`],
       r.ctr != null ? ['CTR', d3.format('.2%')(r.ctr)] : ['CTR', 'chưa có file ads'], r.cr_ads != null ? ['CR ads', NB.fP(r.cr_ads)] : null,
     ]);
