@@ -163,7 +163,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { gia: 'Giá bán hiện tại theo listing: Sale price nếu khác 0 và đang trong hạn, không thì Your Price. Chữ nghiêng = chưa đọc được giá listing, đang tạm lấy giá đơn / Sellerboard. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
+      const GIAI = { gia: 'Giá bán hiện tại: lấy cái MỚI hơn giữa bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price) và đơn có giá mới nhất (giá 1 cái khách trả). Chữ nghiêng = tạm lấy từ file Sellerboard. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -554,8 +554,9 @@
         if (f === 'gia' && r.gia_ngay) {
           const nd = r.gia_ngay.split('-').reverse().join('/');
           c.title = r.gia_nguon === 'listing' ? `Giá listing (bản chụp ${nd}): ${r.gia_ct}`
-            : `Giá bán ngày ${nd} — ` + (r.gia_nguon === 'don' ? 'theo đơn Amazon (chưa đọc được giá listing)' : 'Sales ÷ Units trong file Sellerboard (chưa đọc được giá listing)');
-          if (r.gia_nguon !== 'listing') c.classList.add('gia-tam');
+            : r.gia_nguon === 'don' ? (r.gia_ct || `Giá đơn mới nhất (${nd})`)
+            : `Giá bán ngày ${nd} — Sales ÷ Units trong file Sellerboard (chưa có giá listing / đơn từ Postgres)`;
+          if (r.gia_nguon === 'sb') c.classList.add('gia-tam');
         }
         if (f === 'gia') {
           /* ↻ vẽ bằng CSS ::before → không lẫn vào chữ khi copy ô/cột */
@@ -633,7 +634,7 @@
       const t = [...c.childNodes].find((n) => n.nodeType === 3);
       const txt = d3.format('$,.2f')(o.gia); if (t) t.nodeValue = txt; else c.prepend(txt);
       c.classList.remove('gia-tam');
-      c.title = `Giá listing (bản chụp ${o.gia_ngay.split('-').reverse().join('/')}): ${o.gia_ct}`;
+      c.title = o.gia_nguon === 'listing' ? `Giá listing (bản chụp ${o.gia_ngay.split('-').reverse().join('/')}): ${o.gia_ct}` : o.gia_ct;
       thongBao(`${r.ma || r.asin}: ${txt} — ${o.gia_ct}.`);
     } catch (e) { thongBao(`Không lấy lại được giá ${r.ma || r.asin}: ${e.message}`, true); }
     finally { tb.classList.remove('dang'); }

@@ -149,7 +149,16 @@ def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
     try:
         rows = nguon_pg.gia_listing(acc_id, asins)
     except Exception as e:
-        return {"loi": nguon_pg._chan_doan(str(e))[:300]}
+        rows, loi_listing = None, nguon_pg._chan_doan(str(e))[:300]
+    else:
+        loi_listing = None
+    try:
+        don = {r["asin"]: r for r in nguon_pg.gia_don_moi(acc_id, asins)}
+    except Exception as e:
+        don = None
+    if rows is None and don is None:
+        return {"loi": loi_listing}
+    rows = rows or []
     chon = {}  # 1 ASIN có thể có nhiều SKU: ưu tiên SKU có giá, rồi bản chụp mới nhất
     for r in rows:
         g = gia_ban.gia_ban(r["po"])
@@ -158,12 +167,23 @@ def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
         if r["asin"] not in chon or diem > chon[r["asin"]][0]:
             chon[r["asin"]] = (diem, g, luc)
     bay = kho.bay_gio()
+    rong = {"gia": None, "your_price": None, "sale_price": None, "loai": None, "sale_het_han": False}
+    ds = []
+    for a in sorted(set(chon) | set(don or {})):
+        _, g, luc = chon.get(a, (None, rong, ""))
+        d = (don or {}).get(a)
+        ds.append((acc, a, g["gia"], g["your_price"], g["sale_price"], g["loai"], int(g["sale_het_han"]), luc, bay,
+                   round(float(d["gia"]), 2) if d else None, (d["luc"] if d else None)))
     with kho._khoa, kho.ket_noi() as c:
-        c.executemany("INSERT OR REPLACE INTO pg_gia VALUES (?,?,?,?,?,?,?,?,?)",
-                      [(acc, a, g["gia"], g["your_price"], g["sale_price"], g["loai"], int(g["sale_het_han"]), luc, bay)
-                       for a, (_, g, luc) in chon.items()])
-    return {"so_asin": len(chon), "co_gia": sum(1 for _, g, _ in chon.values() if g["gia"] is not None),
-            "sale": sum(1 for _, g, _ in chon.values() if g["loai"] == "sale")}
+        if don is None:  # lỗi đọc đơn: giữ giá đơn lần trước
+            cu = {r["asin"]: (r["don_gia"], r["don_luc"]) for r in c.execute("SELECT asin, don_gia, don_luc FROM pg_gia WHERE acc=?", (acc,))}
+            ds = [x[:9] + cu.get(x[1], (None, None)) for x in ds]
+        if rows == [] and loi_listing:  # lỗi đọc listing: giữ giá listing lần trước
+            cu = {r["asin"]: tuple(r)[2:8] for r in c.execute("SELECT asin, acc, gia, your_price, sale_price, loai, sale_het_han, luc_chup FROM pg_gia WHERE acc=?", (acc,))}
+            ds = [(x[0], x[1]) + (cu[x[1]] if x[1] in cu else x[2:8]) + x[8:] for x in ds]
+        c.executemany("INSERT OR REPLACE INTO pg_gia (acc, asin, gia, your_price, sale_price, loai, sale_het_han, luc_chup, luc_keo, don_gia, don_luc) VALUES (?,?,?,?,?,?,?,?,?,?,?)", ds)
+    return {"so_asin": len(ds), "co_gia_listing": sum(1 for x in ds if x[2] is not None), "sale": sum(1 for x in ds if x[5] == "sale"),
+            "co_gia_don": sum(1 for x in ds if x[9] is not None), "loi_listing": loi_listing, "loi_don": None if don is not None else "không đọc được đơn"}
 
 
 def tai_lai_gia(acc: str, asin: str) -> dict:
@@ -182,12 +202,10 @@ def tai_lai_gia(acc: str, asin: str) -> dict:
         raise kho.LoiNhap("không đọc được giá listing: " + kq["loi"])
     with kho.ket_noi() as c:
         r = c.execute("SELECT * FROM pg_gia WHERE acc=? AND asin=?", (acc, asin)).fetchone()
-    if not r or r["gia"] is None:
-        raise kho.LoiNhap("Postgres chưa có bản listing nào có giá cho ASIN này")
-    ct = f"Your Price ${r['your_price']:.2f}" if r["your_price"] is not None else "chưa có Your Price"
-    if r["sale_price"] is not None:
-        ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r["sale_het_han"] else "")
-    return {"gia": round(r["gia"], 2), "gia_ngay": (r["luc_chup"] or "")[:10], "gia_nguon": "listing", "gia_ct": ct, "luc_keo": r["luc_keo"]}
+    g = kho.chon_gia_pg(r) if r else None
+    if not g:
+        raise kho.LoiNhap("Postgres chưa có bản listing hay đơn nào có giá cho ASIN này")
+    return {"gia": round(g[0], 2), "gia_ngay": g[1], "gia_nguon": g[2], "gia_ct": g[3], "luc_keo": r["luc_keo"]}
 
 
 def dong_bo_hom_nay(ly_do: str = "tay") -> dict:

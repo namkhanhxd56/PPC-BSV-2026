@@ -300,3 +300,18 @@ def gia_listing(acc_id: str, asins: list[str]) -> list[dict]:
         WHERE lv."amazonAccountId" = %s AND upper(k.asin) = ANY(%s)
         ORDER BY lv."skuId", lv."capturedAt" DESC
     """, (acc_id, asins))
+
+
+def gia_don_moi(acc_id: str, asins: list[str]) -> list[dict]:
+    """Đơn có giá mới nhất (30 ngày gần đây, bỏ đơn huỷ) của từng ASIN: giá 1 cái = itemPrice ÷ quantity.
+    Dùng khi bản chụp listing cũ hơn đơn (giá đổi ngoài bohcom.app nên ListingVersion không chụp lại)."""
+    if not asins:
+        return []
+    return db_pg.truy_van("""
+        SELECT DISTINCT ON (upper(o.asin)) upper(o.asin) AS asin, o."marketplaceDate"::text AS luc,
+               o."itemPrice"::float / o.quantity AS gia
+        FROM "AmazonOrderItem" o
+        WHERE o."amazonAccountId" = %s AND upper(o.asin) = ANY(%s) AND o."itemPrice" > 0 AND o.quantity > 0
+          AND o."marketplaceDate" >= now() - interval '30 days' AND COALESCE(o."orderStatus", '') NOT ILIKE '%%cancel%%'
+        ORDER BY upper(o.asin), o."marketplaceDate" DESC
+    """, (acc_id, asins))

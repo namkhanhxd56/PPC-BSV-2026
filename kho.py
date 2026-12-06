@@ -197,6 +197,10 @@ def khoi_tao() -> None:
             c.execute("ALTER TABLE sb ADD COLUMN cogs REAL")  # Cost of Goods Sellerboard (âm); NULL = file tải trước 25/11/2026
         if "van_tay" not in {r[1] for r in c.execute("PRAGMA table_info(tai_len)")}:
             c.execute("ALTER TABLE tai_len ADD COLUMN van_tay TEXT DEFAULT ''")
+        cot_gia = {r[1] for r in c.execute("PRAGMA table_info(pg_gia)")}
+        for ten_, kieu_ in (("don_gia", "REAL"), ("don_luc", "TEXT")):
+            if ten_ not in cot_gia:
+                c.execute(f"ALTER TABLE pg_gia ADD COLUMN {ten_} {kieu_}")
         cot = {r[1] for r in c.execute("PRAGMA table_info(mau)")}
         if "anh" not in cot:
             c.execute("ALTER TABLE mau ADD COLUMN anh TEXT DEFAULT ''")
@@ -387,6 +391,41 @@ def trang_thai_anh() -> dict:
         tong = c.execute("SELECT COUNT(*) FROM mau").fetchone()[0]
         ds = [(r["acc"], r["asin"]) for r in c.execute("SELECT acc, asin FROM mau")]
     return {**_tai_anh, "so_mau": tong, "co_file": sum(1 for a, s in ds if file_anh(a, s))}
+
+
+def chon_gia_pg(r) -> tuple | None:
+    """1 dòng pg_gia → (giá, ngày, nguồn, chi tiết). So thời điểm bản chụp listing với đơn có giá mới nhất: cái nào mới
+    hơn thì lấy (giá đổi ngoài bohcom.app thì ListingVersion không chụp lại → listing cũ, đơn mới phản ánh giá thật).
+    Cùng ngày mà không so được giờ thì tin listing."""
+    r = dict(r)
+    ct = f"Your Price ${r['your_price']:.2f}" if r.get("your_price") is not None else "chưa có Your Price"
+    if r.get("sale_price") is not None:
+        ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r.get("sale_het_han") else "")
+    lc, dl = (r.get("luc_chup") or ""), (r.get("don_luc") or "")
+    co_listing, co_don = r.get("gia") is not None, r.get("don_gia") is not None
+    if co_don and dl:
+        if not co_listing or not lc:
+            don_moi_hon = True
+        elif len(dl) > 10 and len(lc) > 10:
+            from datetime import datetime as _dt
+            def _t(x):
+                try:
+                    t = _dt.fromisoformat(x.replace("Z", "+00:00").replace(" ", "T"))
+                    return t if t.tzinfo else t.replace(tzinfo=__import__("datetime").timezone.utc)
+                except ValueError:
+                    return None
+            a_, b_ = _t(dl), _t(lc)
+            don_moi_hon = (a_ > b_) if a_ and b_ else dl[:10] > lc[:10]
+        else:
+            don_moi_hon = dl[:10] > lc[:10]
+        if don_moi_hon:
+            dmy = lambda x: "/".join(reversed(x[:10].split("-"))) if x else "—"
+            ghi = (f"Giá 1 cái của đơn mới nhất ({dmy(dl)}) — mới hơn bản chụp listing ({dmy(lc)}: {ct})" if co_listing
+                   else f"Giá 1 cái của đơn mới nhất ({dmy(dl)}) — Postgres chưa có bản chụp listing")
+            return (r["don_gia"], dl[:10], "don", ghi)
+    if co_listing:
+        return (r["gia"], lc[:10], "listing", ct)
+    return None
 
 
 SUA_DUOC = {"ma", "sku", "niche", "nguoi"}
@@ -962,11 +1001,10 @@ def du_lieu() -> dict:
         # (AmazonOrderItem.itemPrice ÷ số cái, chưa trừ coupon); (3) Sales ÷ Units ngày gần nhất trong file Sellerboard.
         gia = {}
         # 1) Giá listing (ListingVersion.purchasable_offer): Sale price nếu > 0 và đang trong hạn, không thì Your Price
-        for r in c.execute("SELECT * FROM pg_gia WHERE gia IS NOT NULL"):
-            ct = f"Your Price ${r['your_price']:.2f}" if r["your_price"] is not None else "chưa có Your Price"
-            if r["sale_price"] is not None:
-                ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r["sale_het_han"] else "")
-            gia[(r["acc"], r["asin"])] = (r["gia"], (r["luc_chup"] or "")[:10], "listing", ct)
+        for r in c.execute("SELECT * FROM pg_gia"):
+            g_ = chon_gia_pg(r)
+            if g_:
+                gia[(r["acc"], r["asin"])] = g_
         # 2) chưa có giá listing → giá khách trả ở ngày có đơn gần nhất
         for r in c.execute("""SELECT acc, asin, ngay, SUM(tien) t, SUM(sl_co_gia) n FROM pg_don
                               WHERE sl_co_gia > 0 AND lower(trang_thai) NOT LIKE '%cancel%' GROUP BY acc, asin, ngay"""):
