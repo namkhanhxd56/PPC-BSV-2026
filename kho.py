@@ -428,6 +428,45 @@ def chon_gia_pg(r) -> tuple | None:
     return None
 
 
+def gia_hien_tai(c) -> dict:
+    """(acc, asin) → (giá, ngày, nguồn, chi tiết). Lấy cái MỚI NHẤT giữa:
+    - bản chụp listing (ListingVersion: Sale price nếu > 0 và đang trong hạn, không thì Your Price) hoặc đơn có giá
+      mới nhất (AmazonOrderItem) — chon_gia_pg;
+    - giá trung bình ngày bán gần nhất: Sales ÷ Units (SkuDailySales trên Postgres, file Sellerboard, đơn theo ngày).
+    ListingVersion chỉ được chụp khi sửa qua bohcom.app; giá đổi ở chỗ khác thì bản chụp cũ → ngày bán sau bản chụp
+    phản ánh giá thật. Ngày bán chỉ thắng khi SAU ngày chụp (cùng ngày thì tin listing). Ngày đổi giá có thể ra số lẻ
+    (trung bình 2 mức giá)."""
+    dmy = lambda x: "/".join(reversed(x[:10].split("-"))) if x else "—"
+    gia = {}
+    for r in c.execute("SELECT * FROM pg_gia"):
+        g_ = chon_gia_pg(r)
+        if g_:
+            gia[(r["acc"], r["asin"])] = g_
+    ngay = {}  # ngày bán gần nhất: (ngày, giá TB, nguồn); cùng ngày ưu tiên file Sellerboard (đủ ngày), rồi SkuDailySales
+    uu = {"sb": 3, "pg": 2, "don": 1}
+    nguon_sql = (
+        ("sb", f"SELECT acc, asin, ngay, sales s, units u FROM sb WHERE units > 0 AND sales > 0 AND ngay >= '{NAM_NAY}-01-01'"),
+        ("pg", "SELECT acc, asin, ngay, sales s, units u FROM pg_sale WHERE units > 0 AND sales > 0"),
+        ("don", """SELECT acc, asin, ngay, SUM(tien) s, SUM(sl_co_gia) u FROM pg_don
+                   WHERE sl_co_gia > 0 AND lower(trang_thai) NOT LIKE '%cancel%' GROUP BY acc, asin, ngay"""),
+    )
+    for ten, sql in nguon_sql:
+        for r in c.execute(sql):
+            k, x = (r["acc"], r["asin"]), (r["ngay"], uu[ten])
+            if r["u"] and (k not in ngay or x > (ngay[k][0], uu[ngay[k][2]])):
+                ngay[k] = (r["ngay"], r["s"] / r["u"], ten)
+    TEN = {"sb": "file Sellerboard", "pg": "SkuDailySales", "don": "đơn trong ngày"}
+    for k, (d, g, ten) in ngay.items():
+        cu = gia.get(k)
+        if cu and d[:10] <= (cu[1] or "")[:10]:
+            continue
+        ghi = f"Giá TB ngày bán gần nhất {dmy(d)} (Sales ÷ Units, {TEN[ten]})"
+        if cu:
+            ghi += f" — mới hơn {'bản chụp listing' if cu[2] == 'listing' else 'đơn có giá'} {dmy(cu[1])}: {cu[3] if cu[2] == 'listing' else f'${cu[0]:.2f}'}"
+        gia[k] = (g, d, "ngay", ghi)
+    return gia
+
+
 SUA_DUOC = {"ma", "sku", "niche", "nguoi"}
 
 
@@ -999,22 +1038,7 @@ def du_lieu() -> dict:
             m["sku_amz"] = (ten.get((m["acc"], m["asin"])) or ("", ""))[0] or m.get("sku") or ""
         # Giá bán hiện tại, theo thứ tự: (1) giá listing từ ListingVersion; (2) giá khách trả ở ngày có đơn gần nhất
         # (AmazonOrderItem.itemPrice ÷ số cái, chưa trừ coupon); (3) Sales ÷ Units ngày gần nhất trong file Sellerboard.
-        gia = {}
-        # 1) Giá listing (ListingVersion.purchasable_offer): Sale price nếu > 0 và đang trong hạn, không thì Your Price
-        for r in c.execute("SELECT * FROM pg_gia"):
-            g_ = chon_gia_pg(r)
-            if g_:
-                gia[(r["acc"], r["asin"])] = g_
-        # 2) chưa có giá listing → giá khách trả ở ngày có đơn gần nhất
-        for r in c.execute("""SELECT acc, asin, ngay, SUM(tien) t, SUM(sl_co_gia) n FROM pg_don
-                              WHERE sl_co_gia > 0 AND lower(trang_thai) NOT LIKE '%cancel%' GROUP BY acc, asin, ngay"""):
-            k = (r["acc"], r["asin"])
-            if r["n"] and (k not in gia or (gia[k][2] == "don" and r["ngay"] > gia[k][1])):
-                gia[k] = (r["t"] / r["n"], r["ngay"], "don", "")
-        for r in c.execute("SELECT acc, asin, ngay, sales, units FROM sb WHERE units > 0 AND sales > 0 AND ngay >= ?", (f"{NAM_NAY}-01-01",)):
-            k = (r["acc"], r["asin"])
-            if k in ql and (k not in gia or (gia[k][2] == "sb" and r["ngay"] > gia[k][1])):
-                gia[k] = (r["sales"] / r["units"], r["ngay"], "sb", "")
+        gia = gia_hien_tai(c)
         for m in mau:
             g = gia.get((m["acc"], m["asin"]))
             m["gia"], m["gia_ngay"], m["gia_nguon"], m["gia_ct"] = (round(g[0], 2), g[1], g[2], g[3]) if g else (None, None, None, "")

@@ -163,7 +163,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { gia: 'Giá bán hiện tại: lấy cái MỚI hơn giữa bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price) và đơn có giá mới nhất (giá 1 cái khách trả). Chữ nghiêng = tạm lấy từ file Sellerboard. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
+      const GIAI = { gia: 'Giá bán hiện tại: bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price). Lấy giá trung bình ngày bán gần nhất (Sales ÷ Units) khi ngày đó sau bản chụp listing. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -554,9 +554,7 @@
         if (f === 'gia' && r.gia_ngay) {
           const nd = r.gia_ngay.split('-').reverse().join('/');
           c.title = r.gia_nguon === 'listing' ? `Giá listing (bản chụp ${nd}): ${r.gia_ct}`
-            : r.gia_nguon === 'don' ? (r.gia_ct || `Giá đơn mới nhất (${nd})`)
-            : `Giá bán ngày ${nd} — Sales ÷ Units trong file Sellerboard (chưa có giá listing / đơn từ Postgres)`;
-          if (r.gia_nguon === 'sb') c.classList.add('gia-tam');
+            : (r.gia_ct || `Giá bán ngày ${nd}`);
         }
         if (f === 'gia') {
           /* ↻ vẽ bằng CSS ::before → không lẫn vào chữ khi copy ô/cột */

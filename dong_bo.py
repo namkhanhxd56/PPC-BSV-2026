@@ -201,11 +201,10 @@ def tai_lai_gia(acc: str, asin: str) -> dict:
     if kq.get("loi"):
         raise kho.LoiNhap("không đọc được giá listing: " + kq["loi"])
     with kho.ket_noi() as c:
-        r = c.execute("SELECT * FROM pg_gia WHERE acc=? AND asin=?", (acc, asin)).fetchone()
-    g = kho.chon_gia_pg(r) if r else None
+        g = kho.gia_hien_tai(c).get((acc, asin))
     if not g:
-        raise kho.LoiNhap("Postgres chưa có bản listing hay đơn nào có giá cho ASIN này")
-    return {"gia": round(g[0], 2), "gia_ngay": g[1], "gia_nguon": g[2], "gia_ct": g[3], "luc_keo": r["luc_keo"]}
+        raise kho.LoiNhap("chưa có bản listing, đơn hay ngày bán nào có giá cho ASIN này")
+    return {"gia": round(g[0], 2), "gia_ngay": g[1], "gia_nguon": g[2], "gia_ct": g[3]}
 
 
 def dong_bo_hom_nay(ly_do: str = "tay") -> dict:
