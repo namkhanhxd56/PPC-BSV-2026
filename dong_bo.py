@@ -166,6 +166,30 @@ def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
             "sale": sum(1 for _, g, _ in chon.values() if g["loai"] == "sale")}
 
 
+def tai_lai_gia(acc: str, asin: str) -> dict:
+    """Nút ↻ ở cột Giá: kéo ngay giá listing của 1 ASIN từ Postgres (ListingVersion), không chờ vòng 15 phút."""
+    asin = (asin or "").strip().upper()
+    if acc not in kho.ACCS or not asin.startswith("B0"):
+        raise kho.LoiNhap("acc / ASIN không hợp lệ")
+    if not nguon_pg.bat():
+        raise kho.LoiNhap("chưa nối Postgres (thiếu SALES_DB_URL)")
+    pg = nguon_pg.du_lieu() or {}
+    acc_id = {k.lower(): v for k, v in (pg.get("id") or {}).items()}.get(acc.lower())
+    if not acc_id:
+        raise kho.LoiNhap(f"không thấy account {acc} trong Postgres")
+    kq = _keo_gia(acc, acc_id, [asin])
+    if kq.get("loi"):
+        raise kho.LoiNhap("không đọc được giá listing: " + kq["loi"])
+    with kho.ket_noi() as c:
+        r = c.execute("SELECT * FROM pg_gia WHERE acc=? AND asin=?", (acc, asin)).fetchone()
+    if not r or r["gia"] is None:
+        raise kho.LoiNhap("Postgres chưa có bản listing nào có giá cho ASIN này")
+    ct = f"Your Price ${r['your_price']:.2f}" if r["your_price"] is not None else "chưa có Your Price"
+    if r["sale_price"] is not None:
+        ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r["sale_het_han"] else "")
+    return {"gia": round(r["gia"], 2), "gia_ngay": (r["luc_chup"] or "")[:10], "gia_nguon": "listing", "gia_ct": ct, "luc_keo": r["luc_keo"]}
+
+
 def dong_bo_hom_nay(ly_do: str = "tay") -> dict:
     """Chỉ kéo NGÀY HÔM NAY (giờ LA = ngày Amazon US) cho mọi acc quản lý: SkuDailySales + ads + từng đơn.
     Thay đúng các dòng của ngày đó trong pg_*; ngày khác giữ nguyên. Số của ngày đang chạy là số tạm."""

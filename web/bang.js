@@ -557,6 +557,13 @@
             : `Giá bán ngày ${nd} — ` + (r.gia_nguon === 'don' ? 'theo đơn Amazon (chưa đọc được giá listing)' : 'Sales ÷ Units trong file Sellerboard (chưa đọc được giá listing)');
           if (r.gia_nguon !== 'listing') c.classList.add('gia-tam');
         }
+        if (f === 'gia') {
+          /* ↻ vẽ bằng CSS ::before → không lẫn vào chữ khi copy ô/cột */
+          const tb = el('button', 'tai-gia'); tb.type = 'button'; tb.title = 'Lấy lại giá listing của ASIN này ngay từ Postgres';
+          tb.setAttribute('aria-label', 'Lấy lại giá của ' + (r.ma || r.asin)); tb.dataset.cap = 'sale.edit'; tb.dataset.need = 'edit';
+          tb.addEventListener('click', (e) => { e.stopPropagation(); taiLaiGia(c, tb, r); });
+          c.append(tb);
+        }
         if ((f === 'tacos' && v != null && v > tacosMax) || ((f === 'loi_nhuan' || f === 'lai_uoc' || f === 'con_lai_kh') && v < 0)) c.className = 'nb-bad';
       }
       frag.append(tr);
@@ -615,6 +622,21 @@
     };
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ket(true); } else if (e.key === 'Escape') ket(false); });
     i.addEventListener('blur', () => ket(true));
+  }
+  async function taiLaiGia(c, tb, r) {
+    if (tb.classList.contains('dang')) return;
+    tb.classList.add('dang');
+    try {
+      const o = await API.post('/api/gia/tai-lai', { acc: r.acc, asin: r.asin });
+      Object.assign(r, o);
+      const m = dash.data('mau_quan_ly').data.find((x) => x.acc === r.acc && x.asin === r.asin); if (m) Object.assign(m, o);
+      const t = [...c.childNodes].find((n) => n.nodeType === 3);
+      const txt = d3.format('$,.2f')(o.gia); if (t) t.nodeValue = txt; else c.prepend(txt);
+      c.classList.remove('gia-tam');
+      c.title = `Giá listing (bản chụp ${o.gia_ngay.split('-').reverse().join('/')}): ${o.gia_ct}`;
+      thongBao(`${r.ma || r.asin}: ${txt} — ${o.gia_ct}.`);
+    } catch (e) { thongBao(`Không lấy lại được giá ${r.ma || r.asin}: ${e.message}`, true); }
+    finally { tb.classList.remove('dang'); }
   }
   function suaTaiCho(c, r, f) {
     if (c.querySelector('input')) return;

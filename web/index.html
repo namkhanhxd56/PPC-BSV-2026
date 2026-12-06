@@ -175,6 +175,12 @@ body.dang-keo { cursor: col-resize; user-select: none; }
 .anh-khung:hover .anh-doi, .anh-doi:focus-within { opacity: 1; }
 td.sua-duoc { cursor: text; }
 .sua-asin::before { content: '✎'; }
+.tai-gia::before { content: '↻'; }
+.tai-gia { user-select: none; -webkit-user-select: none; margin-left: 4px; padding: 0 3px; border: 0; background: none; color: var(--color-fg-muted, #888); cursor: pointer; opacity: 0; font-size: 13px; line-height: 1; font-style: normal; }
+tr:hover .tai-gia, .tai-gia:focus-visible, .tai-gia.dang { opacity: 1; }
+.tai-gia.dang::before { display: inline-block; animation: xoay-gia .8s linear infinite; }
+@keyframes xoay-gia { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tai-gia.dang::before { animation: none; } }
 .nb-table td.gia-tam { font-style: italic; color: var(--color-fg-muted); }
 td.c-pbar { min-width: 120px; white-space: nowrap; }
 .pl-luoi-wrap { max-height: 75vh; }

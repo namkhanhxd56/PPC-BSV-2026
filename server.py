@@ -260,6 +260,8 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(kho.luu_du_bao(d)))
             if p == "/api/tai-len/xoa":
                 return self._gui(200, _json(kho.xoa_tai_len(d.get("id"), self._nguoi())))
+            if p == "/api/gia/tai-lai":
+                return self._gui(200, _json(dong_bo.tai_lai_gia(str(d.get("acc", "")), str(d.get("asin", "")))))
             if p == "/api/mau/sua":
                 return self._gui(200, _json(kho.sua_mau(d)))
             if p == "/api/mau/sua-asin":
