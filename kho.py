@@ -105,6 +105,9 @@ def them_acc(ten: str) -> str:
     return ten
 NAM_NAY = int(os.environ.get("NAM_NAY", "2026"))
 TU_LOC = "ornament"
+# Mẫu "67 ornament" (trend 6-7 bùng giữa mùa 2025, ~36% số cái 2025): bỏ khỏi tập mẫu năm trước để không làm méo
+# hình dạng mùa và không bị chọn làm mẫu khớp. Bắt "67", "6 7", "6-7", "six seven" đứng riêng (không bắt 1967, 670…).
+LA_67 = re.compile(r"(?<![0-9.,])6\s*-?\s*7(?![0-9])|six[\s-]*seven", re.I)
 
 _khoa = threading.Lock()
 
@@ -1042,7 +1045,7 @@ def du_lieu() -> dict:
         for m in mau:
             g = gia.get((m["acc"], m["asin"]))
             m["gia"], m["gia_ngay"], m["gia_nguon"], m["gia_ct"] = (round(g[0], 2), g[1], g[2], g[3]) if g else (None, None, None, "")
-        orn = {k for k, (_, t) in ten.items() if TU_LOC in t.lower()}
+        orn = {k for k, (_, t) in ten.items() if TU_LOC in t.lower() and not LA_67.search(t)}
         giu = orn | ql
         # Năm nay chỉ hiện mẫu đang quản lý; năm trước giữ cả bộ ornament làm tập mẫu để khớp.
         nam_nay = str(NAM_NAY)
