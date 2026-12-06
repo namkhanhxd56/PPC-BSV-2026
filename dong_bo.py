@@ -11,6 +11,7 @@ import json
 import threading
 import time
 
+import gia_ban
 import kho
 import nguon_pg
 
@@ -142,6 +143,29 @@ def dong_bo(ly_do: str = "tay") -> dict:
         _khoa.release()
 
 
+def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
+    """Giá listing mới nhất từng ASIN (ListingVersion) → pg_gia. Lỗi (vd chưa có quyền đọc ListingVersion) không làm
+    hỏng phần sale/ads: trả {'loi': ...} và giữ giá lần trước."""
+    try:
+        rows = nguon_pg.gia_listing(acc_id, asins)
+    except Exception as e:
+        return {"loi": nguon_pg._chan_doan(str(e))[:300]}
+    chon = {}  # 1 ASIN có thể có nhiều SKU: ưu tiên SKU có giá, rồi bản chụp mới nhất
+    for r in rows:
+        g = gia_ban.gia_ban(r["po"])
+        luc = r["luc"].isoformat() if hasattr(r["luc"], "isoformat") else str(r["luc"] or "")
+        diem = (g["gia"] is not None, luc)
+        if r["asin"] not in chon or diem > chon[r["asin"]][0]:
+            chon[r["asin"]] = (diem, g, luc)
+    bay = kho.bay_gio()
+    with kho._khoa, kho.ket_noi() as c:
+        c.executemany("INSERT OR REPLACE INTO pg_gia VALUES (?,?,?,?,?,?,?,?,?)",
+                      [(acc, a, g["gia"], g["your_price"], g["sale_price"], g["loai"], int(g["sale_het_han"]), luc, bay)
+                       for a, (_, g, luc) in chon.items()])
+    return {"so_asin": len(chon), "co_gia": sum(1 for _, g, _ in chon.values() if g["gia"] is not None),
+            "sale": sum(1 for _, g, _ in chon.values() if g["loai"] == "sale")}
+
+
 def dong_bo_hom_nay(ly_do: str = "tay") -> dict:
     """Chỉ kéo NGÀY HÔM NAY (giờ LA = ngày Amazon US) cho mọi acc quản lý: SkuDailySales + ads + từng đơn.
     Thay đúng các dòng của ngày đó trong pg_*; ngày khác giữ nguyên. Số của ngày đang chạy là số tạm."""
@@ -190,9 +214,10 @@ def dong_bo_hom_nay(ly_do: str = "tay") -> dict:
                 r_ = c.execute("SELECT tu, den FROM pg_pham_vi WHERE acc=?", (acc,)).fetchone()
                 if not r_ or (r_[1] or "") < ngay:
                     c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, (r_[0] if r_ else TU_NGAY), ngay))
+            gia_kq = _keo_gia(acc, acc_id, asins)
             khong_huy = [r for r in don if "cancel" not in (r["trang_thai"] or "").lower()]
             ket_qua[acc] = {"units_don": sum(int(r["so_luong"]) for r in khong_huy), "tien_don": round(sum(float(r["tien"]) for r in khong_huy), 2),
-                            "ads": round(sum(float(r["spend"]) for r in d["ads"]), 2), "dong_sale": len(d["sale"])}
+                            "ads": round(sum(float(r["spend"]) for r in d["ads"]), 2), "dong_sale": len(d["sale"]), "gia": gia_kq}
         tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "ngay": ngay, "ket_qua": ket_qua, "loi": loi,
               "giay": round(time.time() - bat_dau, 1), "ok": bool(ket_qua)}
     except Exception as e:

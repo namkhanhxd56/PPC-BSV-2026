@@ -100,6 +100,7 @@ ROUTES = {
     "/api/plan-ngay": ("sale.view", "view"),
     "/plan.js": ("sale.view", "view"),
     "/api/ton-lich-su": ("sale.view", "view"),
+    "/api/pg/cot-gia": ("sale.upload", "edit"),
     "/api/pg/so-sanh": ("sale.view", "view"),
     "/api/pg/trang-thai": ("sale.view", "view"),
     "/api/cogs/so-sanh": ("sale.view", "view"),

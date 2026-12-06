@@ -180,6 +180,9 @@ def khoi_tao() -> None:
         CREATE TABLE IF NOT EXISTS rank_sheet (
           ngay TEXT, asin TEXT, acc TEXT, trang INTEGER, so_kw INTEGER, pos INTEGER, keyword TEXT, sv REAL,
           PRIMARY KEY (ngay, asin, trang));
+        CREATE TABLE IF NOT EXISTS pg_gia (
+          acc TEXT, asin TEXT, gia REAL, your_price REAL, sale_price REAL, loai TEXT, sale_het_han INTEGER,
+          luc_chup TEXT, luc_keo TEXT, PRIMARY KEY (acc, asin));
         CREATE TABLE IF NOT EXISTS pg_don (
           acc TEXT, ngay TEXT, asin TEXT, trang_thai TEXT, so_luong INTEGER, tien REAL, sl_co_gia INTEGER,
           PRIMARY KEY (acc, ngay, asin, trang_thai));
@@ -955,6 +958,28 @@ def du_lieu() -> dict:
             ten[(r["acc"], r["asin"])] = (r["sku"], r["ten"])
         for m in mau:  # SKU Amazon thật (theo file Sellerboard mới nhất); chưa có thì dùng SKU đã lưu
             m["sku_amz"] = (ten.get((m["acc"], m["asin"])) or ("", ""))[0] or m.get("sku") or ""
+        # Giá bán hiện tại, theo thứ tự: (1) giá listing từ ListingVersion; (2) giá khách trả ở ngày có đơn gần nhất
+        # (AmazonOrderItem.itemPrice ÷ số cái, chưa trừ coupon); (3) Sales ÷ Units ngày gần nhất trong file Sellerboard.
+        gia = {}
+        # 1) Giá listing (ListingVersion.purchasable_offer): Sale price nếu > 0 và đang trong hạn, không thì Your Price
+        for r in c.execute("SELECT * FROM pg_gia WHERE gia IS NOT NULL"):
+            ct = f"Your Price ${r['your_price']:.2f}" if r["your_price"] is not None else "chưa có Your Price"
+            if r["sale_price"] is not None:
+                ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r["sale_het_han"] else "")
+            gia[(r["acc"], r["asin"])] = (r["gia"], (r["luc_chup"] or "")[:10], "listing", ct)
+        # 2) chưa có giá listing → giá khách trả ở ngày có đơn gần nhất
+        for r in c.execute("""SELECT acc, asin, ngay, SUM(tien) t, SUM(sl_co_gia) n FROM pg_don
+                              WHERE sl_co_gia > 0 AND lower(trang_thai) NOT LIKE '%cancel%' GROUP BY acc, asin, ngay"""):
+            k = (r["acc"], r["asin"])
+            if r["n"] and (k not in gia or (gia[k][2] == "don" and r["ngay"] > gia[k][1])):
+                gia[k] = (r["t"] / r["n"], r["ngay"], "don", "")
+        for r in c.execute("SELECT acc, asin, ngay, sales, units FROM sb WHERE units > 0 AND sales > 0 AND ngay >= ?", (f"{NAM_NAY}-01-01",)):
+            k = (r["acc"], r["asin"])
+            if k in ql and (k not in gia or (gia[k][2] == "sb" and r["ngay"] > gia[k][1])):
+                gia[k] = (r["sales"] / r["units"], r["ngay"], "sb", "")
+        for m in mau:
+            g = gia.get((m["acc"], m["asin"]))
+            m["gia"], m["gia_ngay"], m["gia_nguon"], m["gia_ct"] = (round(g[0], 2), g[1], g[2], g[3]) if g else (None, None, None, "")
         orn = {k for k, (_, t) in ten.items() if TU_LOC in t.lower()}
         giu = orn | ql
         # Năm nay chỉ hiện mẫu đang quản lý; năm trước giữ cả bộ ornament làm tập mẫu để khớp.

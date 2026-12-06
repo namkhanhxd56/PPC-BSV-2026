@@ -249,3 +249,54 @@ def tong_ornament(tu: str, den: str) -> list[dict]:
         o = out.setdefault((str(r["ngay"])[:10], _ten_ngan(r["store"])), {"sales": 0.0, "units": 0, "ads": 0.0, "ads_sales": 0.0})
         o["ads"] += float(r["ads"]); o["ads_sales"] += float(r["ads_sales"])
     return [{"ngay": d, "store": s, **v} for (d, s), v in out.items()]
+
+
+def cot_gia() -> dict:
+    """CHỈ ĐỌC danh mục (pg_catalog, ai cũng đọc được): bảng/cột nào có vẻ chứa giá bán, và user của tool có quyền SELECT
+    cột đó không. Không đọc dữ liệu của bảng. Bỏ qua mọi cột có tên kiểu secret/token/password."""
+    cot = db_pg.truy_van("""
+        SELECT c.relname AS bang, a.attname AS cot, format_type(a.atttypid, a.atttypmod) AS kieu,
+               has_column_privilege(c.oid, a.attnum, 'SELECT') AS doc_duoc
+        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+          AND (a.attname ILIKE '%%price%%' OR a.attname ILIKE '%%sale%%' OR a.attname ILIKE '%%amount%%'
+               OR a.attname ILIKE '%%buybox%%' OR a.attname ILIKE '%%offer%%' OR a.attname ILIKE '%%listing%%')
+          AND a.attname !~* '(secret|token|password|key)'
+        ORDER BY 1, 2
+    """)
+    bang = db_pg.truy_van("""
+        SELECT c.relname AS bang, c.reltuples::bigint AS uoc_so_dong, has_table_privilege(c.oid, 'SELECT') AS doc_ca_bang,
+               (SELECT string_agg(a.attname, ', ' ORDER BY a.attnum) FROM pg_attribute a
+                 WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attname !~* '(secret|token|password|key)') AS cac_cot
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p')
+          AND (c.relname ILIKE '%%price%%' OR c.relname ILIKE '%%listing%%' OR c.relname ILIKE '%%offer%%'
+               OR c.relname ILIKE '%%product%%' OR c.relname = 'Sku' OR c.relname ILIKE '%%catalog%%')
+        ORDER BY 1
+    """)
+    # purchasable_offer (our_price / discounted_price) thường nằm trong cột JSON của bảng listing → liệt kê mọi cột json/jsonb
+    json_cot = db_pg.truy_van("""
+        SELECT c.relname AS bang, a.attname AS cot, format_type(a.atttypid, a.atttypmod) AS kieu,
+               has_column_privilege(c.oid, a.attnum, 'SELECT') AS doc_duoc, c.reltuples::bigint AS uoc_so_dong
+        FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+          AND a.atttypid IN ('json'::regtype, 'jsonb'::regtype)
+          AND a.attname !~* '(secret|token|password|key)'
+        ORDER BY 1, 2
+    """)
+    return {"cot": cot, "bang": bang, "json": json_cot}
+
+
+def gia_listing(acc_id: str, asins: list[str]) -> list[dict]:
+    """Bản listing mới nhất (ListingVersion, theo capturedAt) của từng SKU thuộc các ASIN → purchasable_offer (JSON) để
+    gia_ban.gia_ban() chọn Sale price / Your Price. Chỉ lấy nhánh purchasable_offer, không kéo cả khối attrs.
+    Cần quyền: GRANT SELECT ("skuId", "amazonAccountId", "capturedAt", attrs) ON "ListingVersion" TO ppc_reader."""
+    if not asins:
+        return []
+    return db_pg.truy_van("""
+        SELECT DISTINCT ON (lv."skuId") lv."skuId" AS sku_id, upper(k.asin) AS asin, lv."capturedAt" AS luc,
+               lv.attrs->'attributes'->'purchasable_offer' AS po
+        FROM "ListingVersion" lv JOIN "Sku" k ON k.id = lv."skuId"
+        WHERE lv."amazonAccountId" = %s AND upper(k.asin) = ANY(%s)
+        ORDER BY lv."skuId", lv."capturedAt" DESC
+    """, (acc_id, asins))

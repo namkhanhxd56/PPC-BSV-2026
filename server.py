@@ -143,6 +143,9 @@ class H(BaseHTTPRequestHandler):
                 return self._gui(200, _json(cogs.so_sanh()))
             if p == "/api/pg/trang-thai":
                 return self._gui(200, _json({"luc": dong_bo.trang_thai().get("luc")}))
+            if p == "/api/pg/cot-gia":
+                import nguon_pg
+                return self._gui(200, _json(nguon_pg.cot_gia()))
             if p == "/api/pg/so-sanh":
                 return self._gui(200, _json(dong_bo.so_sanh()))
             if p == "/api/ton-lich-su":

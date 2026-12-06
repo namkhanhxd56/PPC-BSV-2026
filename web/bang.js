@@ -37,7 +37,7 @@
 
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
-    ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true],
+    ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true], ['gia', 'Giá', 'usd2', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nguoi', 'Người QL', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Units', 'n', true], ['don_ngay', 'Units/ngày', 'n1', true],
@@ -163,7 +163,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
+      const GIAI = { gia: 'Giá bán hiện tại theo listing: Sale price nếu khác 0 và đang trong hạn, không thì Your Price. Chữ nghiêng = chưa đọc được giá listing, đang tạm lấy giá đơn / Sellerboard. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Units đã bán cả mùa ÷ (Hàng ban đầu + Đã đi thêm) — tính theo hàng kế hoạch, không theo tồn thực tế', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -551,6 +551,12 @@
         }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'usd2' ? d3.format('$,.2f')(v).replace('$-', '-$') : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
+        if (f === 'gia' && r.gia_ngay) {
+          const nd = r.gia_ngay.split('-').reverse().join('/');
+          c.title = r.gia_nguon === 'listing' ? `Giá listing (bản chụp ${nd}): ${r.gia_ct}`
+            : `Giá bán ngày ${nd} — ` + (r.gia_nguon === 'don' ? 'theo đơn Amazon (chưa đọc được giá listing)' : 'Sales ÷ Units trong file Sellerboard (chưa đọc được giá listing)');
+          if (r.gia_nguon !== 'listing') c.classList.add('gia-tam');
+        }
         if ((f === 'tacos' && v != null && v > tacosMax) || ((f === 'loi_nhuan' || f === 'lai_uoc' || f === 'con_lai_kh') && v < 0)) c.className = 'nb-bad';
       }
       frag.append(tr);

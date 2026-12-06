@@ -128,7 +128,7 @@ dash.calc('dg_bang', {
       const gia = o.mua_units ? o.mua_sales / o.mua_units : null;
       return {
         ngay_co_so: cuoiAcc[o.acc] || null,
-        ma: o.ma, acc: o.acc, nguoi: o.nguoi || 'Nguyễn Khánh', asin: o.asin, sku: o.sku_amz || o.sku, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
+        ma: o.ma, acc: o.acc, nguoi: o.nguoi || 'Nguyễn Khánh', asin: o.asin, sku: o.sku_amz || o.sku, gia: o.gia ?? null, gia_ngay: o.gia_ngay, gia_nguon: o.gia_nguon, gia_ct: o.gia_ct, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
         sales: Math.round(o.sales * 100) / 100, units: o.units, don_ngay: o.units / K.so_ngay, ads: Math.round(o.ads * 100) / 100,
         ads_sale_pct: DG.chia(o.sales_ppc, o.sales), units_ppc: o.units_ppc, orders_ads_pct: DG.chia(o.units_ppc, o.units), tacos: DG.chia(o.ads, o.sales), loi_nhuan: Math.round(o.loi_nhuan * 100) / 100, lai_uoc: Math.round(o.lai_uoc * 100) / 100, lai_uoc_thieu: o.lai_uoc_thieu,
         impressions: o.impressions, clicks: o.clicks, ctr: DG.chia(o.clicks, o.impressions), cr_ads: DG.chia(o.ads_orders, o.clicks),
