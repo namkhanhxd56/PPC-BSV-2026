@@ -78,13 +78,14 @@ dash.calc('dg_bang', {
     const key = (a, s) => a + '|' + s;
     const R = new Map(list.map((m) => [key(m.acc, m.asin), {
       ...m, sales: 0, units: 0, ads: 0, sales_ppc: 0, loi_nhuan: 0, lai_uoc: 0, lai_uoc_thieu: 0, sessions: 0, impressions: 0, clicks: 0, ads_spend: 0, ads_sales: 0, ads_orders: 0,
-      units_ppc: 0, mua_sales: 0, mua_units: 0, theo_ngay: {}, sale_ngay: {}, ads_ngay: {}, mua_ngay: {}, ads_rep: {}, di_hang: 0, di_lan: {}, tay: {},
+      units_ppc: 0, mua_sales: 0, mua_units: 0, t12_units: 0, theo_ngay: {}, sale_ngay: {}, ads_ngay: {}, mua_ngay: {}, ads_rep: {}, di_hang: 0, di_lan: {}, tay: {},
     }]));
     for (const r of asin_ngay) {
       if (r.nam !== '2026') continue;
       const o = R.get(key(r.acc, r.asin));
       if (!o) continue;
       o.mua_sales += Number(r.sales); o.mua_units += Number(r.units);
+      if (r.ngay_khop.slice(5, 7) === '12') o.t12_units += Number(r.units);  /* tổng bán tháng 12 (cho cột % đã bán T12) */
       const m = (o.mua_ngay[r.ngay_khop] ??= { u: 0, s: 0, a: 0, up: 0, l: 0, lu: 0 });
       m.u += Number(r.units); m.s += Number(r.sales); m.a += Number(r.ads); m.up += Number(r.units_ppc || 0);
       m.l += Number(r.loi_nhuan) || 0; m.lu += Number(r.lai_uoc) || 0;  /* lãi Sellerboard / lãi ước tính (ngày chưa có file) */
@@ -147,7 +148,9 @@ dash.calc('dg_bang', {
         /* Hàng theo kế hoạch (không dùng tồn thực tế): còn lại = đã đi thêm + ban đầu − đã bán cả mùa;
            % đã bán = đã bán cả mùa ÷ (ban đầu + đã đi thêm) = đã bán ÷ (đã bán + còn lại theo KH) */
         hang_dau: DG.HANG_DAU, con_lai_kh: o.di_hang + DG.HANG_DAU - o.mua_units,
-        pct_ban: DG.chia(o.mua_units, DG.HANG_DAU + o.di_hang),
+        /* % đã bán T12 = bán tháng 12 ÷ (Available + Reserved + Inbound + bán tháng 12); chưa có file tồn thì để trống */
+        t12_units: o.t12_units,
+        pct_ban: o.ton ? DG.chia(o.t12_units, (Number(o.ton.av) || 0) + (Number(o.ton.res) || 0) + (Number(o.ton.inb) || 0) + o.t12_units) : null,
         pct_hang: DG.chia(o.mua_units, DG.HANG_DAU + o.di_hang),  /* cột thanh: đã bán ÷ tổng hàng theo KH (ban đầu + đã đi thêm) */
         danh_gia: o.tay.danh_gia ?? '', ghi_chu_tay: o.tay.ghi_chu_tay ?? '', nhom_tay: o.tay.nhom_tay ?? '',
         plan_gross: o.tay.plan_gross != null && o.tay.plan_gross !== '' ? Number(o.tay.plan_gross) : null,
