@@ -135,7 +135,24 @@
   window.BANG = { dong, S };
 
   /* ---------- tiêu đề (một hàng, nút ▾ lọc kiểu Excel) ---------- */
-  const veLai = () => { dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); };
+  /* ---------- Lưu lọc + sắp xếp ----------
+     Trạng thái hiện tại tự nhớ (sale-orn-loc) để tải lại trang vẫn giữ; bộ lọc đặt tên lưu ở sale-orn-loc-luu (trên trình duyệt này). */
+  const chupLoc = () => ({
+    sap: { ...S.sap }, tim: S.tim, nhom: S.nhom,
+    loc: Object.fromEntries(Object.entries(S.loc).filter(([f]) => dangLoc(f)).map(([f, l]) => [f, { vals: l.vals ? [...l.vals] : null, dk: l.dk || '' }])),
+  });
+  const apLoc = (x) => {
+    if (!x) return;
+    if (x.sap?.f) S.sap = { f: x.sap.f, chieu: x.sap.chieu < 0 ? -1 : 1 };
+    S.tim = x.tim || ''; S.nhom = x.nhom || '';
+    S.loc = Object.fromEntries(Object.entries(x.loc || {}).map(([f, l]) => [f, { vals: l.vals ? new Set(l.vals) : null, dk: l.dk || '' }]));
+    for (const i of document.querySelectorAll('#dg-tim')) i.value = S.tim;
+    for (const i of document.querySelectorAll('#dg-nhom')) i.value = S.nhom;
+  };
+  const luuTam = () => { try { localStorage.setItem('sale-orn-loc', JSON.stringify(chupLoc())); } catch {} };
+  const dsLuu = () => { try { return JSON.parse(localStorage.getItem('sale-orn-loc-luu') || '{}'); } catch { return {}; } };
+  const ghiDsLuu = (d) => { try { localStorage.setItem('sale-orn-loc-luu', JSON.stringify(d)); } catch {} };
+  const veLai = () => { luuTam(); dash.draw('dg-bang-head'); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); };
   dash.draw('dg-bang-head', (thead) => {
     const ngay = cacNgay();
     const mo = () => S.moMuc > 0 && ngay.length;
@@ -849,9 +866,53 @@
     for (const td of o) { const r = KEO.R[+td.dataset.keoI], i = td.querySelector('input, textarea'); if (r && i) i.value = r[td.dataset.keoF] || ''; }
     thongBao(loi ? `Đã xoá ${n - loi} ô, lỗi ${loi} ô.` : `Đã xoá nội dung ${n} ô.`, !!loi);
   });
-  for (const i of document.querySelectorAll('#dg-tim')) i.addEventListener('input', () => { S.tim = i.value.trim().toLowerCase(); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
-  for (const i of document.querySelectorAll('#dg-nhom')) i.addEventListener('change', () => { S.nhom = i.value; dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
+  for (const i of document.querySelectorAll('#dg-tim')) i.addEventListener('input', () => { S.tim = i.value.trim().toLowerCase(); luuTam(); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
+  for (const i of document.querySelectorAll('#dg-nhom')) i.addEventListener('change', () => { S.nhom = i.value; luuTam(); dash.draw('dg-bang'); dash.draw('dg-bang-note'); dash.draw('di-luoi'); });
   for (const b of document.querySelectorAll('#dg-xoa-loc')) b.addEventListener('click', () => { S.loc = {}; S.tim = ''; S.nhom = ''; for (const i of document.querySelectorAll('#dg-tim, #dg-nhom')) i.value = ''; veLai(); });
+  /* Bộ lọc đã lưu: chọn để áp, "Lưu bộ lọc" đặt tên cho lọc + sắp xếp đang dùng, "Xoá" bỏ bộ đang chọn */
+  const selLuu = document.getElementById('dg-loc-luu');
+  const veDsLuu = (chon) => {
+    if (!selLuu) return;
+    const d = dsLuu();
+    selLuu.textContent = '';
+    selLuu.append(new Option(Object.keys(d).length ? '— Chọn bộ lọc đã lưu —' : '(chưa lưu bộ lọc nào)', ''));
+    for (const k of Object.keys(d).sort((a, b) => a.localeCompare(b, 'vi'))) selLuu.append(new Option(k, k));
+    selLuu.value = chon && d[chon] ? chon : '';
+    const xoaB = document.getElementById('dg-loc-xoa'); if (xoaB) xoaB.disabled = !selLuu.value;
+  };
+  const moTa = (x) => {
+    const tenCot = (f) => (COT.find((c) => c[0] === f) || [f, f])[1];
+    const p = [];
+    if (x.sap?.f) p.push(`sắp ${tenCot(x.sap.f)} ${x.sap.chieu < 0 ? '↓' : '↑'}`);
+    const n = Object.keys(x.loc || {}).length; if (n) p.push(`lọc ${n} cột: ${Object.keys(x.loc).map(tenCot).join(', ')}`);
+    if (x.nhom) p.push(`nhóm ${x.nhom}`); if (x.tim) p.push(`tìm "${x.tim}"`);
+    return p.join(' · ');
+  };
+  if (selLuu) {
+    veDsLuu();
+    selLuu.addEventListener('change', () => {
+      const x = dsLuu()[selLuu.value];
+      document.getElementById('dg-loc-xoa').disabled = !selLuu.value;
+      if (!x) return;
+      apLoc(x); veLai(); thongBao(`Đã áp bộ lọc "${selLuu.value}": ${moTa(x) || 'không lọc'}.`);
+    });
+    document.getElementById('dg-loc-luu-nut')?.addEventListener('click', () => {
+      const x = chupLoc();
+      const ten = (prompt(`Đặt tên cho bộ lọc + sắp xếp đang dùng (${moTa(x) || 'chưa lọc gì'}):`, selLuu.value || '') || '').trim().slice(0, 60);
+      if (!ten) return;
+      const d = dsLuu();
+      if (d[ten] && ten !== selLuu.value && !confirm(`Đã có bộ lọc "${ten}". Ghi đè?`)) return;
+      d[ten] = x; ghiDsLuu(d); veDsLuu(ten);
+      thongBao(`Đã lưu bộ lọc "${ten}" (${moTa(x) || 'không lọc'}). Lưu trên trình duyệt này.`);
+    });
+    document.getElementById('dg-loc-xoa')?.addEventListener('click', () => {
+      const ten = selLuu.value; if (!ten) return;
+      const d = dsLuu(); delete d[ten]; ghiDsLuu(d); veDsLuu();
+      thongBao(`Đã xoá bộ lọc "${ten}" khỏi danh sách đã lưu. Bảng giữ nguyên lọc đang dùng.`);
+    });
+  }
+  /* Tải lại trang: áp lại lọc + sắp xếp lần trước */
+  try { apLoc(JSON.parse(localStorage.getItem('sale-orn-loc') || 'null')); } catch {}
 })();
 
 /* =================== Bảng đi hàng kiểu sheet =================== */
