@@ -40,6 +40,7 @@
     ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true], ['gia', 'Giá', 'usd2', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nguoi', 'Người QL', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
+    ['hanh_dong', 'Hành động tiếp theo', 'tay', true], ['ngay_hanh_dong', 'Ngày hành động', 'tay-ngay', true],
     ['sales', 'Sale ($)', 'usd', true], ['units', 'Units', 'n', true], ['don_ngay', 'Units/ngày', 'n1', true],
     ['NGAY', 'Units / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd2', true],
@@ -47,7 +48,7 @@
     ['loi_nhuan', 'Lãi', 'usd', true], ['lai_uoc', 'Lãi ước tính', 'usd', true], ['lai_item', 'Lãi / item', 'usd2', true], ['pct_ban', '% đã bán T12', 'p', true], ['pct_hang', '% hàng bán', 'pbar', true],
     ['rank_moi', 'Rank tốt nhất (mới nhất)', 'rank', true], ['nhom_rank', 'Nhóm rank', 'nhomrank', true],
     ['ton_av', 'Available', 'n', true], ['ton_res', 'Reserved', 'n', true], ['ton_in', 'Inbound', 'n', true],
-    ['du_bao_units', 'Dự báo orders còn lại', 'n', true], ['hang_dau', 'Hàng ban đầu', 'n', true], ['di_hang', 'Đã đi thêm', 'n', true], ['con_lai_kh', 'Hàng còn lại theo KH', 'n', true],
+    ['tong_hang', 'Tổng hàng thực', 'n', true], ['hang_dau', 'Hàng ban đầu', 'tay-so', true], ['di_hang', 'Đã đi thêm', 'n', true], ['con_lai_kh', 'Hàng còn lại theo KH', 'n', true],
     ['plan_gross', 'Plan Gross/ngày', 'tay-so', true], ['plan_spend', 'Plan Ads/ngày', 'tay-so', true],
     ['ghi_chu_tay', 'Ghi chú', 'tay', true], ['them', '', 'btn', false],
   ];
@@ -107,7 +108,7 @@
   }
   function qua(r, boQua) {
     if (S.nhom && (r.nhom ?? 'Chưa đủ số') !== S.nhom) return false;
-    if (S.tim && ![r.ma, r.asin, r.niche, r.sku, r.rank_kw, r.danh_gia, r.ghi_chu_tay].some((x) => (x || '').toLowerCase().includes(S.tim))) return false;
+    if (S.tim && ![r.ma, r.asin, r.niche, r.sku, r.rank_kw, r.danh_gia, r.ghi_chu_tay, r.hanh_dong].some((x) => (x || '').toLowerCase().includes(S.tim))) return false;
     for (const [f, l] of Object.entries(S.loc)) {
       if (f === boQua) continue;
       const c = COT.find((x) => x[0] === f);
@@ -180,7 +181,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { gia: 'Giá bán hiện tại: bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price). Lấy giá trung bình ngày bán gần nhất (Sales ÷ Units) khi ngày đó sau bản chụp listing. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Tổng hàng bán tháng 12 ÷ (Available + Reserved + Inbound + Tổng hàng bán tháng 12). Tồn lấy ngày tồn mới nhất của acc. Rê chuột vào ô để xem số.', hang_dau: 'Theo kế hoạch: mỗi mẫu 100 cái', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
+      const GIAI = { gia: 'Giá bán hiện tại: bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price). Lấy giá trung bình ngày bán gần nhất (Sales ÷ Units) khi ngày đó sau bản chụp listing. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Tổng hàng bán tháng 12 ÷ (Available + Reserved + Inbound + Tổng hàng bán tháng 12). Tồn lấy ngày tồn mới nhất của acc. Rê chuột vào ô để xem số.', hang_dau: 'Số hàng ban đầu của mẫu, mặc định 100. Gõ số để sửa; xoá trắng là về 100. Dùng để tính Hàng còn lại theo KH, % hàng bán và kết luận hàng ở tab Dự báo', tong_hang: 'Available + Reserved + Inbound, theo file tồn mới nhất của acc', hanh_dong: 'Việc cần làm tiếp với mẫu này', ngay_hanh_dong: 'Ngày làm hành động tiếp theo. Gõ ngày hoặc bấm biểu tượng lịch để chọn; ngày đã qua hoặc là hôm nay được tô màu', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -521,7 +522,7 @@
         }
         if (kieu === 'tay') {
           const c = td(null, 'c-tay');
-          const o = el('textarea'); o.rows = 2; o.value = v || ''; o.setAttribute('aria-label', (f === 'danh_gia' ? 'Đánh giá ' : 'Ghi chú ') + r.ma);
+          const o = el('textarea'); o.rows = 2; o.value = v || ''; o.setAttribute('aria-label', TEN_COT[f] + ' ' + r.ma);
           o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
           o.addEventListener('input', () => henLuu(r, f, o));
           o.addEventListener('change', () => luuNgay(r, f, o));
@@ -531,13 +532,36 @@
         if (kieu === 'tay-so') {
           /* Plan mỗi ngày của mẫu ($) — dùng ở tab So sánh tổng quan (Đạt plan ngày) */
           const c = td(null, 'c-tay c-tay-so');
-          const o = el('input'); o.type = 'text'; o.inputMode = 'decimal'; o.value = v ?? ''; o.placeholder = '$';
+          const hd = f === 'hang_dau';
+          const o = el('input'); o.type = 'text'; o.inputMode = hd ? 'numeric' : 'decimal'; o.value = v ?? ''; o.placeholder = hd ? String(DG.HANG_DAU) : '$';
           o.setAttribute('aria-label', TEN_COT[f] + ' ' + r.ma);
           o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
-          const sach = () => { const t = o.value.replace(/[$,\s]/g, ''); if (t && !Number.isFinite(Number(t))) { o.value = ''; return; } o.value = t; };
-          o.addEventListener('input', () => henLuu(r, f, o));
-          o.addEventListener('change', () => { sach(); luuNgay(r, f, o); });
+          const sach = () => { const t = o.value.replace(/[$,\s]/g, ''); if (t && (!Number.isFinite(Number(t)) || (hd && Number(t) < 0))) { o.value = ''; return; } o.value = hd && t ? String(Math.round(Number(t))) : t; };
+          if (hd) {
+            /* Hàng ban đầu: chỉ lưu khi gõ xong (Enter / rời ô), rồi tính lại Hàng còn lại theo KH, % hàng bán, kết luận hàng */
+            o.addEventListener('change', async () => {
+              sach();
+              const moi = o.value === '' || Number(o.value) === DG.HANG_DAU ? '' : o.value;
+              if (String(r.hang_dau) === (moi || String(DG.HANG_DAU))) { o.value = String(r.hang_dau); return; }
+              await luuTay(r, f, moi, o);
+              if (!o.classList.contains('loi')) giuCuonChinh(() => dash.setSources({ danh_gia_tay: dash.data('danh_gia_tay').data }));
+            });
+          } else {
+            o.addEventListener('input', () => henLuu(r, f, o));
+            o.addEventListener('change', () => { sach(); luuNgay(r, f, o); });
+          }
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); } });
+          c.append(o); KEO.gan(c, f, ri, o); continue;
+        }
+        if (kieu === 'tay-ngay') {
+          /* Ngày hành động: gõ ngày hoặc chọn trên lịch; tới hạn (hôm nay hoặc đã qua) thì tô màu */
+          const c = td(null, 'c-tay c-tay-ngay');
+          const o = el('input'); o.type = 'date'; o.value = /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
+          o.setAttribute('aria-label', TEN_COT[f] + ' ' + r.ma);
+          o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
+          const toiHan = () => { const h = DG.homNayLA ? DG.homNayLA() : new Date().toISOString().slice(0, 10); c.classList.toggle('toi-han', !!o.value && o.value <= h); };
+          toiHan();
+          o.addEventListener('change', () => { toiHan(); luuNgay(r, f, o); });
           c.append(o); KEO.gan(c, f, ri, o); continue;
         }
         if (kieu === 'btn') {
@@ -563,7 +587,7 @@
           const tb = el('div', 'pbar'), fill = el('span', 'pbar-fill');
           fill.style.width = Math.max(0, Math.min(100, v * 100)) + '%';
           tb.append(fill); c.append(tb, el('span', 'pbar-so', NB.fP(v)));
-          c.title = `Đã bán ${NB.fN(r.mua_units)} / tổng hàng theo KH ${NB.fN(DG.HANG_DAU + (r.di_hang || 0))}`;
+          c.title = `Đã bán ${NB.fN(r.mua_units)} / tổng hàng theo KH ${NB.fN((r.hang_dau ?? DG.HANG_DAU) + (r.di_hang || 0))}`;
           continue;
         }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'usd2' ? d3.format('$,.2f')(v).replace('$-', '-$') : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
@@ -588,7 +612,7 @@
       frag.append(tr);
     }
     /* Dòng Tổng (các dòng đang hiện, theo bộ lọc) — dính ở đáy khung bảng */
-    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', di_hang: 'n', hang_dau: 'n', con_lai_kh: 'n' };
+    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', tong_hang: 'n', di_hang: 'n', hang_dau: 'n', con_lai_kh: 'n' };
     const trT = el('tr', 'dong-tong');
     let daGhiTen = false;
     for (const [f, , kieu] of cotHien()) {

@@ -302,8 +302,9 @@ dash.calc('xem_khop', {
 dash.calc('theo_doi', {
   title: 'Mẫu đang quản lý',
   description: 'Mỗi mẫu trong danh sách quản lý: đã bán từ 01/11, 7 ngày gần nhất, TACoS, nhóm BCG, mẫu 2025 khớp nhất và dự báo orders còn lại theo khớp đường.',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg', 'ton_kho', 'du_bao_tay', 'di_sl'],
-  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg, ton_kho, du_bao_tay, di_sl) => {
+  inputs: ['mau_quan_ly', 'asin_ngay', 'khop', 'mo_hinh', 'bcg', 'ton_kho', 'du_bao_tay', 'di_sl', 'danh_gia_tay'],
+  fn: (mau_quan_ly, asin_ngay, khop, mo_hinh, bcg, ton_kho, du_bao_tay, di_sl, danh_gia_tay) => {
+    const HD = DG.bangHangDau(danh_gia_tay);
     const DI = new Map();
     for (const d of di_sl) DI.set(d.acc + '|' + d.asin, (DI.get(d.acc + '|' + d.asin) ?? 0) + Number(d.so_luong || 0));
     const acc = dash.params().acc ?? '630PM';
@@ -339,8 +340,8 @@ dash.calc('theo_doi', {
       const da_ban = o?.units ?? 0;
       const ls = TAY.get(k) || [], tay = ls.length ? ls.at(-1).so_luong : null;
       const ton_tt = TON.has(k) ? TON.get(k) : null;
-      /* Ước lượng hàng theo KẾ HOẠCH, không theo tồn thực tế: còn lại = ban đầu (100) + đã đi thêm − đã bán cả mùa */
-      const di = DI.get(k) ?? 0, ton = DG.HANG_DAU + di - da_ban;
+      /* Ước lượng hàng theo KẾ HOẠCH, không theo tồn thực tế: còn lại = ban đầu (mặc định 100, sửa ở tab Đánh giá) + đã đi thêm − đã bán cả mùa */
+      const hd = HD.get(k) ?? DG.HANG_DAU, di = DI.get(k) ?? 0, ton = hd + di - da_ban;
       /* Nhu cầu còn lại = dự báo chỉnh tay nếu có, không thì dự báo theo đường xu hướng (khớp mẫu 2025) */
       const can = tay ?? kh?.du_bao_units ?? null;
       const toc = (o?.u7 ?? 0) / 7;
@@ -351,7 +352,7 @@ dash.calc('theo_doi', {
         ngay_dau: kh?.ngay_dau ?? null, d_co_so: kh?.d_co_so ?? null, d_thap: kh?.d_thap ?? null, d_cao: kh?.d_cao ?? null,
         tin_cay_khop: kh?.tin_cay_khop ?? null, toc_7: kh?.toc_7 ?? (o?.u7 ?? 0) / 7,
         he_tay: tay != null && kh?.du_bao_units > 0 ? tay / kh.du_bao_units : tay === 0 ? 0 : 1,
-        ton, ton_tt, hang_dau: DG.HANG_DAU, di_hang: di, du_bao_tay: tay, du_bao_dung: can, lich_su_tay: ls, chenh: ton != null && can != null ? ton - can : null,
+        ton, ton_tt, hang_dau: hd, di_hang: di, du_bao_tay: tay, du_bao_dung: can, lich_su_tay: ls, chenh: ton != null && can != null ? ton - can : null,
         ngay_du_ban: toc > 0 ? Math.max(0, Math.round(ton / toc)) : null, ket_luan,
         ma: m.ma, acc: m.acc, asin: m.asin, sku: m.sku, niche: m.niche, chay_ads: m.chay_ads, anh: m.anh || '', anh_v: m.anh_v || 0,
         units_cs: b?.units ?? 0, sales_cs: b?.sales ?? 0, tang_tuong_doi: b?.tang_tuong_doi ?? null, moi: !!b?.moi, tacos_cs: b?.tacos ?? null, bien_lai: b?.bien_lai ?? null,

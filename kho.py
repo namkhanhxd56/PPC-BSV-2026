@@ -549,7 +549,7 @@ def them_mau(d: dict) -> dict:
     return {"acc": acc, "asin": asin}
 
 
-TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay", "plan_gross", "plan_spend", "plan_units"}  # plan_*: plan Gross / Ads spend mỗi ngày của từng mẫu (tab So sánh)
+TRUONG_TAY = {"danh_gia", "ghi_chu_tay", "nhom_tay", "plan_gross", "plan_spend", "plan_units", "hang_dau", "hanh_dong", "ngay_hanh_dong"}  # plan_*: plan Gross / Ads spend mỗi ngày của từng mẫu (tab So sánh)
 
 
 def luu_du_bao_tay(d: dict, nguoi: str) -> dict:

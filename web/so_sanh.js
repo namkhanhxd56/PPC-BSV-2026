@@ -146,9 +146,10 @@
       for (const x of disl) DI[x.acc + '|' + x.asin] = (DI[x.acc + '|' + x.asin] || 0) + (Number(x.so_luong) || 0);
       const thr = nguongHang();
       const hang0 = (window.DG && DG.HANG_DAU) || 100;
+      const HD = window.DG?.bangHangDau ? DG.bangHangDau(tay) : new Map();
       return [...R.entries()].map(([k, o]) => {
         const m = o.m, t = T.get(k), onHand = t ? (Number(t.av) || 0) + (Number(t.res) || 0) : null;
-        const p = P[k] || {}, dat = hang0 + (DI[k] || 0);
+        const p = P[k] || {}, dat = (HD.get(k) ?? hang0) + (DI[k] || 0);
         const banOn = onHand ? o.uCuoi / onHand : null;
         const moi = !o.ads_mua;  /* Mã mới: chưa từng có spend tới ngày đang xem */
         const g = o.gross, yG = o.yG;
