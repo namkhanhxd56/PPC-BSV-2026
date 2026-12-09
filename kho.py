@@ -169,8 +169,6 @@ def khoi_tao() -> None:
           PRIMARY KEY (acc, ngay));
         CREATE TABLE IF NOT EXISTS cogs (
           loai TEXT, khoa TEXT, acc TEXT, tu_ngay TEXT, gia REAL, PRIMARY KEY (loai, khoa, acc, tu_ngay));
-        CREATE TABLE IF NOT EXISTS pg_ton_ngay (
-          acc TEXT, ngay TEXT, asin TEXT, av INTEGER, res INTEGER, inb INTEGER, PRIMARY KEY (acc, ngay, asin));
         CREATE TABLE IF NOT EXISTS pg_sale (
           acc TEXT, ngay TEXT, asin TEXT, sales REAL, units INTEGER, orders INTEGER, PRIMARY KEY (acc, ngay, asin));
         CREATE TABLE IF NOT EXISTS pg_ads (
@@ -1259,10 +1257,6 @@ def du_lieu() -> dict:
                                 "cpc": chia(r["ad_spent"], r["clicks"]), "tacos": chia(r["ad_spent"], r["sales"]) * 100,
                                 "roas": chia(r["ppc_sales"], r["ad_spent"]), "ppc_acos": chia(r["ad_spent"], r["ppc_sales"]), "nguon": "postgres"})
         ads_acc.sort(key=lambda r: r["ngay"])
-        # Tồn theo ngày (Postgres FbaInventoryHistory) của mẫu quản lý: [acc, asin, ngay, Available + Reserved + Inbound]
-        ton_ngay = [[r["acc"], r["asin"], r["ngay"], (r["av"] or 0) + (r["res"] or 0) + (r["inb"] or 0)]
-                    for r in c.execute("SELECT * FROM pg_ton_ngay WHERE ngay >= ? ORDER BY acc, asin, ngay", (nam_nay + "-10-25",))
-                    if (r["acc"], r["asin"]) in ql]
         ngay_file_lai = sorted({(r[0], r[1]) for r in c.execute("SELECT DISTINCT acc, ngay FROM sb WHERE ngay >= ?", (nam_nay + "-01-01",))})
         di_sl = [[r["acc"], r["asin"], r["lan"], r["so_luong"]] for r in c.execute("SELECT * FROM di_sl")]
         tay = [[r["acc"], r["asin"], r["truong"], r["gia_tri"]] for r in c.execute("SELECT * FROM danh_gia_tay")]
@@ -1296,7 +1290,6 @@ def du_lieu() -> dict:
         "nguon_ton": nguon,
         "nguon_sale": {"pham_vi": {a: {"tu": t, "den": d} for a, (t, d) in pv.items()}, "dong_bo": _trang_thai_pg(c), "hom_nay": _trang_thai_pg(c, "pg_hom_nay")},
         "ngay_file_lai": [list(x) for x in ngay_file_lai],
-        "ton_ngay": ton_ngay,
         "tong_store": tong_store,
         "lai_cogs": {**lai_cogs, "phi_cai_acc": {a_: round(v, 2) for a_, v in phi_acc.items()},
                      "tacos_acc": {a_: round(v, 4) for a_, v in tacos_acc.items()}, "dong_ads_uoc": lai_cogs_ads_uoc},
@@ -1312,7 +1305,7 @@ def loc_du_an(d: dict, ten: str) -> dict:
     giu = lambda a, nam: a == "Toàn bộ store" or str(nam) == "2025" or a in acc
     d["ngay"] = [r for r in d["ngay"] if giu(r[0], r[1])]
     d["asin_ngay"] = [r for r in d["asin_ngay"] if giu(r[0], r[1])]
-    for k in ("ads_ngay", "san_pham", "ton_kho", "di_sl", "du_bao_tay", "ngay_file_lai", "ton_ngay"):
+    for k in ("ads_ngay", "san_pham", "ton_kho", "di_sl", "du_bao_tay", "ngay_file_lai"):
         d[k] = [r for r in d.get(k) or [] if r[0] in acc]
     d["ads_acc"] = [r for r in d.get("ads_acc") or [] if r.get("acc") in acc]
     d["ds_acc"] = [a for a in d.get("ds_acc") or [] if a in acc]

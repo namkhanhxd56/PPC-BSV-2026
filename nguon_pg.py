@@ -139,23 +139,6 @@ def du_lieu(ep: bool = False) -> dict | None:
         return {**_dem["acc"], "ton": _dem["ton"], "loi": _dem["loi"]}
 
 
-def ton_ngay(acc_id: str, asins: list[str], tu: str) -> list[dict]:
-    """Tồn theo ngày của nhiều ASIN (FbaInventoryHistory, SKU → ASIN qua bảng snapshot): ngày, asin, onhand, reserved, inbound.
-    Dùng cho cột "Hàng giảm" — tổng hàng giảm mỗi ngày ≈ số cái bán ra khi không còn đi thêm hàng."""
-    if not _CO or not asins:
-        return []
-    return db_pg.truy_van("""
-        WITH k AS (SELECT DISTINCT s."skuId", upper(s.asin) AS asin FROM "FbaInventorySnapshot" s
-                   WHERE s."amazonAccountId" = %s AND upper(s.asin) = ANY(%s))
-        SELECT h.date::date AS ngay, k.asin,
-               COALESCE(sum(h.onhand), 0) AS onhand, COALESCE(sum(h.reserved), 0) AS reserved,
-               COALESCE(sum(h.inbound), 0) AS inbound
-        FROM "FbaInventoryHistory" h JOIN k ON k."skuId" = h."skuId"
-        WHERE h."amazonAccountId" = %s AND h.date >= %s
-        GROUP BY 1, 2
-    """, (acc_id, [a.upper() for a in asins], acc_id, tu))
-
-
 def lich_su_ton(acc_id: str, asin: str, tu: str = "2026-10-01") -> list[dict]:
     """Tồn theo ngày của 1 ASIN (FbaInventoryHistory không có cột asin → lấy skuId của ASIN ở bảng snapshot)."""
     if not _CO:

@@ -74,25 +74,9 @@ const DG = (() => {
 
 dash.calc('dg_bang', {
   title: 'Đánh giá từng mẫu quản lý',
-  inputs: ['mau_quan_ly', 'asin_ngay', 'ads_ngay', 'di_sl', 'danh_gia_tay', 'mo_hinh', 'khop', 'bcg', 'ton_kho', 'ton_ngay'],
-  fn: (mau_quan_ly, asin_ngay, ads_ngay, di_sl, danh_gia_tay, mo_hinh, khop, bcg, ton_kho, ton_ngay) => {
+  inputs: ['mau_quan_ly', 'asin_ngay', 'ads_ngay', 'di_sl', 'danh_gia_tay', 'mo_hinh', 'khop', 'bcg', 'ton_kho'],
+  fn: (mau_quan_ly, asin_ngay, ads_ngay, di_sl, danh_gia_tay, mo_hinh, khop, bcg, ton_kho) => {
     const K = DG.khoang(mo_hinh);
-    /* Hàng giảm mỗi ngày: tổng hàng (Available + Reserved + Inbound, Postgres FbaInventoryHistory) ngày trước − ngày này.
-       Không còn đi thêm hàng nên mỗi cái giảm ≈ 1 cái bán ra; hàng chuyển Inbound → Reserved → Available không làm đổi tổng.
-       Tổng tăng = hàng nhập thêm / khách trả, không tính là bán. Ngày thiếu số thì phần giảm dồn vào ngày có số kế tiếp. */
-    const GIAM = new Map();
-    {
-      let k0 = null, truoc = null;
-      for (const [a, s, d, t] of ton_ngay || []) {
-        const k = a + '|' + s;
-        if (k !== k0) { k0 = k; truoc = null; GIAM.set(k, {}); }
-        if (truoc) {
-          const gop = Math.round((Date.parse(d) - Date.parse(truoc[0])) / 864e5);
-          GIAM.get(k)[d] = { giam: Math.max(0, truoc[1] - t), them: Math.max(0, t - truoc[1]), tong: t, gop };
-        } else GIAM.get(k)[d] = { giam: null, them: 0, tong: t, gop: 0 };
-        truoc = [d, t];
-      }
-    }
     const list = mau_quan_ly.filter((m) => K.acc === 'Tất cả' || m.acc === K.acc);
     const key = (a, s) => a + '|' + s;
     const R = new Map(list.map((m) => [key(m.acc, m.asin), {
@@ -146,9 +130,6 @@ dash.calc('dg_bang', {
     return [...R.values()].map((o) => {
       const kh = KH.get(key(o.acc, o.asin)), rk = DG.rankCua(o.asin);
       const gia = o.mua_units ? o.mua_sales / o.mua_units : null;
-      const gm = GIAM.get(key(o.acc, o.asin)) || {};
-      let hang_giam = null, hang_them = 0;
-      for (const [d, x] of Object.entries(gm)) if (d >= K.tu && d <= K.den && x.giam != null) { hang_giam = (hang_giam || 0) + x.giam; hang_them += x.them; }
       return {
         ngay_co_so: cuoiAcc[o.acc] || null,
         ma: o.ma, acc: o.acc, nguoi: o.nguoi || 'Nguyễn Khánh', asin: o.asin, sku: o.sku_amz || o.sku, gia: o.gia ?? null, gia_ngay: o.gia_ngay, gia_nguon: o.gia_nguon, gia_ct: o.gia_ct, niche: o.niche, chay_ads: o.chay_ads, ghi_chu: o.ghi_chu,
@@ -171,7 +152,6 @@ dash.calc('dg_bang', {
            % đã bán = đã bán cả mùa ÷ (ban đầu + đã đi thêm) = đã bán ÷ (đã bán + còn lại theo KH) */
         hang_dau: DG.hangDau(o.tay.hang_dau), con_lai_kh: o.di_hang + DG.hangDau(o.tay.hang_dau) - o.mua_units,
         /* Tổng hàng thực = Available + Reserved + Inbound (file tồn mới nhất của acc) */
-        hang_giam, hang_them, giam_ngay: gm,
         tong_hang: o.ton ? (Number(o.ton.av) || 0) + (Number(o.ton.res) || 0) + (Number(o.ton.inb) || 0) : null,
         hanh_dong: o.tay.hanh_dong ?? '', ngay_hanh_dong: o.tay.ngay_hanh_dong ?? '',
         /* % đã bán T12 = bán tháng 12 ÷ (Available + Reserved + Inbound + bán tháng 12); chưa có file tồn thì để trống */
