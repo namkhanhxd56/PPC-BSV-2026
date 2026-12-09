@@ -90,6 +90,7 @@ def dong_bo(ly_do: str = "tay") -> dict:
                     for ng, x in tong.items()])
                 c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, TU_NGAY, den))
             ket_qua[acc] = {"dong_sale": len(d["sale"]), "dong_ads": len(d["ads"]), "ngay_acc": len(tong)}
+            ket_qua[acc]["ton_ngay"] = _keo_ton_ngay(acc, acc_id, asins, "2026-10-25")
             # Đơn từng dòng (giá thật + đơn pending chưa có giá). Lỗi ở đây không làm hỏng phần sale/ads đã lấy.
             try:
                 don = nguon_pg.don_hang(acc_id, TU_NGAY, den, asins)
@@ -186,6 +187,19 @@ def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
             "co_gia_don": sum(1 for x in ds if x[9] is not None), "loi_listing": loi_listing, "loi_don": None if don is not None else "không đọc được đơn"}
 
 
+def _keo_ton_ngay(acc: str, acc_id: str, asins: list[str], tu: str) -> dict:
+    """Tồn theo ngày từ tu đến nay → pg_ton_ngay (thay các ngày đó). Lỗi thì giữ số cũ."""
+    try:
+        rows = nguon_pg.ton_ngay(acc_id, asins, tu)
+    except Exception as e:
+        return {"loi": nguon_pg._chan_doan(str(e))[:300]}
+    with kho._khoa, kho.ket_noi() as c:
+        c.execute("DELETE FROM pg_ton_ngay WHERE acc=? AND ngay>=?", (acc, tu))
+        c.executemany("INSERT OR REPLACE INTO pg_ton_ngay VALUES (?,?,?,?,?,?)",
+                      [(acc, str(r["ngay"])[:10], r["asin"], int(r["onhand"]), int(r["reserved"]), int(r["inbound"])) for r in rows])
+    return {"dong": len(rows)}
+
+
 def tai_lai_gia(acc: str, asin: str) -> dict:
     """Nút ↻ ở cột Giá: kéo ngay giá listing của 1 ASIN từ Postgres (ListingVersion), không chờ vòng 15 phút."""
     asin = (asin or "").strip().upper()
@@ -256,9 +270,12 @@ def dong_bo_hom_nay(ly_do: str = "tay") -> dict:
                 if not r_ or (r_[1] or "") < ngay:
                     c.execute("INSERT OR REPLACE INTO pg_pham_vi VALUES (?,?,?)", (acc, (r_[0] if r_ else TU_NGAY), ngay))
             gia_kq = _keo_gia(acc, acc_id, asins)
+            with kho.ket_noi() as c:  # lần đầu (chưa có tồn theo ngày của acc) thì kéo cả mùa, sau đó chỉ 3 ngày gần nhất
+                co_ton = c.execute("SELECT 1 FROM pg_ton_ngay WHERE acc=? LIMIT 1", (acc,)).fetchone()
+            ton_kq = _keo_ton_ngay(acc, acc_id, asins, (dt.date.fromisoformat(ngay) - dt.timedelta(days=3)).isoformat() if co_ton else "2026-10-25")
             khong_huy = [r for r in don if "cancel" not in (r["trang_thai"] or "").lower()]
             ket_qua[acc] = {"units_don": sum(int(r["so_luong"]) for r in khong_huy), "tien_don": round(sum(float(r["tien"]) for r in khong_huy), 2),
-                            "ads": round(sum(float(r["spend"]) for r in d["ads"]), 2), "dong_sale": len(d["sale"]), "gia": gia_kq}
+                            "ads": round(sum(float(r["spend"]) for r in d["ads"]), 2), "dong_sale": len(d["sale"]), "gia": gia_kq, "ton_ngay": ton_kq}
         tt = {"luc": kho.bay_gio(), "ly_do": ly_do, "ngay": ngay, "ket_qua": ket_qua, "loi": loi,
               "giay": round(time.time() - bat_dau, 1), "ok": bool(ket_qua)}
     except Exception as e:

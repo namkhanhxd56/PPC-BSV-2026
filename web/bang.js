@@ -41,7 +41,7 @@
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nguoi', 'Người QL', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['hanh_dong', 'Hành động tiếp theo', 'tay', true], ['ngay_hanh_dong', 'Ngày hành động', 'tay-ngay', true],
-    ['sales', 'Sale ($)', 'usd', true], ['units', 'Units', 'n', true], ['don_ngay', 'Units/ngày', 'n1', true],
+    ['sales', 'Sale ($)', 'usd', true], ['units', 'Units', 'n', true], ['don_ngay', 'Units/ngày', 'n1', true], ['hang_giam', 'Hàng giảm (ước bán)', 'n', true],
     ['NGAY', 'Units / Ads mỗi ngày', 'nhom-ngay', false],
     ['ads', 'Ads spend', 'usd2', true],
     ['orders_ads_pct', 'Ord ads/Total', 'oat', true], ['tacos', 'TACoS', 'p', true], ['ctr', 'CTR', 'p2', true], ['cr_ads', 'CR', 'p', true],
@@ -181,7 +181,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { gia: 'Giá bán hiện tại: bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price). Lấy giá trung bình ngày bán gần nhất (Sales ÷ Units) khi ngày đó sau bản chụp listing. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Tổng hàng bán tháng 12 ÷ (Available + Reserved + Inbound + Tổng hàng bán tháng 12). Tồn lấy ngày tồn mới nhất của acc. Rê chuột vào ô để xem số.', hang_dau: 'Số hàng ban đầu của mẫu, mặc định 100. Gõ số để sửa; xoá trắng là về 100. Dùng để tính Hàng còn lại theo KH, % hàng bán và kết luận hàng ở tab Dự báo', tong_hang: 'Available + Reserved + Inbound, theo file tồn mới nhất của acc', hanh_dong: 'Việc cần làm tiếp với mẫu này', ngay_hanh_dong: 'Ngày làm hành động tiếp theo. Gõ ngày hoặc bấm biểu tượng lịch để chọn; ngày đã qua hoặc là hôm nay được tô màu', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
+      const GIAI = { gia: 'Giá bán hiện tại: bản chụp listing (Sale price nếu khác 0 và đang trong hạn, không thì Your Price). Lấy giá trung bình ngày bán gần nhất (Sales ÷ Units) khi ngày đó sau bản chụp listing. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Tổng hàng bán tháng 12 ÷ (Available + Reserved + Inbound + Tổng hàng bán tháng 12). Tồn lấy ngày tồn mới nhất của acc. Rê chuột vào ô để xem số.', hang_dau: 'Số hàng ban đầu của mẫu, mặc định 100. Gõ số để sửa; xoá trắng là về 100. Dùng để tính Hàng còn lại theo KH, % hàng bán và kết luận hàng ở tab Dự báo', tong_hang: 'Available + Reserved + Inbound, theo file tồn mới nhất của acc', hang_giam: 'Tổng hàng (Available + Reserved + Inbound) giảm bao nhiêu trong khoảng ngày đang xem, cộng từng ngày. Không còn đi thêm hàng nên mỗi cái giảm ≈ 1 cái bán ra — so với cột Units để kiểm tra. Ngày tổng hàng tăng (nhập thêm, khách trả) không tính. Rê chuột vào ô để xem từng ngày', hanh_dong: 'Việc cần làm tiếp với mẫu này', ngay_hanh_dong: 'Ngày làm hành động tiếp theo. Gõ ngày hoặc bấm biểu tượng lịch để chọn; ngày đã qua hoặc là hôm nay được tô màu', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -592,7 +592,12 @@
         }
         const txt = v == null ? '—' : kieu === 'usd' ? NB.fUSD(v) : kieu === 'usd2' ? d3.format('$,.2f')(v).replace('$-', '-$') : kieu === 'n' ? NB.fN(v) : kieu === 'n1' ? d3.format(',.1f')(v) : kieu === 'p' ? NB.fP(v) : kieu === 'p2' ? d3.format('.2%')(v) : v;
         const c = td(txt);
-        if (f === 'pct_ban' && r.ton_ngay) {
+        if (f === 'hang_giam' && r.giam_ngay) {
+        const dong = Object.entries(r.giam_ngay).filter(([d, x]) => d >= (dash.data('dg_tong').data?.[0]?.tu || '') && d <= (dash.data('dg_tong').data?.[0]?.den || '9') && x.giam != null)
+          .map(([d, x]) => `${dmy(d)}: −${x.giam}${x.them ? ` (+${x.them} nhập)` : ''}${x.gop > 1 ? ` (gộp ${x.gop} ngày)` : ''} · bán ${NB.fN(r.theo_ngay?.[d] ?? 0)} · còn ${NB.fN(x.tong)}`);
+        c.title = dong.length ? 'Hàng giảm từng ngày (tổng hàng hôm trước − hôm nay) · units bán cùng ngày:\n' + dong.join('\n') : 'Chưa có số tồn theo ngày trong khoảng này';
+      }
+      if (f === 'pct_ban' && r.ton_ngay) {
         c.title = `Bán T12 ${NB.fN(r.t12_units)} ÷ (Available ${NB.fN(r.ton_av)} + Reserved ${NB.fN(r.ton_res)} + Inbound ${NB.fN(r.ton_in)} + bán T12 ${NB.fN(r.t12_units)}) · tồn ngày ${r.ton_ngay.split('-').reverse().join('/')}`;
       }
       if (f === 'gia' && r.gia_ngay) {
@@ -612,7 +617,7 @@
       frag.append(tr);
     }
     /* Dòng Tổng (các dòng đang hiện, theo bộ lọc) — dính ở đáy khung bảng */
-    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', tong_hang: 'n', di_hang: 'n', hang_dau: 'n', con_lai_kh: 'n' };
+    const CONG = { sales: 'usd2', units: 'n', loi_nhuan: 'usd2', lai_uoc: 'usd2', ton_av: 'n', ton_res: 'n', ton_in: 'n', tong_hang: 'n', hang_giam: 'n', di_hang: 'n', hang_dau: 'n', con_lai_kh: 'n' };
     const trT = el('tr', 'dong-tong');
     let daGhiTen = false;
     for (const [f, , kieu] of cotHien()) {

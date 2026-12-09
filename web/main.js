@@ -31,6 +31,7 @@ window.API = (() => {
         d.du_bao_tay = (d.du_bao_tay || []).filter((r) => acc.has(r[0]));
         d.ds_acc = (d.ds_acc || []).filter((a) => acc.has(a));
         d.ngay_file_lai = (d.ngay_file_lai || []).filter(([a]) => acc.has(a));
+        d.ton_ngay = (d.ton_ngay || []).filter(([a]) => acc.has(a));
         if (d.nguon_sale?.pham_vi) d.nguon_sale.pham_vi = Object.fromEntries(Object.entries(d.nguon_sale.pham_vi).filter(([a]) => acc.has(a)));
       }
       dash.setSources({
@@ -41,7 +42,7 @@ window.API = (() => {
         danh_gia_tay: (d.danh_gia_tay || []).map(([acc, asin, truong, gia_tri]) => ({ acc, asin, truong, gia_tri })),
         du_bao_tay: (d.du_bao_tay || []).map(([acc, asin, so_luong, du_bao_mo_hinh, ton, ghi_chu, nguoi, luc]) => ({ acc, asin, so_luong, du_bao_mo_hinh, ton, ghi_chu, nguoi, luc })),
         tai_len: d.tai_len, tong_store: d.tong_store || {}, pham_vi: { ...d.pham_vi, nguon_ton: d.nguon_ton || { loai: 'file' }, nguon_sale: d.nguon_sale || {} },
-        nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [], lai_cogs: d.lai_cogs || {},
+        nguon_sale: d.nguon_sale || {}, ngay_file_lai: d.ngay_file_lai || [], lai_cogs: d.lai_cogs || {}, ton_ngay: d.ton_ngay || [],
       }, 'ok');
     } catch (e) {
       dash.setStatus('error');
