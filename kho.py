@@ -201,7 +201,7 @@ def khoi_tao() -> None:
         if "van_tay" not in {r[1] for r in c.execute("PRAGMA table_info(tai_len)")}:
             c.execute("ALTER TABLE tai_len ADD COLUMN van_tay TEXT DEFAULT ''")
         cot_gia = {r[1] for r in c.execute("PRAGMA table_info(pg_gia)")}
-        for ten_, kieu_ in (("don_gia", "REAL"), ("don_luc", "TEXT")):
+        for ten_, kieu_ in (("don_gia", "REAL"), ("don_luc", "TEXT"), ("fba_your", "REAL"), ("fba_sale", "REAL"), ("fba_luc", "TEXT")):
             if ten_ not in cot_gia:
                 c.execute(f"ALTER TABLE pg_gia ADD COLUMN {ten_} {kieu_}")
         cot = {r[1] for r in c.execute("PRAGMA table_info(mau)")}
@@ -397,11 +397,21 @@ def trang_thai_anh() -> dict:
 
 
 def gia_hien_tai(c) -> dict:
-    """(acc, asin) → (giá, ngày chụp, 'listing', chi tiết). Chỉ lấy giá listing trên Postgres (ListingVersion, bản chụp
-    mới nhất): Sale price nếu có (> 0, đang trong hạn), không thì Your Price. Không dùng giá đơn hay Sales ÷ Units."""
+    """(acc, asin) → (giá, ngày chụp, nguồn, chi tiết). Ưu tiên báo cáo tồn FBA mới nhất (FbaInventorySnapshot, Amazon
+    cập nhật mỗi ngày): salesPrice nếu > 0, không thì yourPrice. ASIN chưa có giá FBA thì dùng bản chụp listing
+    (ListingVersion): Sale price nếu có (> 0, đang trong hạn), không thì Your Price."""
+    dmy = lambda x: "/".join(reversed(x[:10].split("-"))) if x else "—"
     gia = {}
-    for r in c.execute("SELECT * FROM pg_gia WHERE gia IS NOT NULL"):
+    for r in c.execute("SELECT * FROM pg_gia"):
         r = dict(r)
+        fs, fy = r.get("fba_sale") or 0, r.get("fba_your") or 0
+        if fs > 0 or fy > 0:
+            ct = f"Báo cáo tồn FBA {dmy(r.get('fba_luc'))}: Your Price " + (f"${fy:.2f}" if fy > 0 else "—")
+            ct += f" · Sale ${fs:.2f}" if fs > 0 else " · không có Sale price"
+            gia[(r["acc"], r["asin"])] = (fs if fs > 0 else fy, (r.get("fba_luc") or "")[:10], "fba", ct)
+            continue
+        if r.get("gia") is None:
+            continue
         ct = f"Your Price ${r['your_price']:.2f}" if r.get("your_price") is not None else "chưa có Your Price"
         if r.get("sale_price") is not None:
             ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r.get("sale_het_han") else "")

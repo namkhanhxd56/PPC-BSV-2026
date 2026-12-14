@@ -156,7 +156,11 @@ def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
         don = {r["asin"]: r for r in nguon_pg.gia_don_moi(acc_id, asins)}
     except Exception as e:
         don = None
-    if rows is None and don is None:
+    try:
+        fba = {r["asin"]: r for r in nguon_pg.gia_fba(acc_id, asins)}
+    except Exception as e:
+        fba = None
+    if rows is None and don is None and fba is None:
         return {"loi": loi_listing}
     rows = rows or []
     chon = {}  # 1 ASIN có thể có nhiều SKU: ưu tiên SKU có giá, rồi bản chụp mới nhất
@@ -169,21 +173,27 @@ def _keo_gia(acc: str, acc_id: str, asins: list[str]) -> dict:
     bay = kho.bay_gio()
     rong = {"gia": None, "your_price": None, "sale_price": None, "loai": None, "sale_het_han": False}
     ds = []
-    for a in sorted(set(chon) | set(don or {})):
+    for a in sorted(set(chon) | set(don or {}) | set(fba or {})):
         _, g, luc = chon.get(a, (None, rong, ""))
         d = (don or {}).get(a)
+        f = (fba or {}).get(a) or {}
         ds.append((acc, a, g["gia"], g["your_price"], g["sale_price"], g["loai"], int(g["sale_het_han"]), luc, bay,
-                   round(float(d["gia"]), 2) if d else None, (d["luc"] if d else None)))
+                   round(float(d["gia"]), 2) if d else None, (d["luc"] if d else None),
+                   f.get("your_price"), f.get("sale_price"), f.get("luc")))
     with kho._khoa, kho.ket_noi() as c:
         if don is None:  # lỗi đọc đơn: giữ giá đơn lần trước
             cu = {r["asin"]: (r["don_gia"], r["don_luc"]) for r in c.execute("SELECT asin, don_gia, don_luc FROM pg_gia WHERE acc=?", (acc,))}
-            ds = [x[:9] + cu.get(x[1], (None, None)) for x in ds]
+            ds = [x[:9] + cu.get(x[1], (None, None)) + x[11:] for x in ds]
         if rows == [] and loi_listing:  # lỗi đọc listing: giữ giá listing lần trước
             cu = {r["asin"]: tuple(r)[2:8] for r in c.execute("SELECT asin, acc, gia, your_price, sale_price, loai, sale_het_han, luc_chup FROM pg_gia WHERE acc=?", (acc,))}
             ds = [(x[0], x[1]) + (cu[x[1]] if x[1] in cu else x[2:8]) + x[8:] for x in ds]
-        c.executemany("INSERT OR REPLACE INTO pg_gia (acc, asin, gia, your_price, sale_price, loai, sale_het_han, luc_chup, luc_keo, don_gia, don_luc) VALUES (?,?,?,?,?,?,?,?,?,?,?)", ds)
+        if fba is None:  # lỗi đọc báo cáo tồn FBA: giữ giá FBA lần trước
+            cu = {r["asin"]: (r["fba_your"], r["fba_sale"], r["fba_luc"]) for r in c.execute("SELECT asin, fba_your, fba_sale, fba_luc FROM pg_gia WHERE acc=?", (acc,))}
+            ds = [x[:11] + cu.get(x[1], (None, None, None)) for x in ds]
+        c.executemany("INSERT OR REPLACE INTO pg_gia (acc, asin, gia, your_price, sale_price, loai, sale_het_han, luc_chup, luc_keo, don_gia, don_luc, fba_your, fba_sale, fba_luc) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", ds)
     return {"so_asin": len(ds), "co_gia_listing": sum(1 for x in ds if x[2] is not None), "sale": sum(1 for x in ds if x[5] == "sale"),
-            "co_gia_don": sum(1 for x in ds if x[9] is not None), "loi_listing": loi_listing, "loi_don": None if don is not None else "không đọc được đơn"}
+            "co_gia_don": sum(1 for x in ds if x[9] is not None), "co_gia_fba": sum(1 for x in ds if (x[11] or 0) > 0 or (x[12] or 0) > 0),
+            "loi_fba": None if fba is not None else "không đọc được báo cáo tồn FBA", "loi_listing": loi_listing, "loi_don": None if don is not None else "không đọc được đơn"}
 
 
 def tai_lai_gia(acc: str, asin: str) -> dict:
@@ -203,7 +213,7 @@ def tai_lai_gia(acc: str, asin: str) -> dict:
     with kho.ket_noi() as c:
         g = kho.gia_hien_tai(c).get((acc, asin))
     if not g:
-        raise kho.LoiNhap("Postgres chưa có bản chụp listing có giá cho ASIN này")
+        raise kho.LoiNhap("Postgres chưa có giá FBA hay bản chụp listing cho ASIN này")
     return {"gia": round(g[0], 2), "gia_ngay": g[1], "gia_nguon": g[2], "gia_ct": g[3]}
 
 

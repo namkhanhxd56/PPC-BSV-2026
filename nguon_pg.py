@@ -302,6 +302,21 @@ def gia_listing(acc_id: str, asins: list[str]) -> list[dict]:
     """, (acc_id, asins))
 
 
+def gia_fba(acc_id: str, asins: list[str]) -> list[dict]:
+    """Giá trong báo cáo tồn FBA mới nhất (FbaInventorySnapshot, Amazon cập nhật mỗi ngày) của từng ASIN:
+    yourPrice, salesPrice. 1 ASIN nhiều SKU: lấy SKU chụp mới nhất có giá."""
+    if not asins:
+        return []
+    return db_pg.truy_van("""
+        SELECT DISTINCT ON (upper(s.asin)) upper(s.asin) AS asin, s."snapshotAt"::text AS luc,
+               s."yourPrice"::float AS your_price, s."salesPrice"::float AS sale_price
+        FROM "FbaInventorySnapshot" s
+        WHERE s."amazonAccountId" = %s AND upper(s.asin) = ANY(%s)
+          AND (COALESCE(s."yourPrice", 0) > 0 OR COALESCE(s."salesPrice", 0) > 0)
+        ORDER BY upper(s.asin), s."snapshotAt" DESC
+    """, (acc_id, asins))
+
+
 def gia_don_moi(acc_id: str, asins: list[str]) -> list[dict]:
     """Đơn có giá mới nhất (30 ngày gần đây, bỏ đơn huỷ) của từng ASIN: giá 1 cái = itemPrice ÷ quantity.
     Dùng khi bản chụp listing cũ hơn đơn (giá đổi ngoài bohcom.app nên ListingVersion không chụp lại)."""
