@@ -203,7 +203,7 @@ def tai_lai_gia(acc: str, asin: str) -> dict:
     with kho.ket_noi() as c:
         g = kho.gia_hien_tai(c).get((acc, asin))
     if not g:
-        raise kho.LoiNhap("chưa có bản listing, đơn hay ngày bán nào có giá cho ASIN này")
+        raise kho.LoiNhap("Postgres chưa có bản chụp listing có giá cho ASIN này")
     return {"gia": round(g[0], 2), "gia_ngay": g[1], "gia_nguon": g[2], "gia_ct": g[3]}
 
 

@@ -396,77 +396,16 @@ def trang_thai_anh() -> dict:
     return {**_tai_anh, "so_mau": tong, "co_file": sum(1 for a, s in ds if file_anh(a, s))}
 
 
-def chon_gia_pg(r) -> tuple | None:
-    """1 dòng pg_gia → (giá, ngày, nguồn, chi tiết). So thời điểm bản chụp listing với đơn có giá mới nhất: cái nào mới
-    hơn thì lấy (giá đổi ngoài bohcom.app thì ListingVersion không chụp lại → listing cũ, đơn mới phản ánh giá thật).
-    Cùng ngày mà không so được giờ thì tin listing."""
-    r = dict(r)
-    ct = f"Your Price ${r['your_price']:.2f}" if r.get("your_price") is not None else "chưa có Your Price"
-    if r.get("sale_price") is not None:
-        ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r.get("sale_het_han") else "")
-    lc, dl = (r.get("luc_chup") or ""), (r.get("don_luc") or "")
-    co_listing, co_don = r.get("gia") is not None, r.get("don_gia") is not None
-    if co_don and dl:
-        if not co_listing or not lc:
-            don_moi_hon = True
-        elif len(dl) > 10 and len(lc) > 10:
-            from datetime import datetime as _dt
-            def _t(x):
-                try:
-                    t = _dt.fromisoformat(x.replace("Z", "+00:00").replace(" ", "T"))
-                    return t if t.tzinfo else t.replace(tzinfo=__import__("datetime").timezone.utc)
-                except ValueError:
-                    return None
-            a_, b_ = _t(dl), _t(lc)
-            don_moi_hon = (a_ > b_) if a_ and b_ else dl[:10] > lc[:10]
-        else:
-            don_moi_hon = dl[:10] > lc[:10]
-        if don_moi_hon:
-            dmy = lambda x: "/".join(reversed(x[:10].split("-"))) if x else "—"
-            ghi = (f"Giá 1 cái của đơn mới nhất ({dmy(dl)}) — mới hơn bản chụp listing ({dmy(lc)}: {ct})" if co_listing
-                   else f"Giá 1 cái của đơn mới nhất ({dmy(dl)}) — Postgres chưa có bản chụp listing")
-            return (r["don_gia"], dl[:10], "don", ghi)
-    if co_listing:
-        return (r["gia"], lc[:10], "listing", ct)
-    return None
-
-
 def gia_hien_tai(c) -> dict:
-    """(acc, asin) → (giá, ngày, nguồn, chi tiết). Lấy cái MỚI NHẤT giữa:
-    - bản chụp listing (ListingVersion: Sale price nếu > 0 và đang trong hạn, không thì Your Price) hoặc đơn có giá
-      mới nhất (AmazonOrderItem) — chon_gia_pg;
-    - giá trung bình ngày bán gần nhất: Sales ÷ Units (SkuDailySales trên Postgres, file Sellerboard, đơn theo ngày).
-    ListingVersion chỉ được chụp khi sửa qua bohcom.app; giá đổi ở chỗ khác thì bản chụp cũ → ngày bán sau bản chụp
-    phản ánh giá thật. Ngày bán chỉ thắng khi SAU ngày chụp (cùng ngày thì tin listing). Ngày đổi giá có thể ra số lẻ
-    (trung bình 2 mức giá)."""
-    dmy = lambda x: "/".join(reversed(x[:10].split("-"))) if x else "—"
+    """(acc, asin) → (giá, ngày chụp, 'listing', chi tiết). Chỉ lấy giá listing trên Postgres (ListingVersion, bản chụp
+    mới nhất): Sale price nếu có (> 0, đang trong hạn), không thì Your Price. Không dùng giá đơn hay Sales ÷ Units."""
     gia = {}
-    for r in c.execute("SELECT * FROM pg_gia"):
-        g_ = chon_gia_pg(r)
-        if g_:
-            gia[(r["acc"], r["asin"])] = g_
-    ngay = {}  # ngày bán gần nhất: (ngày, giá TB, nguồn); cùng ngày ưu tiên file Sellerboard (đủ ngày), rồi SkuDailySales
-    uu = {"sb": 3, "pg": 2, "don": 1}
-    nguon_sql = (
-        ("sb", f"SELECT acc, asin, ngay, sales s, units u FROM sb WHERE units > 0 AND sales > 0 AND ngay >= '{NAM_NAY}-01-01'"),
-        ("pg", "SELECT acc, asin, ngay, sales s, units u FROM pg_sale WHERE units > 0 AND sales > 0"),
-        ("don", """SELECT acc, asin, ngay, SUM(tien) s, SUM(sl_co_gia) u FROM pg_don
-                   WHERE sl_co_gia > 0 AND lower(trang_thai) NOT LIKE '%cancel%' GROUP BY acc, asin, ngay"""),
-    )
-    for ten, sql in nguon_sql:
-        for r in c.execute(sql):
-            k, x = (r["acc"], r["asin"]), (r["ngay"], uu[ten])
-            if r["u"] and (k not in ngay or x > (ngay[k][0], uu[ngay[k][2]])):
-                ngay[k] = (r["ngay"], r["s"] / r["u"], ten)
-    TEN = {"sb": "file Sellerboard", "pg": "SkuDailySales", "don": "đơn trong ngày"}
-    for k, (d, g, ten) in ngay.items():
-        cu = gia.get(k)
-        if cu and d[:10] <= (cu[1] or "")[:10]:
-            continue
-        ghi = f"Giá TB ngày bán gần nhất {dmy(d)} (Sales ÷ Units, {TEN[ten]})"
-        if cu:
-            ghi += f" — mới hơn {'bản chụp listing' if cu[2] == 'listing' else 'đơn có giá'} {dmy(cu[1])}: {cu[3] if cu[2] == 'listing' else f'${cu[0]:.2f}'}"
-        gia[k] = (g, d, "ngay", ghi)
+    for r in c.execute("SELECT * FROM pg_gia WHERE gia IS NOT NULL"):
+        r = dict(r)
+        ct = f"Your Price ${r['your_price']:.2f}" if r.get("your_price") is not None else "chưa có Your Price"
+        if r.get("sale_price") is not None:
+            ct += f" · Sale ${r['sale_price']:.2f}" + (" (hết hạn / chưa tới ngày — không tính)" if r.get("sale_het_han") else "")
+        gia[(r["acc"], r["asin"])] = (r["gia"], (r.get("luc_chup") or "")[:10], "listing", ct)
     return gia
 
 
@@ -1039,8 +978,7 @@ def du_lieu() -> dict:
             ten[(r["acc"], r["asin"])] = (r["sku"], r["ten"])
         for m in mau:  # SKU Amazon thật (theo file Sellerboard mới nhất); chưa có thì dùng SKU đã lưu
             m["sku_amz"] = (ten.get((m["acc"], m["asin"])) or ("", ""))[0] or m.get("sku") or ""
-        # Giá bán hiện tại, theo thứ tự: (1) giá listing từ ListingVersion; (2) giá khách trả ở ngày có đơn gần nhất
-        # (AmazonOrderItem.itemPrice ÷ số cái, chưa trừ coupon); (3) Sales ÷ Units ngày gần nhất trong file Sellerboard.
+        # Giá bán hiện tại: giá listing Postgres — Sale price nếu có, không thì Your Price
         gia = gia_hien_tai(c)
         for m in mau:
             g = gia.get((m["acc"], m["asin"]))
