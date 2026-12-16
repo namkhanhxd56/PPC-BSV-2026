@@ -37,7 +37,7 @@
 
   /* Cột: [khoá, tiêu đề, kiểu, lọc được?] — kiểu quyết định cách hiện và cách lọc */
   const COT = [
-    ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['sku', 'SKU', 's', true], ['gia', 'Giá', 'usd2', true],
+    ['chon', '', 'chon', false], ['anh', 'Ảnh', 'anh', false], ['ma', 'Mã', 's', true], ['asin', 'ASIN', 'asin', true], ['nam_2026', 'Năm 2026', 'tay-chk', true], ['sku', 'SKU', 's', true], ['gia', 'Giá', 'usd2', true],
     ['niche', 'Niche', 's', true], ['acc', 'Acc', 's', true], ['nguoi', 'Người QL', 's', true], ['nhom', 'Nhóm', 'nhom', true],
     ['danh_gia', 'Đánh giá', 'tay', true], ['nhom_tay', 'Tự phân nhóm', 'tay-nhom', true],
     ['hanh_dong', 'Hành động tiếp theo', 'tay', true], ['ngay_hanh_dong', 'Ngày hành động', 'tay-ngay', true],
@@ -181,7 +181,7 @@
         continue;
       }
       const th = el('th', 'c-' + f + ' k-' + f + (['s', 'asin', 'nhom', 'rank', 'rank2', 'tay', 'tay-nhom', 'nhomrank'].includes(kieu) ? ' trai' : ''));
-      const GIAI = { gia: 'Giá theo báo cáo tồn FBA mới nhất trên Postgres (Amazon cập nhật mỗi ngày): Sale price nếu có, không thì Your Price. Mẫu chưa có trong báo cáo FBA thì lấy bản chụp listing. Tự cập nhật mỗi 15 phút; bấm ↻ để lấy lại ngay. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Tổng hàng bán tháng 12 ÷ (Available + Reserved + Inbound + Tổng hàng bán tháng 12). Tồn lấy ngày tồn mới nhất của acc. Rê chuột vào ô để xem số.', hang_dau: 'Số hàng ban đầu của mẫu, mặc định 100. Gõ số để sửa; xoá trắng là về 100. Dùng để tính Hàng còn lại theo KH, % hàng bán và kết luận hàng ở tab Dự báo', tong_hang: 'Available + Reserved + Inbound, theo file tồn mới nhất của acc', hanh_dong: 'Việc cần làm tiếp với mẫu này', ngay_hanh_dong: 'Ngày làm hành động tiếp theo. Gõ ngày hoặc bấm biểu tượng lịch để chọn; ngày đã qua hoặc là hôm nay được tô màu', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
+      const GIAI = { gia: 'Giá theo báo cáo tồn FBA mới nhất trên Postgres (Amazon cập nhật mỗi ngày): Sale price nếu có, không thì Your Price. Mẫu chưa có trong báo cáo FBA thì lấy bản chụp listing. Tự cập nhật mỗi 15 phút; bấm ↻ để lấy lại ngay. Rê chuột vào ô để xem chi tiết.', lai_item: 'Lãi ÷ số item bán trong khoảng ngày đang chọn', pct_ban: 'Tổng hàng bán tháng 12 ÷ (Available + Reserved + Inbound + Tổng hàng bán tháng 12). Tồn lấy ngày tồn mới nhất của acc. Rê chuột vào ô để xem số.', hang_dau: 'Số hàng ban đầu của mẫu, mặc định 100. Gõ số để sửa; xoá trắng là về 100. Dùng để tính Hàng còn lại theo KH, % hàng bán và kết luận hàng ở tab Dự báo', tong_hang: 'Available + Reserved + Inbound, theo file tồn mới nhất của acc', nam_2026: 'Tick nếu sản phẩm có in năm 2026 — ảnh mẫu sẽ hiện nhãn đỏ "2026" ở góc. Lọc cột này để xem riêng mẫu có / không có 2026', hanh_dong: 'Việc cần làm tiếp với mẫu này', ngay_hanh_dong: 'Ngày làm hành động tiếp theo. Gõ ngày hoặc bấm biểu tượng lịch để chọn; ngày đã qua hoặc là hôm nay được tô màu', con_lai_kh: 'Đã đi thêm + Hàng ban đầu − Units đã bán cả mùa (từ 01/11). Âm = đã bán quá số hàng kế hoạch' };
       if (GIAI[f]) th.title = GIAI[f];
       th.rowSpan = xuong;
       if (kieu !== 'chon') { tayKeo(th, f); keoChuyen(th, f); }
@@ -434,6 +434,7 @@
           const khung = el('div', 'anh-khung');
           if (r.anh_v || r.anh) { const a = el('a'); a.href = anhUrl(r, 900); a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.src = anhUrl(r, 140); im.loading = 'lazy'; im.alt = r.ma; im.width = 56; im.height = 56; im.addEventListener('error', () => { a.replaceWith(el('span', 'nb-khong-anh', 'lỗi ảnh')); }); a.append(im); khung.append(a); }
           else khung.append(el('span', 'nb-khong-anh', 'chưa có ảnh'));
+          if (r.nam_2026) khung.append(el('span', 'nhan-2026', '2026'));
           const doi = el('label', 'anh-doi', 'Đổi ảnh'); doi.title = 'Tải ảnh mới cho mẫu này (JPG/PNG/WEBP)'; doi.dataset.cap = 'sale.upload'; doi.dataset.need = 'edit';
           const fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true; doi.append(fi);
           fi.addEventListener('change', async () => {
@@ -552,6 +553,19 @@
           }
           o.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); o.blur(); } });
           c.append(o); KEO.gan(c, f, ri, o); continue;
+        }
+        if (kieu === 'tay-chk') {
+          /* Năm 2026: tick nếu sản phẩm có in năm 2026 → hiện nhãn "2026" ở góc ảnh */
+          const c = td(null, 'c-tay c-tay-chk');
+          const o = el('input'); o.type = 'checkbox'; o.checked = !!v;
+          o.setAttribute('aria-label', TEN_COT[f] + ' ' + r.ma);
+          o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
+          o.addEventListener('change', async () => {
+            await luuTay(r, f, o.checked ? 'Có' : '', o);
+            const khung = c.parentElement?.querySelector('.anh-khung');
+            if (khung) { khung.querySelector('.nhan-2026')?.remove(); if (r.nam_2026) khung.append(el('span', 'nhan-2026', '2026')); }
+          });
+          c.append(o); continue;
         }
         if (kieu === 'tay-ngay') {
           /* Ngày hành động: gõ ngày hoặc chọn trên lịch; tới hạn (hôm nay hoặc đã qua) thì tô màu */

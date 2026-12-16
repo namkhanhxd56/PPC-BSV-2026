@@ -153,7 +153,7 @@ dash.calc('dg_bang', {
         hang_dau: DG.hangDau(o.tay.hang_dau), con_lai_kh: o.di_hang + DG.hangDau(o.tay.hang_dau) - o.mua_units,
         /* Tổng hàng thực = Available + Reserved + Inbound (file tồn mới nhất của acc) */
         tong_hang: o.ton ? (Number(o.ton.av) || 0) + (Number(o.ton.res) || 0) + (Number(o.ton.inb) || 0) : null,
-        hanh_dong: o.tay.hanh_dong ?? '', ngay_hanh_dong: o.tay.ngay_hanh_dong ?? '',
+        hanh_dong: o.tay.hanh_dong ?? '', nam_2026: o.tay.nam_2026 ?? '', ngay_hanh_dong: o.tay.ngay_hanh_dong ?? '',
         /* % đã bán T12 = bán tháng 12 ÷ (Available + Reserved + Inbound + bán tháng 12); chưa có file tồn thì để trống */
         t12_units: o.t12_units,
         pct_ban: o.ton ? DG.chia(o.t12_units, (Number(o.ton.av) || 0) + (Number(o.ton.res) || 0) + (Number(o.ton.inb) || 0) + o.t12_units) : null,
