@@ -171,6 +171,10 @@ main { margin: 0 auto; padding: 20px max(clamp(16px, 2vw, 40px), env(safe-area-i
 .keo-cot:hover, body.dang-keo .keo-cot:active { background: color-mix(in srgb, var(--c1) 45%, transparent); }
 body.dang-keo { cursor: col-resize; user-select: none; }
 .anh-khung { position: relative; width: 56px; }
+.anh-phong { position: fixed; z-index: 50; width: 320px; height: 320px; padding: 6px; background: #fff; border: 1px solid var(--color-border-line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.28); pointer-events: none; opacity: 0; transition: opacity .12s; }
+.anh-phong.hien { opacity: 1; }
+.anh-phong img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.anh-phong .nhan-2026 { top: 10px; right: 10px; font-size: 13px; padding: 2px 7px; }
 .nhan-2026 { position: absolute; top: 2px; right: 2px; background: #d64545; color: #fff; font-size: 9px; font-weight: 700; line-height: 1.4; padding: 1px 4px; border-radius: 4px; pointer-events: none; }
 .nb-bang-chinh td.c-tay-chk, .nb-bang-chinh th.c-nam_2026 { text-align: center; width: 72px; min-width: 72px; }
 .nb-bang-chinh td.c-tay-chk input { width: 16px; height: 16px; cursor: pointer; }

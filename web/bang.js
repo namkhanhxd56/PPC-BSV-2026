@@ -380,6 +380,19 @@
     CHO.clear();
   });
   window.addEventListener('beforeunload', (e) => { if (CHO.size) { for (const x of CHO.values()) luuNgay(x.r, x.truong, x.o); e.preventDefault(); e.returnValue = ''; } });
+  /* Rê chuột vào ảnh mẫu: hiện ảnh to bên cạnh (một khung nổi dùng chung) */
+  let phong = null;
+  function phongAnh(khung, url, co2026) {
+    if (!phong) { phong = el('div', 'anh-phong'); phong.append(el('img')); phong.append(el('span', 'nhan-2026', '2026')); document.body.append(phong); }
+    const im = phong.querySelector('img'); if (im.getAttribute('src') !== url) im.src = url;
+    phong.querySelector('.nhan-2026').hidden = !co2026;
+    const b = khung.getBoundingClientRect(), W = 320, gap = 12;
+    let x = b.right + gap; if (x + W > window.innerWidth - 8) x = Math.max(8, b.left - gap - W);
+    const y = Math.min(Math.max(8, b.top + b.height / 2 - W / 2), window.innerHeight - W - 8);
+    phong.style.left = x + 'px'; phong.style.top = y + 'px'; phong.classList.add('hien');
+  }
+  function anPhong() { phong?.classList.remove('hien'); }
+  window.addEventListener('scroll', anPhong, true);
   async function luuTay(r, truong, v, o) {
     if ((r[truong] || '') === v) { o.classList.remove('dang-go'); return; }
     try {
@@ -432,7 +445,7 @@
         if (kieu === 'anh') {
           const c = td(null, 'c-anh');
           const khung = el('div', 'anh-khung');
-          if (r.anh_v || r.anh) { const a = el('a'); a.href = anhUrl(r, 900); a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.src = anhUrl(r, 140); im.loading = 'lazy'; im.alt = r.ma; im.width = 56; im.height = 56; im.addEventListener('error', () => { a.replaceWith(el('span', 'nb-khong-anh', 'lỗi ảnh')); }); a.append(im); khung.append(a); }
+          if (r.anh_v || r.anh) { khung.addEventListener('mouseenter', () => phongAnh(khung, anhUrl(r, 600), r.nam_2026)); khung.addEventListener('mouseleave', anPhong); const a = el('a'); a.href = anhUrl(r, 900); a.target = '_blank'; a.rel = 'noopener'; const im = el('img'); im.src = anhUrl(r, 140); im.loading = 'lazy'; im.alt = r.ma; im.width = 56; im.height = 56; im.addEventListener('error', () => { a.replaceWith(el('span', 'nb-khong-anh', 'lỗi ảnh')); }); a.append(im); khung.append(a); }
           else khung.append(el('span', 'nb-khong-anh', 'chưa có ảnh'));
           if (r.nam_2026) khung.append(el('span', 'nhan-2026', '2026'));
           const doi = el('label', 'anh-doi', 'Đổi ảnh'); doi.title = 'Tải ảnh mới cho mẫu này (JPG/PNG/WEBP)'; doi.dataset.cap = 'sale.upload'; doi.dataset.need = 'edit';
