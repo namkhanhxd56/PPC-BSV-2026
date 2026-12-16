@@ -556,7 +556,7 @@
         }
         if (kieu === 'tay-chk') {
           /* Năm 2026: tick nếu sản phẩm có in năm 2026 → hiện nhãn "2026" ở góc ảnh */
-          const c = td(null, 'c-tay c-tay-chk');
+          const c = td(null, 'c-tay-chk'); /* không dùng c-tay: c-tay có position: relative, đè mất sticky khi cột được cố định */
           const o = el('input'); o.type = 'checkbox'; o.checked = !!v;
           o.setAttribute('aria-label', TEN_COT[f] + ' ' + r.ma);
           o.dataset.cap = 'sale.edit'; o.dataset.need = 'edit';
